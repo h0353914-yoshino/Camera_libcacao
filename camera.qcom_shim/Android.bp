@@ -1,0 +1,22 @@
+// RAW10 支援（新功能，非原版）—— 對應原廠 camera.qcom.so
+//
+// camera.rawwrap：camera HAL wrapper。先以 RTLD_GLOBAL 載入 libexcal_rawshim，
+//                 再載入原廠 camera.qcom.so，補 RAW10 metadata，其餘轉發。
+// camera_device_shim.cpp：取代 camera.qcom.so 的函式，編進 libexcal_rawshim。
+
+filegroup {
+    name: "camera_qcom_shim_srcs",
+    srcs: ["camera_device_shim.cpp"],
+}
+
+cc_library_shared {
+    name: "camera.rawwrap",
+    defaults: ["rawshim_defaults"],
+    relative_install_path: "hw",
+    srcs: [
+        "camera_rawwrap.cpp",
+        "raw_metadata.cpp",
+    ],
+    header_libs: ["libhardware_headers"],
+    shared_libs: ["libcamera_metadata"],
+}

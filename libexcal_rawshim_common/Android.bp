@@ -1,0 +1,48 @@
+// RAW10 支援（新功能，非原版）—— 各 *_shim 目錄共用的部分
+//
+// libexcal_rawshim：以符號插入（symbol interposition）取代原廠庫中少數需要修改的函式。
+// 原始碼依被取代的原廠庫分放：
+//   ../camera.qcom_shim              （camera.qcom.so；另含 camera.rawwrap）
+//   ../libexcal_req_ctrl_plugin_shim （libexcal_req_ctrl_plugin.so）
+//   ../libexcal_hal_ctrl_plugin_shim （libexcal_hal_ctrl_plugin.so）
+// 三者必須編進同一顆庫，由 camera.rawwrap 在原廠庫之前一次載入。
+// 函式依原版重建（AGENTS.md 6.1）後再加入 RAW 改動（6.2），其他函式沿用原版。
+
+cc_defaults {
+    name: "rawshim_defaults",
+    vendor: true,
+    compile_multilib: "32",
+    cflags: [
+        "-Wall",
+        "-Werror",
+        "-fno-exceptions",
+        "-fno-rtti",
+    ],
+    shared_libs: [
+        "liblog",
+    ],
+}
+
+cc_library_headers {
+    name: "rawshim_common_headers",
+    vendor: true,
+    export_include_dirs: ["include"],
+}
+
+cc_library_shared {
+    name: "libexcal_rawshim",
+    defaults: ["rawshim_defaults"],
+    header_libs: [
+        "libhardware_headers",
+        "rawshim_common_headers",
+    ],
+    shared_libs: ["libcamera_metadata"],
+    srcs: [
+        "vendor_sym.cpp",
+        ":camera_qcom_shim_srcs",
+        ":excal_hal_ctrl_plugin_shim_srcs",
+        ":excal_req_ctrl_plugin_shim_srcs",
+    ],
+    // 讓之後載入的原廠庫（外掛、HAL）解析符號時，優先找到本庫的版本
+    ldflags: ["-Wl,-z,global"],
+}

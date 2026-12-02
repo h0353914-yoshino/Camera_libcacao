@@ -1,0 +1,6 @@
+// RAW10 支援（新功能，非原版）—— 取代原廠 libexcal_hal_ctrl_plugin.so 的函式，編進 libexcal_rawshim。
+
+filegroup {
+    name: "excal_hal_ctrl_plugin_shim_srcs",
+    srcs: ["hal_ctrl_shim.cpp"],
+}

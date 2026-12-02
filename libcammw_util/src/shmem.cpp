@@ -769,6 +769,15 @@ extern "C" int cammw_util_shmem_make_image_buf_from_handle(const void *handle, i
     {
       pixel_format = 0x20001; // 跟 0x11 同一條路徑，原版就是共用
     }
+    else if (fmt == 0x25)
+    {
+      // 【新功能，非原版】HAL_PIXEL_FORMAT_RAW10 → Excalibur ImageFormat 0x100000
+      // （RAW10 MIPI packed RGGB，CameraIspPipeline::convertV4l2Format 對應 V4L2 'RG10'）。
+      // 原版白名單沒有 0x25；讓 app 提供的 RAW10 gralloc buffer 可匯入成 ImageBuf，
+      // 供 HalCtrl RAW 埠（0x1e）直接寫入。下層 gralloc_make_buf_from_private_handle
+      // 原版就已處理 0x25（一般 lock、stride/scanline 取偶數）。
+      pixel_format = 0x100000;
+    }
     else
     {
       ALOGE("E: %s: Unknown Format", __FUNCTION__);
