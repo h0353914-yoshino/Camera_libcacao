@@ -1,0 +1,66 @@
+// libexcal_hal_ctrl_plugin —— 依原廠 poplar 版逐函式還原的重建版（草稿，第 34 批）。
+// 預定位置：vendor/sony/camera/cacao/libexcal_hal_ctrl_plugin/Android.bp
+//
+// 目前是「並存測試」形式：模組名稱加 _rebuild、安裝到 vendor/lib/camera_rebuild/，
+// 不與 yoshino-common 的 prebuilt 衝突；stem 讓檔名與 SONAME 仍是原名，
+// 上機時以暫時 bind mount 蓋掉 vendor/lib/camera/ 的原廠檔。
+//
+// 通過第 7 節上機測試、要正式取代原廠時（比照 libsomc_chokoballpal）：
+//   1. name 改為 "libexcal_hal_ctrl_plugin"，relative_install_path 改為 "camera"。
+//   2. 移除 yoshino-common/Android.bp 的同名 cc_prebuilt_library_shared 與
+//      device/sony/yoshino-common/proprietary-files.txt 的對應行。
+//   3. 確認 PRODUCT_PACKAGES 仍含 libexcal_hal_ctrl_plugin。
+//
+// 相依的 libexcal_pal／core／system、libcammw 定義在 vendor/sony/yoshino-common
+// 的 soong_namespace；該 namespace 已列入 PRODUCT_SOONG_NAMESPACES，根 namespace
+// 可直接引用（libsomc_chokoballpal 引用 libcammw 即是如此）。
+cc_library_shared {
+    name: "libexcal_hal_ctrl_plugin_rebuild",
+    stem: "libexcal_hal_ctrl_plugin",
+
+    srcs: [
+        "src/*.cpp",
+        "src/*.S",
+    ],
+
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+
+        // 沿用 Soong 預設的 -march=armv8-a -mfpu=neon-fp-armv8（原廠即使用 vsel／vmaxnm／vrintx）。
+        // 其餘旗標與差分驗證一致。需要硬體除法的函式已在原始碼以 target("hwdiv") 標示。
+        "-O2",
+        "-fno-vectorize",
+        "-fno-slp-vectorize",
+        "-ffreestanding",
+
+        // 原版沒有自動清零區域變數；Soong 預設為 zero，會改變行為與堆疊寫入。
+        "-ftrivial-auto-var-init=uninitialized",
+
+        // 以下沿用 Soong 預設，不另外指定：
+        //   -ffp-contract=off、-fno-strict-aliasing、-fstack-protector-strong、
+        //   -fno-exceptions
+    ],
+
+    ldflags: [
+        // 原廠是 ANDROID_REL、沒有 RELR。
+        "-Wl,--pack-dyn-relocs=android",
+    ],
+
+    // 順序即原廠 DT_NEEDED；libc++ 由 stl 加入，libc／libm／libdl 由系統預設加入。
+    shared_libs: [
+        "libexcal_pal",
+        "libexcal_core",
+        "libexcal_system",
+        "libcammw",
+    ],
+    stl: "libc++",
+
+    // 不設 allow_undefined_symbols：未解析符號必須在連結期失敗
+    // （原廠是 BIND_NOW，漏一個符號整顆就 dlopen 失敗）。
+
+    soc_specific: true,
+    compile_multilib: "32",
+    relative_install_path: "camera_rebuild",
+}

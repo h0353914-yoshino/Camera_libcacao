@@ -1,0 +1,127 @@
+.section .data.rel.ro,"aw",%progbits
+
+.p2align 2
+.global _ZTVN9excalibur7HalCtrl5DebugE
+.type _ZTVN9excalibur7HalCtrl5DebugE,%object
+_ZTVN9excalibur7HalCtrl5DebugE:
+    .word 0x0
+    .word 0x0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7HalCtrl5DebugD2Ev
+    .word _ZN9excalibur7HalCtrl5DebugD0Ev
+    .word _ZN9excalibur7HalCtrl5Debug4dumpEj
+    .word halCtrlDebugClassName
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word halCtrlGetLogger
+    .word _ZN9excalibur8CompBase9DebugBase12saveImageBufEPKcS3_PNS_8ImageBufE
+    .word _ZN9excalibur7HalCtrl5Debug7onStartEPv
+    .word _ZN9excalibur7HalCtrl5Debug6onStopEPv
+    .word _ZN9excalibur7HalCtrl5Debug9isEnabledEv
+.size _ZTVN9excalibur7HalCtrl5DebugE,.-_ZTVN9excalibur7HalCtrl5DebugE
+
+.p2align 2
+.global _ZTVN9excalibur7HalCtrlE
+.type _ZTVN9excalibur7HalCtrlE,%object
+_ZTVN9excalibur7HalCtrlE:
+    .word 0x0
+    .word 0x0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7HalCtrlD2Ev
+    .word _ZN9excalibur7HalCtrlD0Ev
+    .word _ZN9excalibur7HalCtrl4dumpEj
+    .word halCtrlClassName
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word halCtrlGetLogger
+    .word _ZN9excalibur7HalCtrl6onInitEv
+    .word _ZN9excalibur7HalCtrl8onDeinitEv
+    .word _ZN9excalibur8CompBase13onRequestStopEv
+    .word _ZN9excalibur7HalCtrl23onCreateConfigFuncTableEPPNS_8CompBase14ConfigFuncItemEPjS5_
+    .word _ZN9excalibur8CompBase21onCreatePortFuncTableEPPNS0_12PortFuncItemEPj
+    .word _ZN9excalibur8CompBase20onCreateMsgFuncTableEPPNS0_11CmdFuncItemEPj
+    .word _ZN9excalibur8CompBase13onDispatchCmdEPNS_11CompCmdBaseE
+    .word _ZN9excalibur8CompBase13onDispatchEvtEPNS_11CompEvtBaseE
+    .word _ZN9excalibur8CtrlBase11onSetConfigEPNS_14CompConfigBaseE
+    .word _ZN9excalibur8CtrlBase11onGetConfigEPNS_14CompConfigBaseE
+    .word _ZN9excalibur8CtrlBase16onValidateConfigEPNS_14CompConfigBaseE
+    .word _ZN9excalibur8CompBase15onProcessBufferEj
+    .word _ZN9excalibur8CompBase11dispatchMsgEPNS_7MsgBaseE
+    .word _ZN9excalibur8CompBase10sendBufferEjPNS_8ImageBufE
+    .word _ZN9excalibur8CompBase13setPortAccessEjPNS_15ICompPortAccessEj
+    .word _ZN9excalibur8CompBase11handleEventEPNS_11CompEvtBaseE
+    .word _ZN9excalibur8CompBase12initInternalEv
+    .word _ZN9excalibur8CtrlBase19initInternalDelayedEv
+    .word _ZN9excalibur8CtrlBase14deinitInternalEv
+    .word _ZN9excalibur8CompBase19getCompInfoInternalEPNS_8CompInfoE
+    .word _ZN9excalibur8CompBase21createConfigFuncTableEv
+    .word _ZN9excalibur8CompBase21deleteConfigFuncTableEv
+    .word _ZN9excalibur8CtrlBase19createPortFuncTableEv
+    .word _ZN9excalibur8CtrlBase19deletePortFuncTableEv
+    .word _ZN9excalibur8CtrlBase18createMsgFuncTableEv
+    .word _ZN9excalibur8CtrlBase18deleteMsgFuncTableEv
+    .word _ZN9excalibur8CtrlBase16openPortInternalEjPN9excal_pal5ArrayIPNS_8ImageBufEEE
+    .word _ZN9excalibur8CtrlBase17closePortInternalEj
+    .word _ZN9excalibur8CompBase7sendMsgEPNS_7MsgBaseE
+    .word _ZN9excalibur8CtrlBase13processBufferEj
+    .word _ZN9excalibur8CtrlBase11dispatchCmdEPNS_11CompCmdBaseE
+    .word _ZN9excalibur8CtrlBase11dispatchEvtEPNS_11CompEvtBaseE
+    .word _ZN9excalibur8CtrlBase11dispatchBufEPNS_10CompBufMsgE
+    .word _ZN9excalibur8CompBase11completeMsgEPNS_7MsgBaseE9PAL_Err_t
+    .word _ZN9excalibur8CompBase13doReturnErrorEPNS_7MsgBaseE
+    .word _ZN9excalibur7HalCtrl21onCreatePortFuncTableEPPNS_8CompBase12PortFuncItemEPjS5_
+    .word _ZN9excalibur7HalCtrl20onCreateMsgFuncTableEPPNS_8CtrlBase15MsgConvItemInfoEPPNS1_16MsgConvStateItem11MsgConvItemEPPNS1_12FsmStateItem12FsmEventItemEPjSD_SD_
+    .word _ZN9excalibur7HalCtrl17onCreateCompTableEPjPPNS_8CtrlBase8CompItemE
+    .word _ZN9excalibur7HalCtrl21onCreateBindPortTableEPjPS1_S1_PPNS_8CtrlBase12BindPortItemE
+    .word _ZN9excalibur7HalCtrl18onCreateDBEvtTableEPjPS1_
+    .word _ZN9excalibur7HalCtrl10onGetBufIdEj
+    .word _ZN9excalibur8CtrlBase16bindAndOpenPortsEPNS_8CompBaseEjS2_jPN9excal_pal5ArrayIPNS_8ImageBufEEE
+    .word _ZN9excalibur8CtrlBase19unbindAndClosePortsEPNS_8CompBaseEjS2_j
+    .word _ZN9excalibur8CtrlBase16bindAndOpenPortsEPNS_8CompBaseEjS2_jS2_jPN9excal_pal5ArrayIPNS_8ImageBufEEE
+    .word _ZN9excalibur8CtrlBase19unbindAndClosePortsEPNS_8CompBaseEjS2_jS2_j
+    .word _ZN9excalibur8CtrlBase30setCompStateNotificationConfigEPNS_14CompConfigBaseE
+    .word _ZN9excalibur8CtrlBase30getCompStateNotificationConfigEPNS_14CompConfigBaseE
+    .word _ZN9excalibur8CtrlBase35validateCompStateNotificationConfigEPNS_14CompConfigBaseE
+    .word _ZN9excalibur8CtrlBase15createCompTableEv
+    .word _ZN9excalibur8CtrlBase15deleteCompTableEv
+    .word _ZN9excalibur8CtrlBase19createPortBindTableEv
+    .word _ZN9excalibur8CtrlBase19deletePortBindTableEv
+    .word _ZN9excalibur8CtrlBase16createDBEvtTableEv
+    .word _ZN9excalibur8CtrlBase16deleteDBEvtTableEv
+    .word _ZN9excalibur8CtrlBase8getBufIdEj
+    .word _ZN9excalibur8CtrlBase9bindPortsEj
+    .word _ZN9excalibur8CtrlBase11unbindPortsEj
+    .word _ZN9excalibur8CtrlBase15startComponentsEPN9excal_pal5ArrayIjEEh
+    .word _ZN9excalibur8CtrlBase17stopAllComponentsEv
+    .word _ZN9excalibur8CtrlBase14stopComponentsEPN9excal_pal5ArrayIjEE
+    .word _ZN9excalibur8CtrlBase18pauseAllComponentsEv
+    .word _ZN9excalibur8CtrlBase11sendBuffersEPN9excal_pal5ArrayINS0_11SendBufItemEEE
+    .word _ZN9excalibur7HalCtrl12receiveFrameENS_18CammwCamera_PortIdEPNS_8ImageBufE
+    .word _ZN9excalibur7HalCtrl12receiveEventENS_17CammwCamera_EvtIdEjxxNS_9ReqIdAttrE
+    .word 0xffffff5c
+    .word 0x0
+    .word _ZThn164_N9excalibur8CompBase11dispatchMsgEPNS_7MsgBaseE
+    .word _ZThn164_N9excalibur7HalCtrlD1Ev
+    .word _ZThn164_N9excalibur7HalCtrlD0Ev
+    .word 0xffffff58
+    .word 0x0
+    .word _ZThn168_N9excalibur8CompBase11handleEventEPNS_11CompEvtBaseE
+    .word _ZThn168_N9excalibur7HalCtrlD1Ev
+    .word _ZThn168_N9excalibur7HalCtrlD0Ev
+    .word 0xffffff54
+    .word 0x0
+    .word _ZThn172_N9excalibur8CompBase10sendBufferEjPNS_8ImageBufE
+    .word _ZThn172_N9excalibur8CompBase13setPortAccessEjPNS_15ICompPortAccessEj
+    .word _ZThn172_N9excalibur7HalCtrlD1Ev
+    .word _ZThn172_N9excalibur7HalCtrlD0Ev
+    .word 0xfffff5ac
+    .word 0x0
+    .word _ZThn2644_N9excalibur7HalCtrl12receiveFrameENS_18CammwCamera_PortIdEPNS_8ImageBufE
+    .word _ZThn2644_N9excalibur7HalCtrlD1Ev
+    .word _ZThn2644_N9excalibur7HalCtrlD0Ev
+    .word 0xfffff5a8
+    .word 0x0
+    .word _ZThn2648_N9excalibur7HalCtrl12receiveEventENS_17CammwCamera_EvtIdEjxxNS_9ReqIdAttrE
+    .word _ZThn2648_N9excalibur7HalCtrlD1Ev
+    .word _ZThn2648_N9excalibur7HalCtrlD0Ev
+.size _ZTVN9excalibur7HalCtrlE,.-_ZTVN9excalibur7HalCtrlE
