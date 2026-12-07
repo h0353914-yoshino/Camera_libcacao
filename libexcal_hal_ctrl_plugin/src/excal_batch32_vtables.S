@@ -1,0 +1,1866 @@
+// HalCtrl 第 32 批：由原廠重定位表產生的 vtable。b32f_ 尾碼為原廠本地函式位址。
+.section .data.rel.ro,"aw",%progbits
+
+.p2align 2
+.weak _ZTVN9excal_pal11PtrLockListI17cammw_image_buf_tEE
+.type _ZTVN9excal_pal11PtrLockListI17cammw_image_buf_tEE,%object
+_ZTVN9excal_pal11PtrLockListI17cammw_image_buf_tEE:
+    .word 0
+    .word 0
+    .word b32f_28bd4
+    .word b32f_32d00
+    .word b32f_27636
+.size _ZTVN9excal_pal11PtrLockListI17cammw_image_buf_tEE,.-_ZTVN9excal_pal11PtrLockListI17cammw_image_buf_tEE
+
+.p2align 2
+.weak _ZTVN9excal_pal11PtrLockListIN9excalibur10CammwFlash15SettingPoolItemEEE
+.type _ZTVN9excal_pal11PtrLockListIN9excalibur10CammwFlash15SettingPoolItemEEE,%object
+_ZTVN9excal_pal11PtrLockListIN9excalibur10CammwFlash15SettingPoolItemEEE:
+    .word 0
+    .word 0
+    .word b32f_26954
+    .word b32f_27628
+    .word b32f_27636
+.size _ZTVN9excal_pal11PtrLockListIN9excalibur10CammwFlash15SettingPoolItemEEE,.-_ZTVN9excal_pal11PtrLockListIN9excalibur10CammwFlash15SettingPoolItemEEE
+
+.p2align 2
+.weak _ZTVN9excal_pal11PtrLockListIN9excalibur15CammwCameraBase11RequestItemEEE
+.type _ZTVN9excal_pal11PtrLockListIN9excalibur15CammwCameraBase11RequestItemEEE,%object
+_ZTVN9excal_pal11PtrLockListIN9excalibur15CammwCameraBase11RequestItemEEE:
+    .word 0
+    .word 0
+    .word b32f_32e54
+    .word b32f_32e94
+    .word b32f_27636
+.size _ZTVN9excal_pal11PtrLockListIN9excalibur15CammwCameraBase11RequestItemEEE,.-_ZTVN9excal_pal11PtrLockListIN9excalibur15CammwCameraBase11RequestItemEEE
+
+.p2align 2
+.weak _ZTVN9excal_pal11PtrLockListIN9excalibur15CammwCameraBase15SettingPoolItemEEE
+.type _ZTVN9excal_pal11PtrLockListIN9excalibur15CammwCameraBase15SettingPoolItemEEE,%object
+_ZTVN9excal_pal11PtrLockListIN9excalibur15CammwCameraBase15SettingPoolItemEEE:
+    .word 0
+    .word 0
+    .word b32f_28c14
+    .word b32f_32c00
+    .word b32f_27636
+.size _ZTVN9excal_pal11PtrLockListIN9excalibur15CammwCameraBase15SettingPoolItemEEE,.-_ZTVN9excal_pal11PtrLockListIN9excalibur15CammwCameraBase15SettingPoolItemEEE
+
+.p2align 2
+.weak _ZTVN9excal_pal11PtrLockListIN9excalibur15CammwCameraBase8PoolItemEEE
+.type _ZTVN9excal_pal11PtrLockListIN9excalibur15CammwCameraBase8PoolItemEEE,%object
+_ZTVN9excal_pal11PtrLockListIN9excalibur15CammwCameraBase8PoolItemEEE:
+    .word 0
+    .word 0
+    .word b32f_28b70
+    .word b32f_32f94
+    .word b32f_27636
+.size _ZTVN9excal_pal11PtrLockListIN9excalibur15CammwCameraBase8PoolItemEEE,.-_ZTVN9excal_pal11PtrLockListIN9excalibur15CammwCameraBase8PoolItemEEE
+
+.p2align 2
+.weak _ZTVN9excal_pal15PtrLockListFreeIN9excalibur15CammwCameraBase11RequestItemEEE
+.type _ZTVN9excal_pal15PtrLockListFreeIN9excalibur15CammwCameraBase11RequestItemEEE,%object
+_ZTVN9excal_pal15PtrLockListFreeIN9excalibur15CammwCameraBase11RequestItemEEE:
+    .word 0
+    .word 0
+    .word b32f_28bb0
+    .word b32f_32e00
+    .word b32f_32e28
+.size _ZTVN9excal_pal15PtrLockListFreeIN9excalibur15CammwCameraBase11RequestItemEEE,.-_ZTVN9excal_pal15PtrLockListFreeIN9excalibur15CammwCameraBase11RequestItemEEE
+
+.p2align 2
+.weak _ZTVN9excal_pal5ArrayIPN9excalibur10CammwFlash15SettingPoolItemEEE
+.type _ZTVN9excal_pal5ArrayIPN9excalibur10CammwFlash15SettingPoolItemEEE,%object
+_ZTVN9excal_pal5ArrayIPN9excalibur10CammwFlash15SettingPoolItemEEE:
+    .word 0
+    .word 0
+    .word b32f_275a4
+    .word b32f_278a8
+    .word b32f_278cc
+    .word b32f_2685c
+    .word b32f_24c88
+.size _ZTVN9excal_pal5ArrayIPN9excalibur10CammwFlash15SettingPoolItemEEE,.-_ZTVN9excal_pal5ArrayIPN9excalibur10CammwFlash15SettingPoolItemEEE
+
+.p2align 2
+.weak _ZTVN9excal_pal5ArrayIPN9excalibur10ObjectBaseEEE
+.type _ZTVN9excal_pal5ArrayIPN9excalibur10ObjectBaseEEE,%object
+_ZTVN9excal_pal5ArrayIPN9excalibur10ObjectBaseEEE:
+    .word 0
+    .word 0
+    .word b32f_28c54
+    .word b32f_32bdc
+    .word b32f_29744
+    .word b32f_2685c
+    .word b32f_24c88
+.size _ZTVN9excal_pal5ArrayIPN9excalibur10ObjectBaseEEE,.-_ZTVN9excal_pal5ArrayIPN9excalibur10ObjectBaseEEE
+
+.p2align 2
+.weak _ZTVN9excal_pal5ArrayIPN9excalibur15CammwCameraBase15SettingPoolItemEEE
+.type _ZTVN9excal_pal5ArrayIPN9excalibur15CammwCameraBase15SettingPoolItemEEE,%object
+_ZTVN9excal_pal5ArrayIPN9excalibur15CammwCameraBase15SettingPoolItemEEE:
+    .word 0
+    .word 0
+    .word b32f_2c4e4
+    .word b32f_33094
+    .word b32f_29744
+    .word b32f_2685c
+    .word b32f_24c88
+.size _ZTVN9excal_pal5ArrayIPN9excalibur15CammwCameraBase15SettingPoolItemEEE,.-_ZTVN9excal_pal5ArrayIPN9excalibur15CammwCameraBase15SettingPoolItemEEE
+
+.p2align 2
+.weak _ZTVN9excal_pal5ArrayIPN9excalibur8ImageBufEEE
+.type _ZTVN9excal_pal5ArrayIPN9excalibur8ImageBufEEE,%object
+_ZTVN9excal_pal5ArrayIPN9excalibur8ImageBufEEE:
+    .word 0
+    .word 0
+    .word b32f_24c8c
+    .word b32f_267ec
+    .word b32f_26810
+    .word b32f_2685c
+    .word b32f_24c88
+.size _ZTVN9excal_pal5ArrayIPN9excalibur8ImageBufEEE,.-_ZTVN9excal_pal5ArrayIPN9excalibur8ImageBufEEE
+
+.p2align 2
+.weak _ZTVN9excal_pal5ArrayIPNS_7PtrListIN9excalibur10CammwFlash15SettingPoolItemEE4NodeEEE
+.type _ZTVN9excal_pal5ArrayIPNS_7PtrListIN9excalibur10CammwFlash15SettingPoolItemEE4NodeEEE,%object
+_ZTVN9excal_pal5ArrayIPNS_7PtrListIN9excalibur10CammwFlash15SettingPoolItemEE4NodeEEE:
+    .word 0
+    .word 0
+    .word b32f_27ab4
+    .word b32f_27ad0
+    .word b32f_278cc
+    .word b32f_2685c
+    .word b32f_24c88
+.size _ZTVN9excal_pal5ArrayIPNS_7PtrListIN9excalibur10CammwFlash15SettingPoolItemEE4NodeEEE,.-_ZTVN9excal_pal5ArrayIPNS_7PtrListIN9excalibur10CammwFlash15SettingPoolItemEE4NodeEEE
+
+.p2align 2
+.weak _ZTVN9excal_pal5ArrayIPNS_7PtrListIN9excalibur15CammwCameraBase15SettingPoolItemEE4NodeEEE
+.type _ZTVN9excal_pal5ArrayIPNS_7PtrListIN9excalibur15CammwCameraBase15SettingPoolItemEE4NodeEEE,%object
+_ZTVN9excal_pal5ArrayIPNS_7PtrListIN9excalibur15CammwCameraBase15SettingPoolItemEE4NodeEEE:
+    .word 0
+    .word 0
+    .word b32f_331b8
+    .word b32f_331d4
+    .word b32f_29744
+    .word b32f_2685c
+    .word b32f_24c88
+.size _ZTVN9excal_pal5ArrayIPNS_7PtrListIN9excalibur15CammwCameraBase15SettingPoolItemEE4NodeEEE,.-_ZTVN9excal_pal5ArrayIPNS_7PtrListIN9excalibur15CammwCameraBase15SettingPoolItemEE4NodeEEE
+
+.p2align 2
+.weak _ZTVN9excal_pal5ArrayIhEE
+.type _ZTVN9excal_pal5ArrayIhEE,%object
+_ZTVN9excal_pal5ArrayIhEE:
+    .word 0
+    .word 0
+    .word b32f_4b8a0
+    .word b32f_4bac4
+    .word b32f_4b854
+    .word b32f_2685c
+    .word b32f_24c88
+.size _ZTVN9excal_pal5ArrayIhEE,.-_ZTVN9excal_pal5ArrayIhEE
+
+.p2align 2
+.weak _ZTVN9excal_pal7PtrListI17cammw_image_buf_tE4NodeE
+.type _ZTVN9excal_pal7PtrListI17cammw_image_buf_tE4NodeE,%object
+_ZTVN9excal_pal7PtrListI17cammw_image_buf_tE4NodeE:
+    .word 0
+    .word 0
+    .word b32f_22298
+    .word b32f_27836
+.size _ZTVN9excal_pal7PtrListI17cammw_image_buf_tE4NodeE,.-_ZTVN9excal_pal7PtrListI17cammw_image_buf_tE4NodeE
+
+.p2align 2
+.weak _ZTVN9excal_pal7PtrListI17cammw_image_buf_tEE
+.type _ZTVN9excal_pal7PtrListI17cammw_image_buf_tEE,%object
+_ZTVN9excal_pal7PtrListI17cammw_image_buf_tEE:
+    .word 0
+    .word 0
+    .word b32f_32d10
+    .word b32f_32d2c
+    .word b32f_32d50
+    .word b32f_32d88
+    .word b32f_32dc0
+    .word b32f_27730
+    .word b32f_27752
+    .word b32f_24c88
+    .word b32f_27764
+    .word b32f_27770
+    .word b32f_277a2
+    .word b32f_277be
+.size _ZTVN9excal_pal7PtrListI17cammw_image_buf_tEE,.-_ZTVN9excal_pal7PtrListI17cammw_image_buf_tEE
+
+.p2align 2
+.weak _ZTVN9excal_pal7PtrListIN9excalibur10CammwFlash15SettingPoolItemEE4NodeE
+.type _ZTVN9excal_pal7PtrListIN9excalibur10CammwFlash15SettingPoolItemEE4NodeE,%object
+_ZTVN9excal_pal7PtrListIN9excalibur10CammwFlash15SettingPoolItemEE4NodeE:
+    .word 0
+    .word 0
+    .word b32f_22298
+    .word b32f_27836
+.size _ZTVN9excal_pal7PtrListIN9excalibur10CammwFlash15SettingPoolItemEE4NodeE,.-_ZTVN9excal_pal7PtrListIN9excalibur10CammwFlash15SettingPoolItemEE4NodeE
+
+.p2align 2
+.weak _ZTVN9excal_pal7PtrListIN9excalibur10CammwFlash15SettingPoolItemEEE
+.type _ZTVN9excal_pal7PtrListIN9excalibur10CammwFlash15SettingPoolItemEEE,%object
+_ZTVN9excal_pal7PtrListIN9excalibur10CammwFlash15SettingPoolItemEEE:
+    .word 0
+    .word 0
+    .word b32f_27640
+    .word b32f_2765c
+    .word b32f_27680
+    .word b32f_276b8
+    .word b32f_276f0
+    .word b32f_27730
+    .word b32f_27752
+    .word b32f_24c88
+    .word b32f_27764
+    .word b32f_27770
+    .word b32f_277a2
+    .word b32f_277be
+.size _ZTVN9excal_pal7PtrListIN9excalibur10CammwFlash15SettingPoolItemEEE,.-_ZTVN9excal_pal7PtrListIN9excalibur10CammwFlash15SettingPoolItemEEE
+
+.p2align 2
+.weak _ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase11RequestItemEE4NodeE
+.type _ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase11RequestItemEE4NodeE,%object
+_ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase11RequestItemEE4NodeE:
+    .word 0
+    .word 0
+    .word b32f_22298
+    .word b32f_27836
+.size _ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase11RequestItemEE4NodeE,.-_ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase11RequestItemEE4NodeE
+
+.p2align 2
+.weak _ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase11RequestItemEEE
+.type _ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase11RequestItemEEE,%object
+_ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase11RequestItemEEE:
+    .word 0
+    .word 0
+    .word b32f_32ea4
+    .word b32f_32ec0
+    .word b32f_32ee4
+    .word b32f_32f1c
+    .word b32f_32f54
+    .word b32f_27730
+    .word b32f_27752
+    .word b32f_24c88
+    .word b32f_27764
+    .word b32f_27770
+    .word b32f_277a2
+    .word b32f_277be
+.size _ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase11RequestItemEEE,.-_ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase11RequestItemEEE
+
+.p2align 2
+.weak _ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase15SettingPoolItemEE4NodeE
+.type _ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase15SettingPoolItemEE4NodeE,%object
+_ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase15SettingPoolItemEE4NodeE:
+    .word 0
+    .word 0
+    .word b32f_22298
+    .word b32f_27836
+.size _ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase15SettingPoolItemEE4NodeE,.-_ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase15SettingPoolItemEE4NodeE
+
+.p2align 2
+.weak _ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase15SettingPoolItemEEE
+.type _ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase15SettingPoolItemEEE,%object
+_ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase15SettingPoolItemEEE:
+    .word 0
+    .word 0
+    .word b32f_32c10
+    .word b32f_32c2c
+    .word b32f_32c50
+    .word b32f_32c88
+    .word b32f_32cc0
+    .word b32f_27730
+    .word b32f_27752
+    .word b32f_24c88
+    .word b32f_27764
+    .word b32f_27770
+    .word b32f_277a2
+    .word b32f_277be
+.size _ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase15SettingPoolItemEEE,.-_ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase15SettingPoolItemEEE
+
+.p2align 2
+.weak _ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase8PoolItemEE4NodeE
+.type _ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase8PoolItemEE4NodeE,%object
+_ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase8PoolItemEE4NodeE:
+    .word 0
+    .word 0
+    .word b32f_22298
+    .word b32f_27836
+.size _ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase8PoolItemEE4NodeE,.-_ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase8PoolItemEE4NodeE
+
+.p2align 2
+.weak _ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase8PoolItemEEE
+.type _ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase8PoolItemEEE,%object
+_ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase8PoolItemEEE:
+    .word 0
+    .word 0
+    .word b32f_32fa4
+    .word b32f_32fc0
+    .word b32f_32fe4
+    .word b32f_3301c
+    .word b32f_33054
+    .word b32f_27730
+    .word b32f_27752
+    .word b32f_24c88
+    .word b32f_27764
+    .word b32f_27770
+    .word b32f_277a2
+    .word b32f_277be
+.size _ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase8PoolItemEEE,.-_ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase8PoolItemEEE
+
+.p2align 2
+.global _ZTVN9excalibur10CammwFlashE
+.type _ZTVN9excalibur10CammwFlashE,%object
+_ZTVN9excalibur10CammwFlashE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10CammwFlashD2Ev
+    .word _ZN9excalibur10CammwFlashD0Ev
+    .word _ZN9excalibur10CammwFlash4dumpEj
+    .word b32f_2761c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+.size _ZTVN9excalibur10CammwFlashE,.-_ZTVN9excalibur10CammwFlashE
+
+.p2align 2
+.weak _ZTVN9excalibur10DBItemBaseE
+.type _ZTVN9excalibur10DBItemBaseE,%object
+_ZTVN9excalibur10DBItemBaseE:
+    .word 0
+    .word 0
+    .word b32f_266b0
+    .word b32f_266be
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24dbc
+    .word b32f_24d70
+    .word b32f_266cc
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word __cxa_pure_virtual
+    .word __cxa_pure_virtual
+    .word __cxa_pure_virtual
+    .word b32f_266ac
+.size _ZTVN9excalibur10DBItemBaseE,.-_ZTVN9excalibur10DBItemBaseE
+
+.p2align 2
+.weak _ZTVN9excalibur11CompEvtBaseE
+.type _ZTVN9excalibur11CompEvtBaseE,%object
+_ZTVN9excalibur11CompEvtBaseE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word b32f_24dbc
+    .word b32f_266e8
+    .word b32f_26720
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_266f8
+    .word __cxa_pure_virtual
+    .word b32f_266ac
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word b32f_26702
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word b32f_26708
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word b32f_2670e
+    .word __cxa_pure_virtual
+    .word b32f_26714
+    .word b32f_2671a
+    .word b32f_266ac
+.size _ZTVN9excalibur11CompEvtBaseE,.-_ZTVN9excalibur11CompEvtBaseE
+
+.p2align 2
+.weak _ZTVN9excalibur12CompErrorEvtE
+.type _ZTVN9excalibur12CompErrorEvtE,%object
+_ZTVN9excalibur12CompErrorEvtE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word b32f_266d8
+    .word b32f_266e8
+    .word b32f_267a0
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_266f8
+    .word b32f_266fe
+    .word b32f_266ac
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word b32f_26702
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word b32f_26708
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word b32f_2670e
+    .word b32f_266ac
+    .word b32f_26714
+    .word b32f_2671a
+    .word b32f_266ac
+.size _ZTVN9excalibur12CompErrorEvtE,.-_ZTVN9excalibur12CompErrorEvtE
+
+.p2align 2
+.weak _ZTVN9excalibur12CompReadyEvtE
+.type _ZTVN9excalibur12CompReadyEvtE,%object
+_ZTVN9excalibur12CompReadyEvtE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word b32f_266d8
+    .word b32f_266e8
+    .word b32f_266ec
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_266f8
+    .word b32f_266fe
+    .word b32f_266ac
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word b32f_26702
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word b32f_26708
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word b32f_2670e
+    .word b32f_22228
+    .word b32f_26714
+    .word b32f_2671a
+    .word b32f_266ac
+.size _ZTVN9excalibur12CompReadyEvtE,.-_ZTVN9excalibur12CompReadyEvtE
+
+.p2align 2
+.weak _ZTVN9excalibur13DataflowParamE
+.type _ZTVN9excalibur13DataflowParamE,%object
+_ZTVN9excalibur13DataflowParamE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_2f0c8
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word _ZN9excalibur13CompParamBase4loadEPKc
+    .word b32f_26748
+    .word b32f_25364
+    .word b32f_2f0d4
+    .word b32f_253b6
+.size _ZTVN9excalibur13DataflowParamE,.-_ZTVN9excalibur13DataflowParamE
+
+.p2align 2
+.global _ZTVN9excalibur15CammwCameraBaseE
+.type _ZTVN9excalibur15CammwCameraBaseE,%object
+_ZTVN9excalibur15CammwCameraBaseE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur15CammwCameraBaseD2Ev
+    .word _ZN9excalibur15CammwCameraBaseD0Ev
+    .word _ZN9excalibur15CammwCameraBase4dumpEj
+    .word b32f_2f0bc
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word _ZN9excalibur15CammwCameraBase4initEjPKcS2_PNS_20CommonCamDevInfoItemEPNS_26ICBCammwCameraPortListenerEPNS_27ICBCammwCameraEventListenerE
+    .word _ZN9excalibur15CammwCameraBase6deinitEv
+    .word _ZN9excalibur15CammwCameraBase5closeEv
+    .word _ZN9excalibur15CammwCameraBase16setFlashCtrlDataENS_13FlashCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase16setStreamingModeENS_13StreamingModeEjj
+    .word _ZN9excalibur15CammwCameraBase16setSuperSlowTypeENS_13SuperSlowTypeE
+    .word _ZN9excalibur15CammwCameraBase14setTestPatternENS_15TestPatternTypeEPKjjx
+    .word _ZN9excalibur15CammwCameraBase13setBlackLevelEhx
+    .word _ZN9excalibur15CammwCameraBase15setLensCtrlDataEPKNS_12LensCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase27setSensorBayerStatsCtrlDataENS_26HwSensorBayerStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase24setSensorPdStatsCtrlDataENS_20HwFocusStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase19setExposureCtrlDataEPKNS_16ExposureCtrlDataENS0_4ModeEx
+    .word _ZN9excalibur15CammwCameraBase20setIspFocusStatsDataENS_20HwFocusStatsCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase20setIspBayerStatsDataENS_20HwBayerStatsCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase19setIspHistStatsDataENS_19HwHistStatsCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase21setIspMotionStatsDataENS_21HwMotionStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase18setSensorDebugModeEh
+    .word _ZN9excalibur15CammwCameraBase15setSensorFusionENS_22HwSensorFusionCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase18setSensorSubStreamENS_25HwSensorSubStreamCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase21setSensorIqParametersENS_20HwSensorIqParametersEx
+    .word _ZN9excalibur15CammwCameraBase13setSensorZoomENS_20HwSensorZoomCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase17resetIqParametersENS0_4ModeENS_9ImageSizeE
+    .word _ZN9excalibur15CammwCameraBase18updateIqParametersEh
+    .word _ZN9excalibur15CammwCameraBase23updateSnapshotDebugDataENS_18DebugDataTraceTypeEhPNS_8ImageBufE
+    .word _ZN9excalibur15CammwCameraBase23getIqParameterDebugDataEPNS0_9DebugDataE
+    .word _ZN9excalibur15CammwCameraBase22getScanAfFrameRateInfoEjPj
+    .word _ZN9excalibur15CammwCameraBase18getCfgSofDelayDataEPNS0_15CfgSofDelayDataE
+    .word _ZN9excalibur15CammwCameraBase14updateMetadataENS_18CammwCamera_PortIdEPNS_8ImageBufE
+    .word _ZN9excalibur15CammwCameraBase15resetDevConfigsENS0_4ModeENS_9ImageSizeEhh
+    .word _ZN9excalibur15CammwCameraBase16updateDevConfigsExxNS_9ReqIdAttrE
+    .word _ZN9excalibur15CammwCameraBase18appendConfigToPoolEjPvx
+    .word _ZN9excalibur15CammwCameraBase10deleteListEv
+    .word _ZN9excalibur15CammwCameraBase15checkValidFrameENS_18CammwCamera_PortIdEj
+    .word _ZN9excalibur15CammwCameraBase13setConfigItemEPN9excal_pal11PtrLockListINS0_8PoolItemEEEijPv
+    .word _ZN9excalibur15CammwCameraBase18onSetFlashCtrlDataENS_13FlashCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase18onSetStreamingModeENS_13StreamingModeEjj
+    .word _ZN9excalibur15CammwCameraBase16onSetTestPatternENS_15TestPatternTypeEPKjj
+    .word _ZN9excalibur15CammwCameraBase15onSetBlackLevelEh
+    .word _ZN9excalibur15CammwCameraBase21onSetExposureCtrlDataEPKNS_16ExposureCtrlDataENS0_4ModeEh
+    .word _ZN9excalibur15CammwCameraBase17onSetLensCtrlDataEPKNS_12LensCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase29onSetSensorBayerStatsCtrlDataENS_26HwSensorBayerStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase26onSetSensorPdStatsCtrlDataENS_20HwFocusStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase22onSetIspFocusStatsDataENS_20HwFocusStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase22onSetIspBayerStatsDataENS_20HwBayerStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase21onSetIspHistStatsDataENS_19HwHistStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase23onSetIspMotionStatsDataENS_21HwMotionStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase20onSetSensorDebugModeEh
+    .word _ZN9excalibur15CammwCameraBase17onSetSensorFusionENS_22HwSensorFusionCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase20onSetSensorSubStreamENS_25HwSensorSubStreamCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase23onSetSensorIqParametersENS_20HwSensorIqParametersE
+    .word _ZN9excalibur15CammwCameraBase15onSetSensorZoomENS_20HwSensorZoomCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase25onSetSensorGainDbForDebugENS_14DualSensorTypeEff
+    .word _ZN9excalibur15CammwCameraBase7getGainENS_14DualSensorTypeEPKNS_15ExposureSettingEhNS_12SensorIqModeEhPfS6_S6_PjS7_
+    .word _ZN9excalibur15CammwCameraBase20onGetThresholdGainDbENS_12SensorIqModeEPjS2_S2_S2_
+    .word _ZN9excalibur15CammwCameraBase17onGetSensorIqModeENS_14DualSensorTypeEPNS_12SensorIqModeE
+    .word _ZN9excalibur15CammwCameraBase22onGetSensorSettingModeENS_14DualSensorTypeENS_12SensorIqModeEPNS_20CamSensorSettingModeE
+    .word _ZN9excalibur15CammwCameraBase21convertDecibelToRatioEd
+    .word _ZN9excalibur15CammwCameraBase21convertRatioToDecibelEf
+.size _ZTVN9excalibur15CammwCameraBaseE,.-_ZTVN9excalibur15CammwCameraBaseE
+
+.p2align 2
+.weak _ZTVN9excalibur16CommonCcInfoItemE
+.type _ZTVN9excalibur16CommonCcInfoItemE,%object
+_ZTVN9excalibur16CommonCcInfoItemE:
+    .word 0
+    .word 0
+    .word b32f_2f670
+    .word b32f_2f824
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_2fa10
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_2fa1c
+    .word b32f_2fa20
+    .word b32f_2fa58
+    .word b32f_22228
+.size _ZTVN9excalibur16CommonCcInfoItemE,.-_ZTVN9excalibur16CommonCcInfoItemE
+
+.p2align 2
+.weak _ZTVN9excalibur16CommonEcInfoItemE
+.type _ZTVN9excalibur16CommonEcInfoItemE,%object
+_ZTVN9excalibur16CommonEcInfoItemE:
+    .word 0
+    .word 0
+    .word b32f_2f27e
+    .word b32f_2f418
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_2f5f4
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_2531c
+    .word b32f_2f600
+    .word b32f_2f638
+    .word b32f_266ac
+.size _ZTVN9excalibur16CommonEcInfoItemE,.-_ZTVN9excalibur16CommonEcInfoItemE
+
+.p2align 2
+.weak _ZTVN9excalibur16CommonLcInfoItemE
+.type _ZTVN9excalibur16CommonLcInfoItemE,%object
+_ZTVN9excalibur16CommonLcInfoItemE:
+    .word 0
+    .word 0
+    .word b32f_30fec
+    .word b32f_310c8
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_311a8
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_253c8
+    .word b32f_311b4
+    .word b32f_311ec
+    .word b32f_266ac
+.size _ZTVN9excalibur16CommonLcInfoItemE,.-_ZTVN9excalibur16CommonLcInfoItemE
+
+.p2align 2
+.weak _ZTVN9excalibur16CommonSrInfoItemE
+.type _ZTVN9excalibur16CommonSrInfoItemE,%object
+_ZTVN9excalibur16CommonSrInfoItemE:
+    .word 0
+    .word 0
+    .word b32f_2fe2a
+    .word b32f_2ff5c
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_300f8
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_2528c
+    .word b32f_30104
+    .word b32f_3013c
+    .word b32f_266ac
+.size _ZTVN9excalibur16CommonSrInfoItemE,.-_ZTVN9excalibur16CommonSrInfoItemE
+
+.p2align 2
+.weak _ZTVN9excalibur16SnapshotReadyEvtE
+.type _ZTVN9excalibur16SnapshotReadyEvtE,%object
+_ZTVN9excalibur16SnapshotReadyEvtE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word b32f_266d8
+    .word b32f_266e8
+    .word b32f_2673c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_266f8
+    .word b32f_266fe
+    .word b32f_266ac
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word b32f_26702
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word b32f_26708
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word b32f_2670e
+    .word b32f_26748
+    .word b32f_26714
+    .word b32f_2671a
+    .word b32f_266ac
+.size _ZTVN9excalibur16SnapshotReadyEvtE,.-_ZTVN9excalibur16SnapshotReadyEvtE
+
+.p2align 2
+.weak _ZTVN9excalibur17StreamingReadyEvtE
+.type _ZTVN9excalibur17StreamingReadyEvtE,%object
+_ZTVN9excalibur17StreamingReadyEvtE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word b32f_266d8
+    .word b32f_266e8
+    .word b32f_2672c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_266f8
+    .word b32f_266fe
+    .word b32f_266ac
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word b32f_26702
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word b32f_26708
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word b32f_2670e
+    .word b32f_26738
+    .word b32f_26714
+    .word b32f_2671a
+    .word b32f_266ac
+.size _ZTVN9excalibur17StreamingReadyEvtE,.-_ZTVN9excalibur17StreamingReadyEvtE
+
+.p2align 2
+.weak _ZTVN9excalibur18CommonAeStatusItemE
+.type _ZTVN9excalibur18CommonAeStatusItemE,%object
+_ZTVN9excalibur18CommonAeStatusItemE:
+    .word 0
+    .word 0
+    .word b32f_31bb4
+    .word b32f_31c70
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_31d68
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_31d74
+    .word b32f_31d78
+    .word b32f_31db0
+    .word b32f_266ac
+.size _ZTVN9excalibur18CommonAeStatusItemE,.-_ZTVN9excalibur18CommonAeStatusItemE
+
+.p2align 2
+.weak _ZTVN9excalibur18CommonAfStatusItemE
+.type _ZTVN9excalibur18CommonAfStatusItemE,%object
+_ZTVN9excalibur18CommonAfStatusItemE:
+    .word 0
+    .word 0
+    .word b32f_32092
+    .word b32f_32158
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_32254
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_32260
+    .word b32f_32264
+    .word b32f_3229c
+    .word b32f_266ac
+.size _ZTVN9excalibur18CommonAfStatusItemE,.-_ZTVN9excalibur18CommonAfStatusItemE
+
+.p2align 2
+.weak _ZTVN9excalibur18ProcResultMetadataE
+.type _ZTVN9excalibur18ProcResultMetadataE,%object
+_ZTVN9excalibur18ProcResultMetadataE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur12MetadataBaseD2Ev
+    .word b32f_30eca
+    .word b32f_30eda
+    .word b32f_30f38
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_22228
+    .word b32f_30f44
+    .word b32f_30f7c
+.size _ZTVN9excalibur18ProcResultMetadataE,.-_ZTVN9excalibur18ProcResultMetadataE
+
+.p2align 2
+.weak _ZTVN9excalibur19CommonAwbStatusItemE
+.type _ZTVN9excalibur19CommonAwbStatusItemE,%object
+_ZTVN9excalibur19CommonAwbStatusItemE:
+    .word 0
+    .word 0
+    .word b32f_31de6
+    .word b32f_31ed8
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_32014
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_32020
+    .word b32f_32024
+    .word b32f_3205c
+    .word b32f_266ac
+.size _ZTVN9excalibur19CommonAwbStatusItemE,.-_ZTVN9excalibur19CommonAwbStatusItemE
+
+.p2align 2
+.weak _ZTVN9excalibur19CommonGammaInfoItemE
+.type _ZTVN9excalibur19CommonGammaInfoItemE,%object
+_ZTVN9excalibur19CommonGammaInfoItemE:
+    .word 0
+    .word 0
+    .word b32f_2fa90
+    .word b32f_2fb44
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_2fc28
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_25364
+    .word b32f_2fc34
+    .word b32f_2fc6c
+    .word b32f_266ac
+.size _ZTVN9excalibur19CommonGammaInfoItemE,.-_ZTVN9excalibur19CommonGammaInfoItemE
+
+.p2align 2
+.weak _ZTVN9excalibur19CommonIqSettingItemE
+.type _ZTVN9excalibur19CommonIqSettingItemE,%object
+_ZTVN9excalibur19CommonIqSettingItemE:
+    .word 0
+    .word 0
+    .word b32f_2f0da
+    .word b32f_2f148
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_2f204
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_24f88
+    .word b32f_2f210
+    .word b32f_2f248
+    .word b32f_266ac
+.size _ZTVN9excalibur19CommonIqSettingItemE,.-_ZTVN9excalibur19CommonIqSettingItemE
+
+.p2align 2
+.weak _ZTVN9excalibur19YcMakerNoteMetadataE
+.type _ZTVN9excalibur19YcMakerNoteMetadataE,%object
+_ZTVN9excalibur19YcMakerNoteMetadataE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur12MetadataBaseD2Ev
+    .word b32f_30eca
+    .word b32f_30eda
+    .word b32f_30f94
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_26738
+    .word b32f_30fa0
+    .word b32f_30fd8
+.size _ZTVN9excalibur19YcMakerNoteMetadataE,.-_ZTVN9excalibur19YcMakerNoteMetadataE
+
+.p2align 2
+.global _ZTVN9excalibur20CammwCameraBayerBaseE
+.type _ZTVN9excalibur20CammwCameraBayerBaseE,%object
+_ZTVN9excalibur20CammwCameraBayerBaseE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur20CammwCameraBayerBaseD2Ev
+    .word _ZN9excalibur20CammwCameraBayerBaseD0Ev
+    .word _ZN9excalibur20CammwCameraBayerBase4dumpEj
+    .word b32f_35284
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word _ZN9excalibur20CammwCameraBayerBase4initEjPKcS2_PNS_20CommonCamDevInfoItemEPNS_26ICBCammwCameraPortListenerEPNS_27ICBCammwCameraEventListenerE
+    .word _ZN9excalibur15CammwCameraBase6deinitEv
+    .word _ZN9excalibur15CammwCameraBase5closeEv
+    .word _ZN9excalibur15CammwCameraBase16setFlashCtrlDataENS_13FlashCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase16setStreamingModeENS_13StreamingModeEjj
+    .word _ZN9excalibur15CammwCameraBase16setSuperSlowTypeENS_13SuperSlowTypeE
+    .word _ZN9excalibur15CammwCameraBase14setTestPatternENS_15TestPatternTypeEPKjjx
+    .word _ZN9excalibur15CammwCameraBase13setBlackLevelEhx
+    .word _ZN9excalibur15CammwCameraBase15setLensCtrlDataEPKNS_12LensCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase27setSensorBayerStatsCtrlDataENS_26HwSensorBayerStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase24setSensorPdStatsCtrlDataENS_20HwFocusStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase19setExposureCtrlDataEPKNS_16ExposureCtrlDataENS0_4ModeEx
+    .word _ZN9excalibur15CammwCameraBase20setIspFocusStatsDataENS_20HwFocusStatsCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase20setIspBayerStatsDataENS_20HwBayerStatsCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase19setIspHistStatsDataENS_19HwHistStatsCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase21setIspMotionStatsDataENS_21HwMotionStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase18setSensorDebugModeEh
+    .word _ZN9excalibur15CammwCameraBase15setSensorFusionENS_22HwSensorFusionCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase18setSensorSubStreamENS_25HwSensorSubStreamCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase21setSensorIqParametersENS_20HwSensorIqParametersEx
+    .word _ZN9excalibur15CammwCameraBase13setSensorZoomENS_20HwSensorZoomCtrlDataEx
+    .word _ZN9excalibur20CammwCameraBayerBase17resetIqParametersENS_15CammwCameraBase4ModeENS_9ImageSizeE
+    .word _ZN9excalibur20CammwCameraBayerBase18updateIqParametersEh
+    .word _ZN9excalibur20CammwCameraBayerBase23updateSnapshotDebugDataENS_18DebugDataTraceTypeEhPNS_8ImageBufE
+    .word _ZN9excalibur20CammwCameraBayerBase23getIqParameterDebugDataEPNS_15CammwCameraBase9DebugDataE
+    .word _ZN9excalibur15CammwCameraBase22getScanAfFrameRateInfoEjPj
+    .word _ZN9excalibur15CammwCameraBase18getCfgSofDelayDataEPNS0_15CfgSofDelayDataE
+    .word _ZN9excalibur20CammwCameraBayerBase14updateMetadataENS_18CammwCamera_PortIdEPNS_8ImageBufE
+    .word _ZN9excalibur15CammwCameraBase15resetDevConfigsENS0_4ModeENS_9ImageSizeEhh
+    .word _ZN9excalibur15CammwCameraBase16updateDevConfigsExxNS_9ReqIdAttrE
+    .word _ZN9excalibur15CammwCameraBase18appendConfigToPoolEjPvx
+    .word _ZN9excalibur15CammwCameraBase10deleteListEv
+    .word _ZN9excalibur15CammwCameraBase15checkValidFrameENS_18CammwCamera_PortIdEj
+    .word _ZN9excalibur15CammwCameraBase13setConfigItemEPN9excal_pal11PtrLockListINS0_8PoolItemEEEijPv
+    .word _ZN9excalibur15CammwCameraBase18onSetFlashCtrlDataENS_13FlashCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase18onSetStreamingModeENS_13StreamingModeEjj
+    .word _ZN9excalibur15CammwCameraBase16onSetTestPatternENS_15TestPatternTypeEPKjj
+    .word _ZN9excalibur15CammwCameraBase15onSetBlackLevelEh
+    .word _ZN9excalibur15CammwCameraBase21onSetExposureCtrlDataEPKNS_16ExposureCtrlDataENS0_4ModeEh
+    .word _ZN9excalibur15CammwCameraBase17onSetLensCtrlDataEPKNS_12LensCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase29onSetSensorBayerStatsCtrlDataENS_26HwSensorBayerStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase26onSetSensorPdStatsCtrlDataENS_20HwFocusStatsCtrlDataE
+    .word _ZN9excalibur20CammwCameraBayerBase22onSetIspFocusStatsDataENS_20HwFocusStatsCtrlDataE
+    .word _ZN9excalibur20CammwCameraBayerBase22onSetIspBayerStatsDataENS_20HwBayerStatsCtrlDataE
+    .word _ZN9excalibur20CammwCameraBayerBase21onSetIspHistStatsDataENS_19HwHistStatsCtrlDataE
+    .word _ZN9excalibur20CammwCameraBayerBase23onSetIspMotionStatsDataENS_21HwMotionStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase20onSetSensorDebugModeEh
+    .word _ZN9excalibur15CammwCameraBase17onSetSensorFusionENS_22HwSensorFusionCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase20onSetSensorSubStreamENS_25HwSensorSubStreamCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase23onSetSensorIqParametersENS_20HwSensorIqParametersE
+    .word _ZN9excalibur15CammwCameraBase15onSetSensorZoomENS_20HwSensorZoomCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase25onSetSensorGainDbForDebugENS_14DualSensorTypeEff
+    .word _ZN9excalibur15CammwCameraBase7getGainENS_14DualSensorTypeEPKNS_15ExposureSettingEhNS_12SensorIqModeEhPfS6_S6_PjS7_
+    .word _ZN9excalibur15CammwCameraBase20onGetThresholdGainDbENS_12SensorIqModeEPjS2_S2_S2_
+    .word _ZN9excalibur15CammwCameraBase17onGetSensorIqModeENS_14DualSensorTypeEPNS_12SensorIqModeE
+    .word _ZN9excalibur15CammwCameraBase22onGetSensorSettingModeENS_14DualSensorTypeENS_12SensorIqModeEPNS_20CamSensorSettingModeE
+    .word _ZN9excalibur15CammwCameraBase21convertDecibelToRatioEd
+    .word _ZN9excalibur15CammwCameraBase21convertRatioToDecibelEf
+    .word _ZN9excalibur20CammwCameraBayerBase6onInitEjPKcS2_PNS_20CommonCamDevInfoItemEPNS_26ICBCammwCameraPortListenerEPNS_27ICBCammwCameraEventListenerE
+    .word _ZN9excalibur20CammwCameraBayerBase19onResetIqParametersENS_15CammwCameraBase4ModeENS_9ImageSizeE
+    .word _ZN9excalibur20CammwCameraBayerBase20onUpdateIqParametersEh
+    .word _ZN9excalibur20CammwCameraBayerBase25onUpdateSnapshotDebugDataENS_18DebugDataTraceTypeEhPNS_8ImageBufE
+    .word _ZN9excalibur20CammwCameraBayerBase25onGetIqParameterDebugDataEPNS_15CammwCameraBase9DebugDataE
+    .word _ZN9excalibur20CammwCameraBayerBase16onUpdateMetadataENS_18CammwCamera_PortIdEPNS_8ImageBufE
+.size _ZTVN9excalibur20CammwCameraBayerBaseE,.-_ZTVN9excalibur20CammwCameraBayerBaseE
+
+.p2align 2
+.weak _ZTVN9excalibur20CommonCamDevInfoItemE
+.type _ZTVN9excalibur20CommonCamDevInfoItemE,%object
+_ZTVN9excalibur20CommonCamDevInfoItemE:
+    .word 0
+    .word 0
+    .word b32f_25412
+    .word b32f_25ca0
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_26630
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_25060
+    .word b32f_2663c
+    .word b32f_26674
+    .word b32f_266ac
+.size _ZTVN9excalibur20CommonCamDevInfoItemE,.-_ZTVN9excalibur20CommonCamDevInfoItemE
+
+.p2align 2
+.weak _ZTVN9excalibur20CommonFaceStatusItemE
+.type _ZTVN9excalibur20CommonFaceStatusItemE,%object
+_ZTVN9excalibur20CommonFaceStatusItemE:
+    .word 0
+    .word 0
+    .word b32f_31528
+    .word b32f_316a4
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_3184c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_250a8
+    .word b32f_31858
+    .word b32f_31890
+    .word b32f_266ac
+.size _ZTVN9excalibur20CommonFaceStatusItemE,.-_ZTVN9excalibur20CommonFaceStatusItemE
+
+.p2align 2
+.weak _ZTVN9excalibur20HalCtrlCaptureEndEvtE
+.type _ZTVN9excalibur20HalCtrlCaptureEndEvtE,%object
+_ZTVN9excalibur20HalCtrlCaptureEndEvtE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word b32f_266d8
+    .word b32f_266e8
+    .word b32f_2675c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_266f8
+    .word b32f_26758
+    .word b32f_266ac
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word b32f_26702
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word b32f_26708
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word b32f_2670e
+    .word b32f_25060
+    .word b32f_26714
+    .word b32f_2671a
+    .word b32f_266ac
+.size _ZTVN9excalibur20HalCtrlCaptureEndEvtE,.-_ZTVN9excalibur20HalCtrlCaptureEndEvtE
+
+.p2align 2
+.weak _ZTVN9excalibur21CommonCcMakerNoteItemE
+.type _ZTVN9excalibur21CommonCcMakerNoteItemE,%object
+_ZTVN9excalibur21CommonCcMakerNoteItemE:
+    .word 0
+    .word 0
+    .word b32f_3266e
+    .word b32f_326a0
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_3276c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_32778
+    .word b32f_3277c
+    .word b32f_3271c
+    .word b32f_266ac
+.size _ZTVN9excalibur21CommonCcMakerNoteItemE,.-_ZTVN9excalibur21CommonCcMakerNoteItemE
+
+.p2align 2
+.weak _ZTVN9excalibur21CommonEcMakerNoteItemE
+.type _ZTVN9excalibur21CommonEcMakerNoteItemE,%object
+_ZTVN9excalibur21CommonEcMakerNoteItemE:
+    .word 0
+    .word 0
+    .word b32f_3266e
+    .word b32f_326a0
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_326d4
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_326e0
+    .word b32f_326e4
+    .word b32f_3271c
+    .word b32f_266ac
+.size _ZTVN9excalibur21CommonEcMakerNoteItemE,.-_ZTVN9excalibur21CommonEcMakerNoteItemE
+
+.p2align 2
+.weak _ZTVN9excalibur21CommonIqConditionItemE
+.type _ZTVN9excalibur21CommonIqConditionItemE,%object
+_ZTVN9excalibur21CommonIqConditionItemE:
+    .word 0
+    .word 0
+    .word b32f_30c3e
+    .word b32f_30d18
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_30e4c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_30e58
+    .word b32f_30e5c
+    .word b32f_30e94
+    .word b32f_266ac
+.size _ZTVN9excalibur21CommonIqConditionItemE,.-_ZTVN9excalibur21CommonIqConditionItemE
+
+.p2align 2
+.weak _ZTVN9excalibur21CommonJpegSettingItemE
+.type _ZTVN9excalibur21CommonJpegSettingItemE,%object
+_ZTVN9excalibur21CommonJpegSettingItemE:
+    .word 0
+    .word 0
+    .word b32f_31224
+    .word b32f_3134c
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_314ac
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_24d80
+    .word b32f_314b8
+    .word b32f_314f0
+    .word b32f_266ac
+.size _ZTVN9excalibur21CommonJpegSettingItemE,.-_ZTVN9excalibur21CommonJpegSettingItemE
+
+.p2align 2
+.weak _ZTVN9excalibur21CommonLcMakerNoteItemE
+.type _ZTVN9excalibur21CommonLcMakerNoteItemE,%object
+_ZTVN9excalibur21CommonLcMakerNoteItemE:
+    .word 0
+    .word 0
+    .word b32f_3266e
+    .word b32f_326a0
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_327fc
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_32808
+    .word b32f_3280c
+    .word b32f_3271c
+    .word b32f_266ac
+.size _ZTVN9excalibur21CommonLcMakerNoteItemE,.-_ZTVN9excalibur21CommonLcMakerNoteItemE
+
+.p2align 2
+.weak _ZTVN9excalibur21CommonSrMakerNoteItemE
+.type _ZTVN9excalibur21CommonSrMakerNoteItemE,%object
+_ZTVN9excalibur21CommonSrMakerNoteItemE:
+    .word 0
+    .word 0
+    .word b32f_3266e
+    .word b32f_326a0
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_32844
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_32850
+    .word b32f_32854
+    .word b32f_3271c
+    .word b32f_266ac
+.size _ZTVN9excalibur21CommonSrMakerNoteItemE,.-_ZTVN9excalibur21CommonSrMakerNoteItemE
+
+.p2align 2
+.weak _ZTVN9excalibur21CommonZoomSettingItemE
+.type _ZTVN9excalibur21CommonZoomSettingItemE,%object
+_ZTVN9excalibur21CommonZoomSettingItemE:
+    .word 0
+    .word 0
+    .word b32f_308b2
+    .word b32f_308ea
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_30924
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_30930
+    .word b32f_30934
+    .word b32f_3096c
+    .word b32f_266ac
+.size _ZTVN9excalibur21CommonZoomSettingItemE,.-_ZTVN9excalibur21CommonZoomSettingItemE
+
+.p2align 2
+.weak _ZTVN9excalibur22HalCtrlCaptureBeginEvtE
+.type _ZTVN9excalibur22HalCtrlCaptureBeginEvtE,%object
+_ZTVN9excalibur22HalCtrlCaptureBeginEvtE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word b32f_266d8
+    .word b32f_266e8
+    .word b32f_2674c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_266f8
+    .word b32f_26758
+    .word b32f_266ac
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word b32f_26702
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word b32f_26708
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word b32f_2670e
+    .word b32f_25018
+    .word b32f_26714
+    .word b32f_2671a
+    .word b32f_266ac
+.size _ZTVN9excalibur22HalCtrlCaptureBeginEvtE,.-_ZTVN9excalibur22HalCtrlCaptureBeginEvtE
+
+.p2align 2
+.weak _ZTVN9excalibur22HalCtrlPrivateErrorEvtE
+.type _ZTVN9excalibur22HalCtrlPrivateErrorEvtE,%object
+_ZTVN9excalibur22HalCtrlPrivateErrorEvtE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word b32f_266d8
+    .word b32f_266e8
+    .word b32f_267e0
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_266f8
+    .word b32f_266fe
+    .word b32f_266ac
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word b32f_26702
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word b32f_26708
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word b32f_2670e
+    .word b32f_2531c
+    .word b32f_26714
+    .word b32f_2671a
+    .word b32f_266ac
+.size _ZTVN9excalibur22HalCtrlPrivateErrorEvtE,.-_ZTVN9excalibur22HalCtrlPrivateErrorEvtE
+
+.p2align 2
+.weak _ZTVN9excalibur23CommonFlashLightingItemE
+.type _ZTVN9excalibur23CommonFlashLightingItemE,%object
+_ZTVN9excalibur23CommonFlashLightingItemE:
+    .word 0
+    .word 0
+    .word b32f_32598
+    .word b32f_325c6
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_325f4
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_251fc
+    .word b32f_32600
+    .word b32f_32638
+    .word b32f_266ac
+.size _ZTVN9excalibur23CommonFlashLightingItemE,.-_ZTVN9excalibur23CommonFlashLightingItemE
+
+.p2align 2
+.weak _ZTVN9excalibur23CommonPowerSaveModeItemE
+.type _ZTVN9excalibur23CommonPowerSaveModeItemE,%object
+_ZTVN9excalibur23CommonPowerSaveModeItemE:
+    .word 0
+    .word 0
+    .word b32f_4ba10
+    .word b32f_4ba2a
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_4ba44
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_4ba50
+    .word b32f_4ba54
+    .word b32f_4ba8c
+    .word b32f_266ac
+.size _ZTVN9excalibur23CommonPowerSaveModeItemE,.-_ZTVN9excalibur23CommonPowerSaveModeItemE
+
+.p2align 2
+.weak _ZTVN9excalibur23HalCtrlConfigRequestEvtE
+.type _ZTVN9excalibur23HalCtrlConfigRequestEvtE,%object
+_ZTVN9excalibur23HalCtrlConfigRequestEvtE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word b32f_266d8
+    .word b32f_266e8
+    .word b32f_26768
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_266f8
+    .word b32f_26758
+    .word b32f_266ac
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word b32f_26702
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word b32f_26708
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word b32f_2670e
+    .word b32f_250a8
+    .word b32f_26714
+    .word b32f_2671a
+    .word b32f_266ac
+.size _ZTVN9excalibur23HalCtrlConfigRequestEvtE,.-_ZTVN9excalibur23HalCtrlConfigRequestEvtE
+
+.p2align 2
+.weak _ZTVN9excalibur23HalCtrlPlatformAbfParamE
+.type _ZTVN9excalibur23HalCtrlPlatformAbfParamE,%object
+_ZTVN9excalibur23HalCtrlPlatformAbfParamE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_4b900
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word _ZN9excalibur13CompParamBase4loadEPKc
+    .word b32f_253ac
+    .word b32f_26738
+    .word b32f_4b90c
+    .word b32f_253b6
+.size _ZTVN9excalibur23HalCtrlPlatformAbfParamE,.-_ZTVN9excalibur23HalCtrlPlatformAbfParamE
+
+.p2align 2
+.weak _ZTVN9excalibur23HalCtrlPlatformGicParamE
+.type _ZTVN9excalibur23HalCtrlPlatformGicParamE,%object
+_ZTVN9excalibur23HalCtrlPlatformGicParamE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_4b940
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word _ZN9excalibur13CompParamBase4loadEPKc
+    .word b32f_253ac
+    .word b32f_30930
+    .word b32f_4b94c
+    .word b32f_253b6
+.size _ZTVN9excalibur23HalCtrlPlatformGicParamE,.-_ZTVN9excalibur23HalCtrlPlatformGicParamE
+
+.p2align 2
+.weak _ZTVN9excalibur23HalCtrlPlatformLtmParamE
+.type _ZTVN9excalibur23HalCtrlPlatformLtmParamE,%object
+_ZTVN9excalibur23HalCtrlPlatformLtmParamE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_4b954
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word _ZN9excalibur13CompParamBase4loadEPKc
+    .word b32f_253ac
+    .word b32f_22228
+    .word b32f_4b960
+    .word b32f_253b6
+.size _ZTVN9excalibur23HalCtrlPlatformLtmParamE,.-_ZTVN9excalibur23HalCtrlPlatformLtmParamE
+
+.p2align 2
+.weak _ZTVN9excalibur23HalCtrlSuperSlowDoneEvtE
+.type _ZTVN9excalibur23HalCtrlSuperSlowDoneEvtE,%object
+_ZTVN9excalibur23HalCtrlSuperSlowDoneEvtE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word b32f_266d8
+    .word b32f_266e8
+    .word b32f_26794
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_266f8
+    .word b32f_26780
+    .word b32f_266ac
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word b32f_26702
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word b32f_26708
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word b32f_2670e
+    .word b32f_251b4
+    .word b32f_26714
+    .word b32f_2671a
+    .word b32f_266ac
+.size _ZTVN9excalibur23HalCtrlSuperSlowDoneEvtE,.-_ZTVN9excalibur23HalCtrlSuperSlowDoneEvtE
+
+.p2align 2
+.weak _ZTVN9excalibur23PostIqParameterMetadataE
+.type _ZTVN9excalibur23PostIqParameterMetadataE,%object
+_ZTVN9excalibur23PostIqParameterMetadataE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur12MetadataBaseD2Ev
+    .word b32f_30eca
+    .word b32f_30eda
+    .word b32f_4b968
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_2fdb8
+    .word b32f_4b974
+    .word b32f_4b9ac
+.size _ZTVN9excalibur23PostIqParameterMetadataE,.-_ZTVN9excalibur23PostIqParameterMetadataE
+
+.p2align 2
+.global _ZTVN9excalibur24CammwCameraBayerPlatformE
+.type _ZTVN9excalibur24CammwCameraBayerPlatformE,%object
+_ZTVN9excalibur24CammwCameraBayerPlatformE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur24CammwCameraBayerPlatformD2Ev
+    .word _ZN9excalibur24CammwCameraBayerPlatformD0Ev
+    .word _ZN9excalibur20CammwCameraBayerBase4dumpEj
+    .word b32f_4b8c4
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word _ZN9excalibur20CammwCameraBayerBase4initEjPKcS2_PNS_20CommonCamDevInfoItemEPNS_26ICBCammwCameraPortListenerEPNS_27ICBCammwCameraEventListenerE
+    .word _ZN9excalibur15CammwCameraBase6deinitEv
+    .word _ZN9excalibur15CammwCameraBase5closeEv
+    .word _ZN9excalibur15CammwCameraBase16setFlashCtrlDataENS_13FlashCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase16setStreamingModeENS_13StreamingModeEjj
+    .word _ZN9excalibur15CammwCameraBase16setSuperSlowTypeENS_13SuperSlowTypeE
+    .word _ZN9excalibur15CammwCameraBase14setTestPatternENS_15TestPatternTypeEPKjjx
+    .word _ZN9excalibur15CammwCameraBase13setBlackLevelEhx
+    .word _ZN9excalibur15CammwCameraBase15setLensCtrlDataEPKNS_12LensCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase27setSensorBayerStatsCtrlDataENS_26HwSensorBayerStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase24setSensorPdStatsCtrlDataENS_20HwFocusStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase19setExposureCtrlDataEPKNS_16ExposureCtrlDataENS0_4ModeEx
+    .word _ZN9excalibur15CammwCameraBase20setIspFocusStatsDataENS_20HwFocusStatsCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase20setIspBayerStatsDataENS_20HwBayerStatsCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase19setIspHistStatsDataENS_19HwHistStatsCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase21setIspMotionStatsDataENS_21HwMotionStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase18setSensorDebugModeEh
+    .word _ZN9excalibur15CammwCameraBase15setSensorFusionENS_22HwSensorFusionCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase18setSensorSubStreamENS_25HwSensorSubStreamCtrlDataEx
+    .word _ZN9excalibur15CammwCameraBase21setSensorIqParametersENS_20HwSensorIqParametersEx
+    .word _ZN9excalibur15CammwCameraBase13setSensorZoomENS_20HwSensorZoomCtrlDataEx
+    .word _ZN9excalibur20CammwCameraBayerBase17resetIqParametersENS_15CammwCameraBase4ModeENS_9ImageSizeE
+    .word _ZN9excalibur20CammwCameraBayerBase18updateIqParametersEh
+    .word _ZN9excalibur20CammwCameraBayerBase23updateSnapshotDebugDataENS_18DebugDataTraceTypeEhPNS_8ImageBufE
+    .word _ZN9excalibur20CammwCameraBayerBase23getIqParameterDebugDataEPNS_15CammwCameraBase9DebugDataE
+    .word _ZN9excalibur15CammwCameraBase22getScanAfFrameRateInfoEjPj
+    .word _ZN9excalibur15CammwCameraBase18getCfgSofDelayDataEPNS0_15CfgSofDelayDataE
+    .word _ZN9excalibur20CammwCameraBayerBase14updateMetadataENS_18CammwCamera_PortIdEPNS_8ImageBufE
+    .word _ZN9excalibur15CammwCameraBase15resetDevConfigsENS0_4ModeENS_9ImageSizeEhh
+    .word _ZN9excalibur15CammwCameraBase16updateDevConfigsExxNS_9ReqIdAttrE
+    .word _ZN9excalibur15CammwCameraBase18appendConfigToPoolEjPvx
+    .word _ZN9excalibur15CammwCameraBase10deleteListEv
+    .word _ZN9excalibur15CammwCameraBase15checkValidFrameENS_18CammwCamera_PortIdEj
+    .word _ZN9excalibur15CammwCameraBase13setConfigItemEPN9excal_pal11PtrLockListINS0_8PoolItemEEEijPv
+    .word _ZN9excalibur15CammwCameraBase18onSetFlashCtrlDataENS_13FlashCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase18onSetStreamingModeENS_13StreamingModeEjj
+    .word _ZN9excalibur15CammwCameraBase16onSetTestPatternENS_15TestPatternTypeEPKjj
+    .word _ZN9excalibur15CammwCameraBase15onSetBlackLevelEh
+    .word _ZN9excalibur15CammwCameraBase21onSetExposureCtrlDataEPKNS_16ExposureCtrlDataENS0_4ModeEh
+    .word _ZN9excalibur15CammwCameraBase17onSetLensCtrlDataEPKNS_12LensCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase29onSetSensorBayerStatsCtrlDataENS_26HwSensorBayerStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase26onSetSensorPdStatsCtrlDataENS_20HwFocusStatsCtrlDataE
+    .word _ZN9excalibur20CammwCameraBayerBase22onSetIspFocusStatsDataENS_20HwFocusStatsCtrlDataE
+    .word _ZN9excalibur20CammwCameraBayerBase22onSetIspBayerStatsDataENS_20HwBayerStatsCtrlDataE
+    .word _ZN9excalibur20CammwCameraBayerBase21onSetIspHistStatsDataENS_19HwHistStatsCtrlDataE
+    .word _ZN9excalibur20CammwCameraBayerBase23onSetIspMotionStatsDataENS_21HwMotionStatsCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase20onSetSensorDebugModeEh
+    .word _ZN9excalibur15CammwCameraBase17onSetSensorFusionENS_22HwSensorFusionCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase20onSetSensorSubStreamENS_25HwSensorSubStreamCtrlDataE
+    .word _ZN9excalibur15CammwCameraBase23onSetSensorIqParametersENS_20HwSensorIqParametersE
+    .word _ZN9excalibur15CammwCameraBase15onSetSensorZoomENS_20HwSensorZoomCtrlDataE
+    .word _ZN9excalibur24CammwCameraBayerPlatform25onSetSensorGainDbForDebugENS_14DualSensorTypeEff
+    .word _ZN9excalibur15CammwCameraBase7getGainENS_14DualSensorTypeEPKNS_15ExposureSettingEhNS_12SensorIqModeEhPfS6_S6_PjS7_
+    .word _ZN9excalibur24CammwCameraBayerPlatform20onGetThresholdGainDbENS_12SensorIqModeEPjS2_S2_S2_
+    .word _ZN9excalibur24CammwCameraBayerPlatform17onGetSensorIqModeENS_14DualSensorTypeEPNS_12SensorIqModeE
+    .word _ZN9excalibur24CammwCameraBayerPlatform22onGetSensorSettingModeENS_14DualSensorTypeENS_12SensorIqModeEPNS_20CamSensorSettingModeE
+    .word _ZN9excalibur15CammwCameraBase21convertDecibelToRatioEd
+    .word _ZN9excalibur15CammwCameraBase21convertRatioToDecibelEf
+    .word _ZN9excalibur24CammwCameraBayerPlatform6onInitEjPKcS2_PNS_20CommonCamDevInfoItemEPNS_26ICBCammwCameraPortListenerEPNS_27ICBCammwCameraEventListenerE
+    .word _ZN9excalibur24CammwCameraBayerPlatform19onResetIqParametersENS_15CammwCameraBase4ModeENS_9ImageSizeE
+    .word _ZN9excalibur24CammwCameraBayerPlatform20onUpdateIqParametersEh
+    .word _ZN9excalibur24CammwCameraBayerPlatform25onUpdateSnapshotDebugDataENS_18DebugDataTraceTypeEhPNS_8ImageBufE
+    .word _ZN9excalibur24CammwCameraBayerPlatform25onGetIqParameterDebugDataEPNS_15CammwCameraBase9DebugDataE
+    .word _ZN9excalibur24CammwCameraBayerPlatform16onUpdateMetadataENS_18CammwCamera_PortIdEPNS_8ImageBufE
+.size _ZTVN9excalibur24CammwCameraBayerPlatformE,.-_ZTVN9excalibur24CammwCameraBayerPlatformE
+
+.p2align 2
+.weak _ZTVN9excalibur24HalCtrlPlatformEcccParamE
+.type _ZTVN9excalibur24HalCtrlPlatformEcccParamE,%object
+_ZTVN9excalibur24HalCtrlPlatformEcccParamE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_4b8d0
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word _ZN9excalibur13CompParamBase4loadEPKc
+    .word b32f_253ac
+    .word b32f_4b8dc
+    .word b32f_4b8e0
+    .word b32f_253b6
+.size _ZTVN9excalibur24HalCtrlPlatformEcccParamE,.-_ZTVN9excalibur24HalCtrlPlatformEcccParamE
+
+.p2align 2
+.weak _ZTVN9excalibur24HalCtrlPlatformNreeParamE
+.type _ZTVN9excalibur24HalCtrlPlatformNreeParamE,%object
+_ZTVN9excalibur24HalCtrlPlatformNreeParamE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_4b8e8
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word _ZN9excalibur13CompParamBase4loadEPKc
+    .word b32f_253ac
+    .word b32f_32850
+    .word b32f_4b8f4
+    .word b32f_253b6
+.size _ZTVN9excalibur24HalCtrlPlatformNreeParamE,.-_ZTVN9excalibur24HalCtrlPlatformNreeParamE
+
+.p2align 2
+.weak _ZTVN9excalibur24HalCtrlStreamingBeginEvtE
+.type _ZTVN9excalibur24HalCtrlStreamingBeginEvtE,%object
+_ZTVN9excalibur24HalCtrlStreamingBeginEvtE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word b32f_266d8
+    .word b32f_266e8
+    .word b32f_26774
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_266f8
+    .word b32f_26780
+    .word b32f_266ac
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word b32f_26702
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word b32f_26708
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word b32f_2670e
+    .word b32f_25104
+    .word b32f_26714
+    .word b32f_2671a
+    .word b32f_266ac
+.size _ZTVN9excalibur24HalCtrlStreamingBeginEvtE,.-_ZTVN9excalibur24HalCtrlStreamingBeginEvtE
+
+.p2align 2
+.weak _ZTVN9excalibur24HalCtrlSuperSlowReadyEvtE
+.type _ZTVN9excalibur24HalCtrlSuperSlowReadyEvtE,%object
+_ZTVN9excalibur24HalCtrlSuperSlowReadyEvtE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word b32f_266d8
+    .word b32f_266e8
+    .word b32f_26784
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_266f8
+    .word b32f_26790
+    .word b32f_266ac
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word b32f_26702
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word b32f_26708
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word b32f_2670e
+    .word b32f_2516c
+    .word b32f_26714
+    .word b32f_2671a
+    .word b32f_266ac
+.size _ZTVN9excalibur24HalCtrlSuperSlowReadyEvtE,.-_ZTVN9excalibur24HalCtrlSuperSlowReadyEvtE
+
+.p2align 2
+.weak _ZTVN9excalibur25PostProcConditionMetadataE
+.type _ZTVN9excalibur25PostProcConditionMetadataE,%object
+_ZTVN9excalibur25PostProcConditionMetadataE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur12MetadataBaseD2Ev
+    .word b32f_30eca
+    .word b32f_30eda
+    .word b32f_4b9bc
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_30930
+    .word b32f_4b9c8
+    .word b32f_4ba00
+.size _ZTVN9excalibur25PostProcConditionMetadataE,.-_ZTVN9excalibur25PostProcConditionMetadataE
+
+.p2align 2
+.weak _ZTVN9excalibur25TransCoordinationMetadataE
+.type _ZTVN9excalibur25TransCoordinationMetadataE,%object
+_ZTVN9excalibur25TransCoordinationMetadataE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur12MetadataBaseD2Ev
+    .word b32f_30eca
+    .word b32f_30eda
+    .word b32f_30ee0
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_24d80
+    .word b32f_30eec
+    .word b32f_30f24
+.size _ZTVN9excalibur25TransCoordinationMetadataE,.-_ZTVN9excalibur25TransCoordinationMetadataE
+
+.p2align 2
+.weak _ZTVN9excalibur26CommonAutoColorSettingItemE
+.type _ZTVN9excalibur26CommonAutoColorSettingItemE,%object
+_ZTVN9excalibur26CommonAutoColorSettingItemE:
+    .word 0
+    .word 0
+    .word b32f_303e0
+    .word b32f_304a0
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_30594
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_24f40
+    .word b32f_305a0
+    .word b32f_305d8
+    .word b32f_266ac
+.size _ZTVN9excalibur26CommonAutoColorSettingItemE,.-_ZTVN9excalibur26CommonAutoColorSettingItemE
+
+.p2align 2
+.weak _ZTVN9excalibur26CommonCcDebugMakerNoteItemE
+.type _ZTVN9excalibur26CommonCcDebugMakerNoteItemE,%object
+_ZTVN9excalibur26CommonCcDebugMakerNoteItemE:
+    .word 0
+    .word 0
+    .word b32f_3266e
+    .word b32f_326a0
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_327b4
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_327c0
+    .word b32f_327c4
+    .word b32f_3271c
+    .word b32f_266ac
+.size _ZTVN9excalibur26CommonCcDebugMakerNoteItemE,.-_ZTVN9excalibur26CommonCcDebugMakerNoteItemE
+
+.p2align 2
+.weak _ZTVN9excalibur26CommonDetectionSettingItemE
+.type _ZTVN9excalibur26CommonDetectionSettingItemE,%object
+_ZTVN9excalibur26CommonDetectionSettingItemE:
+    .word 0
+    .word 0
+    .word b32f_2fca4
+    .word b32f_2fd10
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_2fdac
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_2fdb8
+    .word b32f_2fdbc
+    .word b32f_2fdf4
+    .word b32f_266ac
+.size _ZTVN9excalibur26CommonDetectionSettingItemE,.-_ZTVN9excalibur26CommonDetectionSettingItemE
+
+.p2align 2
+.weak _ZTVN9excalibur26CommonStreamingSettingItemE
+.type _ZTVN9excalibur26CommonStreamingSettingItemE,%object
+_ZTVN9excalibur26CommonStreamingSettingItemE:
+    .word 0
+    .word 0
+    .word b32f_3060e
+    .word b32f_30704
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_30838
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_266ac
+    .word b32f_30844
+    .word b32f_3087c
+    .word b32f_266ac
+.size _ZTVN9excalibur26CommonStreamingSettingItemE,.-_ZTVN9excalibur26CommonStreamingSettingItemE
+
+.p2align 2
+.weak _ZTVN9excalibur26HalCtrlPlatformAsfLinParamE
+.type _ZTVN9excalibur26HalCtrlPlatformAsfLinParamE,%object
+_ZTVN9excalibur26HalCtrlPlatformAsfLinParamE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_4b914
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word _ZN9excalibur13CompParamBase4loadEPKc
+    .word b32f_253ac
+    .word b32f_30930
+    .word b32f_4b920
+    .word b32f_253b6
+.size _ZTVN9excalibur26HalCtrlPlatformAsfLinParamE,.-_ZTVN9excalibur26HalCtrlPlatformAsfLinParamE
+
+.p2align 2
+.weak _ZTVN9excalibur26HalCtrlPlatformAsfStpParamE
+.type _ZTVN9excalibur26HalCtrlPlatformAsfStpParamE,%object
+_ZTVN9excalibur26HalCtrlPlatformAsfStpParamE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_4b92c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word _ZN9excalibur13CompParamBase4loadEPKc
+    .word b32f_253ac
+    .word b32f_30930
+    .word b32f_4b938
+    .word b32f_253b6
+.size _ZTVN9excalibur26HalCtrlPlatformAsfStpParamE,.-_ZTVN9excalibur26HalCtrlPlatformAsfStpParamE
+
+.p2align 2
+.weak _ZTVN9excalibur27CommonBaseStreamSettingItemE
+.type _ZTVN9excalibur27CommonBaseStreamSettingItemE,%object
+_ZTVN9excalibur27CommonBaseStreamSettingItemE:
+    .word 0
+    .word 0
+    .word b32f_309a2
+    .word b32f_30a84
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_30bc0
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_30bcc
+    .word b32f_30bd0
+    .word b32f_30c08
+    .word b32f_266ac
+.size _ZTVN9excalibur27CommonBaseStreamSettingItemE,.-_ZTVN9excalibur27CommonBaseStreamSettingItemE
+
+.p2align 2
+.weak _ZTVN9excalibur27CommonObjectTrackStatusItemE
+.type _ZTVN9excalibur27CommonObjectTrackStatusItemE,%object
+_ZTVN9excalibur27CommonObjectTrackStatusItemE:
+    .word 0
+    .word 0
+    .word b32f_318c8
+    .word b32f_31a00
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_31b38
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_25104
+    .word b32f_31b44
+    .word b32f_31b7c
+    .word b32f_266ac
+.size _ZTVN9excalibur27CommonObjectTrackStatusItemE,.-_ZTVN9excalibur27CommonObjectTrackStatusItemE
+
+.p2align 2
+.weak _ZTVN9excalibur28CommonMotionDetectStatusItemE
+.type _ZTVN9excalibur28CommonMotionDetectStatusItemE,%object
+_ZTVN9excalibur28CommonMotionDetectStatusItemE:
+    .word 0
+    .word 0
+    .word b32f_322d4
+    .word b32f_323fa
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_3251c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_2516c
+    .word b32f_32528
+    .word b32f_32560
+    .word b32f_266ac
+.size _ZTVN9excalibur28CommonMotionDetectStatusItemE,.-_ZTVN9excalibur28CommonMotionDetectStatusItemE
+
+.p2align 2
+.weak _ZTVN9excalibur29CommonAutoExposureSettingItemE
+.type _ZTVN9excalibur29CommonAutoExposureSettingItemE,%object
+_ZTVN9excalibur29CommonAutoExposureSettingItemE:
+    .word 0
+    .word 0
+    .word b32f_30174
+    .word b32f_30250
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word b32f_24d60
+    .word b32f_24d70
+    .word b32f_30364
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_24ef8
+    .word b32f_30370
+    .word b32f_303a8
+    .word b32f_266ac
+.size _ZTVN9excalibur29CommonAutoExposureSettingItemE,.-_ZTVN9excalibur29CommonAutoExposureSettingItemE
+
+.p2align 2
+.weak _ZTVN9excalibur30HalCtrlPrivateSnapshotReadyEvtE
+.type _ZTVN9excalibur30HalCtrlPrivateSnapshotReadyEvtE,%object
+_ZTVN9excalibur30HalCtrlPrivateSnapshotReadyEvtE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word b32f_266d8
+    .word b32f_266e8
+    .word b32f_267b8
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_266f8
+    .word b32f_26780
+    .word b32f_266ac
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word b32f_26702
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word b32f_26708
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word b32f_2670e
+    .word b32f_25244
+    .word b32f_26714
+    .word b32f_2671a
+    .word b32f_266ac
+.size _ZTVN9excalibur30HalCtrlPrivateSnapshotReadyEvtE,.-_ZTVN9excalibur30HalCtrlPrivateSnapshotReadyEvtE
+
+.p2align 2
+.weak _ZTVN9excalibur30HalCtrlPrivateSuperSlowDoneEvtE
+.type _ZTVN9excalibur30HalCtrlPrivateSuperSlowDoneEvtE,%object
+_ZTVN9excalibur30HalCtrlPrivateSuperSlowDoneEvtE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word b32f_266d8
+    .word b32f_266e8
+    .word b32f_267d4
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_266f8
+    .word b32f_26780
+    .word b32f_266ac
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word b32f_26702
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word b32f_26708
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word b32f_2670e
+    .word b32f_252d4
+    .word b32f_26714
+    .word b32f_2671a
+    .word b32f_266ac
+.size _ZTVN9excalibur30HalCtrlPrivateSuperSlowDoneEvtE,.-_ZTVN9excalibur30HalCtrlPrivateSuperSlowDoneEvtE
+
+.p2align 2
+.weak _ZTVN9excalibur31HalCtrlPrivateStreamingReadyEvtE
+.type _ZTVN9excalibur31HalCtrlPrivateStreamingReadyEvtE,%object
+_ZTVN9excalibur31HalCtrlPrivateStreamingReadyEvtE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word b32f_266d8
+    .word b32f_266e8
+    .word b32f_267ac
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_266f8
+    .word b32f_26780
+    .word b32f_266ac
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word b32f_26702
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word b32f_26708
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word b32f_2670e
+    .word b32f_251fc
+    .word b32f_26714
+    .word b32f_2671a
+    .word b32f_266ac
+.size _ZTVN9excalibur31HalCtrlPrivateStreamingReadyEvtE,.-_ZTVN9excalibur31HalCtrlPrivateStreamingReadyEvtE
+
+.p2align 2
+.weak _ZTVN9excalibur32HalCtrlPrivateSofInterruptionEvtE
+.type _ZTVN9excalibur32HalCtrlPrivateSofInterruptionEvtE,%object
+_ZTVN9excalibur32HalCtrlPrivateSofInterruptionEvtE:
+    .word 0
+    .word 0
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word b32f_266d8
+    .word b32f_266e8
+    .word b32f_267c4
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word b32f_24c88
+    .word b32f_266f8
+    .word b32f_267d0
+    .word b32f_266ac
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word b32f_26702
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word b32f_26708
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word b32f_2670e
+    .word b32f_2528c
+    .word b32f_26714
+    .word b32f_2671a
+    .word b32f_266ac
+.size _ZTVN9excalibur32HalCtrlPrivateSofInterruptionEvtE,.-_ZTVN9excalibur32HalCtrlPrivateSofInterruptionEvtE
