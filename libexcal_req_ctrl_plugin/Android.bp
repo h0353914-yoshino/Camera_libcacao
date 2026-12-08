@@ -1,0 +1,57 @@
+// libexcal_req_ctrl_plugin —— 依原廠 poplar 版逐函式還原的重建版（全部符號已有定義；尚未經 Soong 建置與實機測試）。
+//
+// 目前是「並存測試」形式：模組名稱加 _rebuild、安裝到 vendor/lib/camera_rebuild/，
+// 不與 yoshino-common 的 prebuilt 衝突；stem 讓檔名與 SONAME 仍是原名，
+// 上機時以暫時 bind mount 蓋掉 vendor/lib/camera/ 的原廠檔。
+// 上機前須先完成 Soong 建置與符號核對（BIND_NOW）。
+cc_library_shared {
+    name: "libexcal_req_ctrl_plugin_rebuild",
+    stem: "libexcal_req_ctrl_plugin",
+
+    srcs: [
+        "src/*.cpp",
+        "src/*.S",
+    ],
+    local_include_dirs: ["include"],
+
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-unused-parameter",
+        "-Wno-invalid-offsetof",
+
+        // 沿用 Soong 預設的 -march=armv8-a -mfpu=neon-fp-armv8（原廠即使用 vsel）。
+        "-O2",
+        "-fno-vectorize",
+        "-fno-slp-vectorize",
+        "-ffreestanding",
+        "-ffp-contract=off",
+        "-fno-strict-aliasing",
+
+        // 原廠匯出函式彼此一律經 PLT 呼叫（可被插入替換），不可內聯。
+        "-fsemantic-interposition",
+
+        // 原版沒有自動清零區域變數；Soong 預設為 zero，會改變行為與堆疊寫入。
+        "-ftrivial-auto-var-init=uninitialized",
+    ],
+
+    ldflags: [
+        // 原廠是 ANDROID_REL、沒有 RELR。
+        "-Wl,--pack-dyn-relocs=android",
+    ],
+
+    // 順序即原廠 DT_NEEDED。
+    shared_libs: [
+        "libexcal_pal",
+        "libexcal_core",
+        "libexcal_system",
+    ],
+    stl: "libc++",
+
+    // 不設 allow_undefined_symbols：未解析符號必須在連結期失敗。
+
+    soc_specific: true,
+    compile_multilib: "32",
+    relative_install_path: "camera_rebuild",
+}

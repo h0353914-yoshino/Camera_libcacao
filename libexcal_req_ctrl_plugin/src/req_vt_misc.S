@@ -1,0 +1,1489 @@
+// 由 .tmp/reqctrl/vt/gen_vt.py 自原廠 libexcal_req_ctrl_plugin.so 機械產生，請勿手改。
+// 每個 .word 依原廠位元組；R_ARM_RELATIVE／R_ARM_ABS32 欄位以符號名引用，未匯出之本地函式以 req_local_<原廠位址> 引用（清單見 .tmp/reqctrl/vt/local_funcs.txt）。
+.section .data.rel.ro,"aw",%progbits
+
+
+.p2align 2
+.weak _ZTVN9excalibur14SupportedParamE
+.type _ZTVN9excalibur14SupportedParamE,%object
+_ZTVN9excalibur14SupportedParamE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_0002315c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word _ZN9excalibur13CompParamBase4loadEPKc
+    .word _ZN9excalibur7ReqCtrl5Debug9isEnabledEv
+    .word req_local_00023168
+    .word req_local_0002316c
+    .word req_local_00023172
+.size _ZTVN9excalibur14SupportedParamE,60
+
+.p2align 2
+.weak _ZTVN9excalibur12DefaultParamE
+.type _ZTVN9excalibur12DefaultParamE,%object
+_ZTVN9excalibur12DefaultParamE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00023178
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word _ZN9excalibur13CompParamBase4loadEPKc
+    .word req_local_00023184
+    .word req_local_00023188
+    .word req_local_0002318c
+    .word req_local_00023172
+.size _ZTVN9excalibur12DefaultParamE,60
+
+.p2align 2
+.weak _ZTVN9excalibur14CompConfigBaseE
+.type _ZTVN9excalibur14CompConfigBaseE,%object
+_ZTVN9excalibur14CompConfigBaseE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023204
+    .word req_local_00023158
+    .word req_local_00023208
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word __cxa_pure_virtual
+    .word __cxa_pure_virtual
+    .word __cxa_pure_virtual
+.size _ZTVN9excalibur14CompConfigBaseE,52
+
+.p2align 2
+.weak _ZTVN9excalibur20CommonCamDevInfoItemE
+.type _ZTVN9excalibur20CommonCamDevInfoItemE,%object
+_ZTVN9excalibur20CommonCamDevInfoItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_0002325c
+    .word req_local_00023aec
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_0002447c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00024488
+    .word req_local_0002448c
+    .word req_local_000244c4
+    .word req_local_000244fc
+.size _ZTVN9excalibur20CommonCamDevInfoItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur10DBItemBaseE
+.type _ZTVN9excalibur10DBItemBaseE,%object
+_ZTVN9excalibur10DBItemBaseE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00024500
+    .word req_local_0002450e
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023204
+    .word req_local_00023158
+    .word req_local_0002451c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word __cxa_pure_virtual
+    .word __cxa_pure_virtual
+    .word __cxa_pure_virtual
+    .word req_local_000244fc
+.size _ZTVN9excalibur10DBItemBaseE,56
+
+.p2align 2
+.weak _ZTVN9excalibur17FlushStreamingCmdE
+.type _ZTVN9excalibur17FlushStreamingCmdE,%object
+_ZTVN9excalibur17FlushStreamingCmdE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word req_local_00024528
+    .word req_local_00024538
+    .word req_local_0002453c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00024548
+    .word req_local_0002454e
+    .word _ZN9excalibur7ReqCtrl5Debug9isEnabledEv
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word req_local_00024552
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word req_local_00024558
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word req_local_0002455e
+    .word req_local_00023220
+.size _ZTVN9excalibur17FlushStreamingCmdE,80
+
+.p2align 2
+.weak _ZTVN9excalibur11CompCmdBaseE
+.type _ZTVN9excalibur11CompCmdBaseE,%object
+_ZTVN9excalibur11CompCmdBaseE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word req_local_00023204
+    .word req_local_00024538
+    .word req_local_00024564
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00024548
+    .word __cxa_pure_virtual
+    .word __cxa_pure_virtual
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word req_local_00024552
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word req_local_00024558
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word req_local_0002455e
+    .word __cxa_pure_virtual
+.size _ZTVN9excalibur11CompCmdBaseE,80
+
+.p2align 2
+.weak _ZTVN9excalibur32HalCtrlSnapshotIqConditionConfigE
+.type _ZTVN9excalibur32HalCtrlSnapshotIqConditionConfigE,%object
+_ZTVN9excalibur32HalCtrlSnapshotIqConditionConfigE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00024570
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_0002457c
+    .word req_local_00024580
+    .word req_local_000245b8
+.size _ZTVN9excalibur32HalCtrlSnapshotIqConditionConfigE,52
+
+.p2align 2
+.weak _ZTVN9excalibur24HalCtrlTestPatternConfigE
+.type _ZTVN9excalibur24HalCtrlTestPatternConfigE,%object
+_ZTVN9excalibur24HalCtrlTestPatternConfigE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_000245cc
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_000245d8
+    .word req_local_000245dc
+    .word req_local_00024614
+.size _ZTVN9excalibur24HalCtrlTestPatternConfigE,52
+
+.p2align 2
+.weak _ZTVN9excalibur23HalCtrlBlackLevelConfigE
+.type _ZTVN9excalibur23HalCtrlBlackLevelConfigE,%object
+_ZTVN9excalibur23HalCtrlBlackLevelConfigE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_0002463c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00024648
+    .word req_local_0002464c
+    .word req_local_00024684
+.size _ZTVN9excalibur23HalCtrlBlackLevelConfigE,52
+
+.p2align 2
+.weak _ZTVN9excalibur15StopSnapshotCmdE
+.type _ZTVN9excalibur15StopSnapshotCmdE,%object
+_ZTVN9excalibur15StopSnapshotCmdE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word req_local_00024528
+    .word req_local_00024538
+    .word req_local_00024698
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00024548
+    .word req_local_0002454e
+    .word _ZN9excalibur7ReqCtrl5Debug9isEnabledEv
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word req_local_00024552
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word req_local_00024558
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word req_local_0002455e
+    .word req_local_000246a4
+.size _ZTVN9excalibur15StopSnapshotCmdE,80
+
+.p2align 2
+.weak _ZTVN9excalibur23HalCtrlSensorModeConfigE
+.type _ZTVN9excalibur23HalCtrlSensorModeConfigE,%object
+_ZTVN9excalibur23HalCtrlSensorModeConfigE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_000246a8
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_000246b4
+    .word req_local_000246b8
+    .word req_local_000246f0
+.size _ZTVN9excalibur23HalCtrlSensorModeConfigE,52
+
+.p2align 2
+.weak _ZTVN9excalibur27CommonBaseStreamSettingItemE
+.type _ZTVN9excalibur27CommonBaseStreamSettingItemE,%object
+_ZTVN9excalibur27CommonBaseStreamSettingItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_0002472c
+    .word req_local_00024810
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_0002494c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00024958
+    .word req_local_0002495c
+    .word req_local_00024994
+    .word req_local_000244fc
+.size _ZTVN9excalibur27CommonBaseStreamSettingItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur28CommonSceneDetectSettingItemE
+.type _ZTVN9excalibur28CommonSceneDetectSettingItemE,%object
+_ZTVN9excalibur28CommonSceneDetectSettingItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_000249ca
+    .word req_local_000249f0
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_0001b4b8
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00024a40
+    .word req_local_00024a44
+    .word req_local_00024a7c
+    .word req_local_000244fc
+.size _ZTVN9excalibur28CommonSceneDetectSettingItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur9StreamReqE
+.type _ZTVN9excalibur9StreamReqE,%object
+_ZTVN9excalibur9StreamReqE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word req_local_00024e48
+    .word req_local_00024b00
+    .word req_local_00023158
+    .word req_local_00024b2c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_000244fc
+    .word req_local_00024b38
+    .word req_local_00024b84
+    .word req_local_00024bc0
+    .word req_local_00024bfc
+    .word req_local_00024c38
+    .word req_local_00024c74
+    .word req_local_00024cb0
+    .word req_local_00024d04
+    .word req_local_00024d58
+    .word req_local_00024d5e
+    .word req_local_00024d66
+    .word req_local_00024da0
+    .word req_local_00024df4
+.size _ZTVN9excalibur9StreamReqE,96
+
+.p2align 2
+.weak _ZTVN9excalibur7ReqBaseE
+.type _ZTVN9excalibur7ReqBaseE,%object
+_ZTVN9excalibur7ReqBaseE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word req_local_00024e48
+    .word req_local_00023204
+    .word req_local_00023158
+    .word req_local_00024e70
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word __cxa_pure_virtual
+    .word req_local_00024b38
+    .word req_local_00024b84
+    .word req_local_00024bc0
+    .word req_local_00024bfc
+    .word req_local_00024c38
+    .word req_local_00024c74
+    .word req_local_00024cb0
+    .word req_local_00024d04
+    .word req_local_00024d58
+    .word req_local_000244fc
+    .word req_local_00024e7c
+.size _ZTVN9excalibur7ReqBaseE,88
+
+.p2align 2
+.weak _ZTVN9excalibur20StreamCtrlModeConfigE
+.type _ZTVN9excalibur20StreamCtrlModeConfigE,%object
+_ZTVN9excalibur20StreamCtrlModeConfigE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00024eac
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_000231a0
+    .word req_local_00024eb8
+    .word req_local_00024ef0
+.size _ZTVN9excalibur20StreamCtrlModeConfigE,52
+
+.p2align 2
+.weak _ZTVN9excalibur29CommonAutoExposureSettingItemE
+.type _ZTVN9excalibur29CommonAutoExposureSettingItemE,%object
+_ZTVN9excalibur29CommonAutoExposureSettingItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00024f02
+    .word req_local_00024fe0
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_000250f4
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00025100
+    .word req_local_00025104
+    .word req_local_0002513c
+    .word req_local_000244fc
+.size _ZTVN9excalibur29CommonAutoExposureSettingItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur23SplitterSkipFrameConfigE
+.type _ZTVN9excalibur23SplitterSkipFrameConfigE,%object
+_ZTVN9excalibur23SplitterSkipFrameConfigE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00025174
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_000231a0
+    .word req_local_00025180
+    .word req_local_000251b8
+.size _ZTVN9excalibur23SplitterSkipFrameConfigE,52
+
+.p2align 2
+.weak _ZTVN9excalibur16CommonTcInfoItemE
+.type _ZTVN9excalibur16CommonTcInfoItemE,%object
+_ZTVN9excalibur16CommonTcInfoItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_000251d8
+    .word req_local_00025210
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00025248
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00023168
+    .word req_local_00025254
+    .word req_local_0002528c
+    .word req_local_000244fc
+.size _ZTVN9excalibur16CommonTcInfoItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur27CommonTransCoordinationItemE
+.type _ZTVN9excalibur27CommonTransCoordinationItemE,%object
+_ZTVN9excalibur27CommonTransCoordinationItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_000252c2
+    .word req_local_00025350
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_000253dc
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_000253e8
+    .word req_local_000253ec
+    .word req_local_00025424
+    .word req_local_000244fc
+.size _ZTVN9excalibur27CommonTransCoordinationItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur29CommonBaseStreamConditionItemE
+.type _ZTVN9excalibur29CommonBaseStreamConditionItemE,%object
+_ZTVN9excalibur29CommonBaseStreamConditionItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_0002545c
+    .word req_local_00025476
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00025490
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_0002549c
+    .word req_local_000254a0
+    .word req_local_000254d8
+    .word req_local_000244fc
+.size _ZTVN9excalibur29CommonBaseStreamConditionItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur26CommonDetectionSettingItemE
+.type _ZTVN9excalibur26CommonDetectionSettingItemE,%object
+_ZTVN9excalibur26CommonDetectionSettingItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_0002550e
+    .word req_local_00025578
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00025614
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00025620
+    .word req_local_00025624
+    .word req_local_0002565c
+    .word req_local_000244fc
+.size _ZTVN9excalibur26CommonDetectionSettingItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur21CommonJpegSettingItemE
+.type _ZTVN9excalibur21CommonJpegSettingItemE,%object
+_ZTVN9excalibur21CommonJpegSettingItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00025692
+    .word req_local_000257b8
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00025918
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00023184
+    .word req_local_00025924
+    .word req_local_0002595c
+    .word req_local_000244fc
+.size _ZTVN9excalibur21CommonJpegSettingItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur33IqCtrlSnapshotConditionInfoConfigE
+.type _ZTVN9excalibur33IqCtrlSnapshotConditionInfoConfigE,%object
+_ZTVN9excalibur33IqCtrlSnapshotConditionInfoConfigE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00025994
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_000231a0
+    .word req_local_000259a0
+    .word req_local_000259d8
+.size _ZTVN9excalibur33IqCtrlSnapshotConditionInfoConfigE,52
+
+.p2align 2
+.weak _ZTVN9excalibur17StartStreamingCmdE
+.type _ZTVN9excalibur17StartStreamingCmdE,%object
+_ZTVN9excalibur17StartStreamingCmdE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word req_local_00024528
+    .word req_local_00024538
+    .word req_local_000259f4
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00024548
+    .word req_local_0002454e
+    .word req_local_000244fc
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word req_local_00024552
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word req_local_00024558
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word req_local_0002455e
+    .word req_local_00024a40
+.size _ZTVN9excalibur17StartStreamingCmdE,80
+
+.p2align 2
+.weak _ZTVN9excalibur18ResumeStreamingCmdE
+.type _ZTVN9excalibur18ResumeStreamingCmdE,%object
+_ZTVN9excalibur18ResumeStreamingCmdE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word req_local_00024528
+    .word req_local_00024538
+    .word req_local_00025a00
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00024548
+    .word req_local_00025a0c
+    .word req_local_000244fc
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word req_local_00024552
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word req_local_00024558
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word req_local_0002455e
+    .word req_local_00024648
+.size _ZTVN9excalibur18ResumeStreamingCmdE,80
+
+.p2align 2
+.weak _ZTVN9excalibur16StopStreamingCmdE
+.type _ZTVN9excalibur16StopStreamingCmdE,%object
+_ZTVN9excalibur16StopStreamingCmdE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word req_local_00024528
+    .word req_local_00024538
+    .word req_local_00025a10
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00024548
+    .word req_local_0002454e
+    .word _ZN9excalibur7ReqCtrl5Debug9isEnabledEv
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word req_local_00024552
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word req_local_00024558
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word req_local_0002455e
+    .word req_local_000231a0
+.size _ZTVN9excalibur16StopStreamingCmdE,80
+
+.p2align 2
+.weak _ZTVN9excalibur17PauseStreamingCmdE
+.type _ZTVN9excalibur17PauseStreamingCmdE,%object
+_ZTVN9excalibur17PauseStreamingCmdE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word req_local_00024528
+    .word req_local_00024538
+    .word req_local_00025a1c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00024548
+    .word req_local_00025a0c
+    .word _ZN9excalibur7ReqCtrl5Debug9isEnabledEv
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word req_local_00024552
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word req_local_00024558
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word req_local_0002455e
+    .word req_local_000245d8
+.size _ZTVN9excalibur17PauseStreamingCmdE,80
+
+.p2align 2
+.weak _ZTVN9excalibur22CommonPlatformInfoItemE
+.type _ZTVN9excalibur22CommonPlatformInfoItemE,%object
+_ZTVN9excalibur22CommonPlatformInfoItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00025a28
+    .word req_local_00025a5c
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00025a90
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00025a9c
+    .word req_local_00025aa0
+    .word req_local_00025ad8
+    .word req_local_000244fc
+.size _ZTVN9excalibur22CommonPlatformInfoItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur23StreamCtrlJpegEncConfigE
+.type _ZTVN9excalibur23StreamCtrlJpegEncConfigE,%object
+_ZTVN9excalibur23StreamCtrlJpegEncConfigE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00025b10
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00023220
+    .word req_local_00025b1c
+    .word req_local_00025b54
+.size _ZTVN9excalibur23StreamCtrlJpegEncConfigE,52
+
+.p2align 2
+.weak _ZTVN9excalibur21CommonZoomSettingItemE
+.type _ZTVN9excalibur21CommonZoomSettingItemE,%object
+_ZTVN9excalibur21CommonZoomSettingItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00025b98
+    .word req_local_00025bd0
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00025c08
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00025c14
+    .word req_local_00025c18
+    .word req_local_00025c50
+    .word req_local_000244fc
+.size _ZTVN9excalibur21CommonZoomSettingItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur27CommonTofMeasureSettingItemE
+.type _ZTVN9excalibur27CommonTofMeasureSettingItemE,%object
+_ZTVN9excalibur27CommonTofMeasureSettingItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_000249ca
+    .word req_local_000249f0
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00025c88
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_000231a0
+    .word req_local_00025c94
+    .word req_local_00025ccc
+    .word req_local_000244fc
+.size _ZTVN9excalibur27CommonTofMeasureSettingItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur28CommonObjectTrackSettingItemE
+.type _ZTVN9excalibur28CommonObjectTrackSettingItemE,%object
+_ZTVN9excalibur28CommonObjectTrackSettingItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00025d02
+    .word req_local_00025d30
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00025d60
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00023220
+    .word req_local_00025d6c
+    .word req_local_00024a7c
+    .word req_local_000244fc
+.size _ZTVN9excalibur28CommonObjectTrackSettingItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur27CommonFaceDetectSettingItemE
+.type _ZTVN9excalibur27CommonFaceDetectSettingItemE,%object
+_ZTVN9excalibur27CommonFaceDetectSettingItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00025da4
+    .word req_local_00025ddc
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00025e40
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00025e4c
+    .word req_local_00025e50
+    .word req_local_00025c50
+    .word req_local_000244fc
+.size _ZTVN9excalibur27CommonFaceDetectSettingItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur26CommonAutoFocusSettingItemE
+.type _ZTVN9excalibur26CommonAutoFocusSettingItemE,%object
+_ZTVN9excalibur26CommonAutoFocusSettingItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00025e88
+    .word req_local_00025f08
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00025fbc
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00024648
+    .word req_local_00025fc8
+    .word req_local_00026000
+    .word req_local_000244fc
+.size _ZTVN9excalibur26CommonAutoFocusSettingItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur22CommonFlashSettingItemE
+.type _ZTVN9excalibur22CommonFlashSettingItemE,%object
+_ZTVN9excalibur22CommonFlashSettingItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00026036
+    .word req_local_0002605c
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_000260b0
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_000245d8
+    .word req_local_000260bc
+    .word req_local_00025ccc
+    .word req_local_000244fc
+.size _ZTVN9excalibur22CommonFlashSettingItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur26CommonAutoColorSettingItemE
+.type _ZTVN9excalibur26CommonAutoColorSettingItemE,%object
+_ZTVN9excalibur26CommonAutoColorSettingItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_000260f4
+    .word req_local_000261b4
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_000262a8
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_000262b4
+    .word req_local_000262b8
+    .word req_local_000262f0
+    .word req_local_000244fc
+.size _ZTVN9excalibur26CommonAutoColorSettingItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur19CommonIqSettingItemE
+.type _ZTVN9excalibur19CommonIqSettingItemE,%object
+_ZTVN9excalibur19CommonIqSettingItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00026326
+    .word req_local_00026394
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00026450
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_0002645c
+    .word req_local_00026460
+    .word req_local_00026498
+    .word req_local_000244fc
+.size _ZTVN9excalibur19CommonIqSettingItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur25CommonSnapshotSettingItemE
+.type _ZTVN9excalibur25CommonSnapshotSettingItemE,%object
+_ZTVN9excalibur25CommonSnapshotSettingItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_000264ce
+    .word req_local_000265b0
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00021240
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word _ZN9excalibur7ReqCtrl5Debug9isEnabledEv
+    .word req_local_000266bc
+    .word req_local_00024994
+    .word req_local_000244fc
+.size _ZTVN9excalibur25CommonSnapshotSettingItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur22CommonGammaSettingItemE
+.type _ZTVN9excalibur22CommonGammaSettingItemE,%object
+_ZTVN9excalibur22CommonGammaSettingItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_000266f4
+    .word req_local_000267a8
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_0002688c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00026898
+    .word req_local_0002689c
+    .word req_local_000268d4
+    .word req_local_000244fc
+.size _ZTVN9excalibur22CommonGammaSettingItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur23CommonPowerSaveModeItemE
+.type _ZTVN9excalibur23CommonPowerSaveModeItemE,%object
+_ZTVN9excalibur23CommonPowerSaveModeItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_0002690c
+    .word req_local_00026926
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00026940
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_0002694c
+    .word req_local_00026950
+    .word req_local_0002528c
+    .word req_local_000244fc
+.size _ZTVN9excalibur23CommonPowerSaveModeItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur30CommonRgbcirMeasureSettingItemE
+.type _ZTVN9excalibur30CommonRgbcirMeasureSettingItemE,%object
+_ZTVN9excalibur30CommonRgbcirMeasureSettingItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_0002545c
+    .word req_local_00025476
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00026988
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_000246a4
+    .word req_local_00026994
+    .word req_local_000254d8
+    .word req_local_000244fc
+.size _ZTVN9excalibur30CommonRgbcirMeasureSettingItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur26CommonStreamingSettingItemE
+.type _ZTVN9excalibur26CommonStreamingSettingItemE,%object
+_ZTVN9excalibur26CommonStreamingSettingItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_000269cc
+    .word req_local_00026ac4
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_0002131c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_000244fc
+    .word req_local_00026bf8
+    .word req_local_00026c30
+    .word req_local_000244fc
+.size _ZTVN9excalibur26CommonStreamingSettingItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur13DataflowParamE
+.type _ZTVN9excalibur13DataflowParamE,%object
+_ZTVN9excalibur13DataflowParamE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00026c68
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word _ZN9excalibur13CompParamBase4loadEPKc
+    .word req_local_00024a40
+    .word req_local_00026c74
+    .word req_local_00026c78
+    .word req_local_00023172
+.size _ZTVN9excalibur13DataflowParamE,60
+
+.p2align 2
+.weak _ZTVN9excalibur25SnapshotCtrlJpegEncConfigE
+.type _ZTVN9excalibur25SnapshotCtrlJpegEncConfigE,%object
+_ZTVN9excalibur25SnapshotCtrlJpegEncConfigE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00026c80
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_000231a0
+    .word req_local_00026c8c
+    .word req_local_00026cc4
+.size _ZTVN9excalibur25SnapshotCtrlJpegEncConfigE,52
+
+.p2align 2
+.weak _ZTVN9excalibur26SnapshotCtrlSnapshotConfigE
+.type _ZTVN9excalibur26SnapshotCtrlSnapshotConfigE,%object
+_ZTVN9excalibur26SnapshotCtrlSnapshotConfigE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00026d18
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00023220
+    .word req_local_00026d24
+    .word req_local_00026d5c
+.size _ZTVN9excalibur26SnapshotCtrlSnapshotConfigE,52
+
+.p2align 2
+.weak _ZTVN9excalibur18HalCtrlReqIdConfigE
+.type _ZTVN9excalibur18HalCtrlReqIdConfigE,%object
+_ZTVN9excalibur18HalCtrlReqIdConfigE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00026d84
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00026d90
+    .word req_local_00026d94
+    .word req_local_00026dcc
+.size _ZTVN9excalibur18HalCtrlReqIdConfigE,52
+
+.p2align 2
+.weak _ZTVN9excalibur25TransCoordinationMetadataE
+.type _ZTVN9excalibur25TransCoordinationMetadataE,%object
+_ZTVN9excalibur25TransCoordinationMetadataE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur12MetadataBaseD2Ev
+    .word req_local_00026de0
+    .word req_local_00026df0
+    .word req_local_00026df4
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00023184
+    .word req_local_00026e00
+    .word req_local_00026e38
+.size _ZTVN9excalibur25TransCoordinationMetadataE,52
+
+.p2align 2
+.weak _ZTVN9excalibur16StartAutoLockCmdE
+.type _ZTVN9excalibur16StartAutoLockCmdE,%object
+_ZTVN9excalibur16StartAutoLockCmdE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word req_local_00024528
+    .word req_local_00024538
+    .word req_local_00026e4c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00024548
+    .word req_local_00026e58
+    .word req_local_000244fc
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word req_local_00024552
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word req_local_00024558
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word req_local_0002455e
+    .word req_local_00025100
+.size _ZTVN9excalibur16StartAutoLockCmdE,80
+
+.p2align 2
+.weak _ZTVN9excalibur15StopAutoLockCmdE
+.type _ZTVN9excalibur15StopAutoLockCmdE,%object
+_ZTVN9excalibur15StopAutoLockCmdE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word req_local_00024528
+    .word req_local_00024538
+    .word req_local_00026e5c
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00024548
+    .word req_local_00026e58
+    .word _ZN9excalibur7ReqCtrl5Debug9isEnabledEv
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word req_local_00024552
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word req_local_00024558
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word req_local_0002455e
+    .word req_local_000262b4
+.size _ZTVN9excalibur15StopAutoLockCmdE,80
+
+.p2align 2
+.weak _ZTVN9excalibur25IqCtrlStartPreSnapshotCmdE
+.type _ZTVN9excalibur25IqCtrlStartPreSnapshotCmdE,%object
+_ZTVN9excalibur25IqCtrlStartPreSnapshotCmdE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word req_local_00024528
+    .word req_local_00024538
+    .word req_local_00026e68
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00024548
+    .word req_local_00026e58
+    .word req_local_000244fc
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word req_local_00024552
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word req_local_00024558
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word req_local_0002455e
+    .word req_local_00026898
+.size _ZTVN9excalibur25IqCtrlStartPreSnapshotCmdE,80
+
+.p2align 2
+.weak _ZTVN9excalibur24IqCtrlStopPreSnapshotCmdE
+.type _ZTVN9excalibur24IqCtrlStopPreSnapshotCmdE,%object
+_ZTVN9excalibur24IqCtrlStopPreSnapshotCmdE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word req_local_00024528
+    .word req_local_00024538
+    .word req_local_00026e74
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00024548
+    .word req_local_00026e58
+    .word _ZN9excalibur7ReqCtrl5Debug9isEnabledEv
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word req_local_00024552
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word req_local_00024558
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word req_local_0002455e
+    .word req_local_00024488
+.size _ZTVN9excalibur24IqCtrlStopPreSnapshotCmdE,80
+
+.p2align 2
+.weak _ZTVN9excalibur16StartSnapshotCmdE
+.type _ZTVN9excalibur16StartSnapshotCmdE,%object
+_ZTVN9excalibur16StartSnapshotCmdE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word req_local_00024528
+    .word req_local_00024538
+    .word req_local_00026e80
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00024548
+    .word req_local_00026e8c
+    .word req_local_000244fc
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word req_local_00024552
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word req_local_00024558
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word req_local_0002455e
+    .word req_local_0002645c
+.size _ZTVN9excalibur16StartSnapshotCmdE,80
+
+.p2align 2
+.weak _ZTVN9excalibur11CompEvtBaseE
+.type _ZTVN9excalibur11CompEvtBaseE,%object
+_ZTVN9excalibur11CompEvtBaseE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word req_local_00023204
+    .word req_local_00024538
+    .word req_local_00026eb0
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00026e9c
+    .word __cxa_pure_virtual
+    .word req_local_000244fc
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word req_local_00024552
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word req_local_00024558
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word req_local_0002455e
+    .word __cxa_pure_virtual
+    .word req_local_00026ea2
+    .word req_local_00026ea8
+    .word req_local_000244fc
+.size _ZTVN9excalibur11CompEvtBaseE,92
+
+.p2align 2
+.weak _ZTVN9excalibur12CompErrorEvtE
+.type _ZTVN9excalibur12CompErrorEvtE,%object
+_ZTVN9excalibur12CompErrorEvtE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _ZN9excalibur10ObjectBase13writeToSerialEPNS_6SerialE
+    .word _ZN9excalibur10ObjectBase14readFromSerialEPNS_6SerialE
+    .word _ZN9excalibur7MsgBaseD2Ev
+    .word req_local_00024528
+    .word req_local_00024538
+    .word req_local_00026ecc
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00026e9c
+    .word req_local_0002454e
+    .word req_local_000244fc
+    .word _ZN9excalibur7MsgBase13setInstanceIdEj
+    .word req_local_00024552
+    .word _ZN9excalibur7MsgBase9setRawMsgEP9PAL_Msg_t
+    .word req_local_00024558
+    .word _ZN9excalibur7MsgBase10setPendingEh
+    .word req_local_0002455e
+    .word req_local_000244fc
+    .word req_local_00026ea2
+    .word req_local_00026ea8
+    .word req_local_000244fc
+.size _ZTVN9excalibur12CompErrorEvtE,92
+
+.p2align 2
+.weak _ZTVN9excalibur16CommonSrInfoItemE
+.type _ZTVN9excalibur16CommonSrInfoItemE,%object
+_ZTVN9excalibur16CommonSrInfoItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00026ed8
+    .word req_local_00027008
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_000271a4
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_000271b0
+    .word req_local_000271b4
+    .word req_local_000271ec
+    .word req_local_000244fc
+.size _ZTVN9excalibur16CommonSrInfoItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur16CommonLcInfoItemE
+.type _ZTVN9excalibur16CommonLcInfoItemE,%object
+_ZTVN9excalibur16CommonLcInfoItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00027224
+    .word req_local_00027300
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_000273e0
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_000273ec
+    .word req_local_000273f0
+    .word req_local_00027428
+    .word req_local_000244fc
+.size _ZTVN9excalibur16CommonLcInfoItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur27CommonObjectTrackStatusItemE
+.type _ZTVN9excalibur27CommonObjectTrackStatusItemE,%object
+_ZTVN9excalibur27CommonObjectTrackStatusItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00027460
+    .word req_local_00027598
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_000276d0
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_000276dc
+    .word req_local_000276e0
+    .word req_local_00027718
+    .word req_local_000244fc
+.size _ZTVN9excalibur27CommonObjectTrackStatusItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur19CommonAwbStatusItemE
+.type _ZTVN9excalibur19CommonAwbStatusItemE,%object
+_ZTVN9excalibur19CommonAwbStatusItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00027750
+    .word req_local_00027844
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00027980
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_0002798c
+    .word req_local_00027990
+    .word req_local_000279c8
+    .word req_local_000244fc
+.size _ZTVN9excalibur19CommonAwbStatusItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur16CommonEcInfoItemE
+.type _ZTVN9excalibur16CommonEcInfoItemE,%object
+_ZTVN9excalibur16CommonEcInfoItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_000279fe
+    .word req_local_00027b98
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00027d74
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00027d80
+    .word req_local_00027d84
+    .word req_local_00027dbc
+    .word req_local_000244fc
+.size _ZTVN9excalibur16CommonEcInfoItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur21CommonEcMakerNoteItemE
+.type _ZTVN9excalibur21CommonEcMakerNoteItemE,%object
+_ZTVN9excalibur21CommonEcMakerNoteItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00027df4
+    .word req_local_00027e26
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00027e58
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00027e64
+    .word req_local_00027e68
+    .word req_local_00027ea0
+    .word req_local_000244fc
+.size _ZTVN9excalibur21CommonEcMakerNoteItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur21CommonCcMakerNoteItemE
+.type _ZTVN9excalibur21CommonCcMakerNoteItemE,%object
+_ZTVN9excalibur21CommonCcMakerNoteItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00027df4
+    .word req_local_00027e26
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00027ef0
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00027efc
+    .word req_local_00027f00
+    .word req_local_00027ea0
+    .word req_local_000244fc
+.size _ZTVN9excalibur21CommonCcMakerNoteItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur26CommonCcDebugMakerNoteItemE
+.type _ZTVN9excalibur26CommonCcDebugMakerNoteItemE,%object
+_ZTVN9excalibur26CommonCcDebugMakerNoteItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00027df4
+    .word req_local_00027e26
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00027f38
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00027f44
+    .word req_local_00027f48
+    .word req_local_00027ea0
+    .word req_local_000244fc
+.size _ZTVN9excalibur26CommonCcDebugMakerNoteItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur21CommonLcMakerNoteItemE
+.type _ZTVN9excalibur21CommonLcMakerNoteItemE,%object
+_ZTVN9excalibur21CommonLcMakerNoteItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00027df4
+    .word req_local_00027e26
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00027f80
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00027f8c
+    .word req_local_00027f90
+    .word req_local_00027ea0
+    .word req_local_000244fc
+.size _ZTVN9excalibur21CommonLcMakerNoteItemE,56
+
+.p2align 2
+.weak _ZTVN9excalibur21CommonSrMakerNoteItemE
+.type _ZTVN9excalibur21CommonSrMakerNoteItemE,%object
+_ZTVN9excalibur21CommonSrMakerNoteItemE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00027df4
+    .word req_local_00027e26
+    .word _ZN9excalibur10ObjectBaseD2Ev
+    .word req_local_00023148
+    .word req_local_00023158
+    .word req_local_00027fc8
+    .word _ZN9excalibur10ObjectBase9setLoggerEPNS_7ILoggerE
+    .word req_local_0001d2d4
+    .word req_local_00027fd4
+    .word req_local_00027fd8
+    .word req_local_00027ea0
+    .word req_local_000244fc
+.size _ZTVN9excalibur21CommonSrMakerNoteItemE,56
+
+.p2align 2
+.weak _ZTVN9excal_pal5ArrayIPN9excalibur8ImageBufEEE
+.type _ZTVN9excal_pal5ArrayIPN9excalibur8ImageBufEEE,%object
+_ZTVN9excal_pal5ArrayIPN9excalibur8ImageBufEEE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_000153b8
+    .word req_local_00028010
+    .word req_local_000161dc
+    .word req_local_000162e4
+    .word req_local_0001d2d4
+.size _ZTVN9excal_pal5ArrayIPN9excalibur8ImageBufEEE,28
+
+.p2align 2
+.weak _ZTVN9excal_pal11PtrLockListIN9excalibur7ReqBaseEEE
+.type _ZTVN9excal_pal11PtrLockListIN9excalibur7ReqBaseEEE,%object
+_ZTVN9excal_pal11PtrLockListIN9excalibur7ReqBaseEEE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_00015488
+    .word req_local_00028034
+    .word req_local_00028042
+.size _ZTVN9excal_pal11PtrLockListIN9excalibur7ReqBaseEEE,20
+
+.p2align 2
+.weak _ZTVN9excal_pal7PtrListIN9excalibur7ReqBaseEEE
+.type _ZTVN9excal_pal7PtrListIN9excalibur7ReqBaseEEE,%object
+_ZTVN9excal_pal7PtrListIN9excalibur7ReqBaseEEE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_0002804c
+    .word req_local_00028068
+    .word req_local_0002808c
+    .word req_local_000280c4
+    .word req_local_000280fc
+    .word req_local_0002813c
+    .word req_local_0002815e
+    .word req_local_0001d2d4
+    .word req_local_00028170
+    .word req_local_0002817c
+    .word req_local_000281ae
+    .word req_local_000281ca
+.size _ZTVN9excal_pal7PtrListIN9excalibur7ReqBaseEEE,56
+
+.p2align 2
+.weak _ZTVN9excal_pal7PtrListIN9excalibur7ReqBaseEE4NodeE
+.type _ZTVN9excal_pal7PtrListIN9excalibur7ReqBaseEE4NodeE,%object
+_ZTVN9excal_pal7PtrListIN9excalibur7ReqBaseEE4NodeE:
+    .word 0x00000000
+    .word 0x00000000
+    .word _Unwind_Complete
+    .word req_local_00028244
+.size _ZTVN9excal_pal7PtrListIN9excalibur7ReqBaseEE4NodeE,16
+
+.p2align 2
+.weak _ZTVN9excal_pal5ArrayIjEE
+.type _ZTVN9excal_pal5ArrayIjEE,%object
+_ZTVN9excal_pal5ArrayIjEE:
+    .word 0x00000000
+    .word 0x00000000
+    .word req_local_0001bda0
+    .word req_local_00028a40
+    .word req_local_000161dc
+    .word req_local_000162e4
+    .word req_local_0001d2d4
+.size _ZTVN9excal_pal5ArrayIjEE,28
