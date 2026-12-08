@@ -1,0 +1,57 @@
+// libexcal_req_ctrl_plugin —— 依原廠 poplar 版逐函式還原的重建版。
+//
+// 取代 yoshino-common 的 prebuilt，安裝到 vendor/lib/camera/；
+// PRODUCT_PACKAGES 由 yoshino-common-vendor.mk 列入。
+cc_library_shared {
+    name: "libexcal_req_ctrl_plugin",
+    stem: "libexcal_req_ctrl_plugin",
+
+    srcs: [
+        "src/*.cpp",
+        "src/*.S",
+    ],
+    local_include_dirs: ["include"],
+
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        // 虛擬介面類別只用來呼叫原廠物件，不經由它們 delete，故沒有虛擬解構函式。
+        "-Wno-non-virtual-dtor",
+        "-Wno-unused-parameter",
+        "-Wno-invalid-offsetof",
+
+        // 沿用 Soong 預設的 -march=armv8-a -mfpu=neon-fp-armv8（原廠即使用 vsel）。
+        "-O2",
+        "-fno-vectorize",
+        "-fno-slp-vectorize",
+        "-ffreestanding",
+        "-ffp-contract=off",
+        "-fno-strict-aliasing",
+
+        // 原廠匯出函式彼此一律經 PLT 呼叫（可被插入替換），不可內聯。
+        "-fsemantic-interposition",
+
+        // 原版沒有自動清零區域變數；Soong 預設為 zero，會改變行為與堆疊寫入。
+        "-ftrivial-auto-var-init=uninitialized",
+    ],
+
+    ldflags: [
+        // 原廠是 ANDROID_REL、沒有 RELR。
+        "-Wl,--pack-dyn-relocs=android",
+    ],
+
+    // 順序即原廠 DT_NEEDED。
+    shared_libs: [
+        "libexcal_pal",
+        "libexcal_core",
+        "libexcal_system",
+    ],
+    stl: "libc++",
+
+    // 不設 allow_undefined_symbols：未解析符號必須在連結期失敗。
+
+    soc_specific: true,
+    compile_multilib: "32",
+    relative_install_path: "camera",
+}
