@@ -1,0 +1,70 @@
+// camera.qcom_rebuild —— 原廠 poplar camera.qcom.so（相機 HAL）的重建版。
+//
+// lifted/ 是以工具逐指令轉寫（暫存器層級）的部分，不是可讀的原始碼。
+//
+// 「並存測試」形式：安裝到 vendor/lib/camera_rebuild/，不取代 yoshino-common 的 prebuilt；
+// stem 讓檔名與 SONAME 仍是 camera.qcom.so。
+cc_library_shared {
+    name: "camera.qcom_rebuild",
+    stem: "camera.qcom",
+
+    srcs: [
+        "**/*.cpp",
+        "**/*.S",
+    ],
+    local_include_dirs: [
+        "include",
+        "convert",
+        "module",
+        "lifted",
+    ],
+
+    cflags: [
+        "-Wall",
+        "-Wextra",
+        "-Werror",
+        "-Wno-unused-parameter",
+        "-Wno-invalid-offsetof",
+        "-Wno-missing-field-initializers",
+        "-Wno-missing-designated-field-initializers",
+        "-O2",
+        "-fno-vectorize",
+        "-fno-slp-vectorize",
+        "-ffp-contract=off",
+        "-fno-strict-aliasing",
+
+        // 原廠匯出函式彼此一律經 PLT 呼叫，不可內聯。
+        "-fsemantic-interposition",
+
+        // 原版以 operator delete(void*) 釋放。
+        "-fno-sized-deallocation",
+
+        // 原版沒有自動清零區域變數。
+        "-ftrivial-auto-var-init=uninitialized",
+    ],
+
+    ldflags: [
+        "-Wl,--pack-dyn-relocs=android",
+    ],
+
+    // 順序即原廠 DT_NEEDED（libc／libm／libdl／libc++ 由 Soong 加入）。
+    shared_libs: [
+        "libutils",
+        "libui",
+        "liblog",
+        "libcutils",
+        "libbinder",
+        "libhardware",
+        "libsync",
+        "libexcal_pal",
+        "libexcal_system",
+        "libexcal_core",
+        "libqdMetaData",
+        "libcamera_metadata",
+    ],
+    stl: "libc++",
+
+    soc_specific: true,
+    compile_multilib: "32",
+    relative_install_path: "camera_rebuild",
+}
