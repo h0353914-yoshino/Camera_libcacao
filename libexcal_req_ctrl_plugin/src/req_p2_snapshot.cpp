@@ -26,6 +26,9 @@ inline Array* comps(void* self) { return reinterpret_cast<Array*>(rcf(self)->com
 inline void* comp(void* self, uint32_t index) { return reinterpret_cast<void*>(*arrayAt(comps(self), index)); }
 inline uint32_t bufId(void* self, uint32_t n) { return excalibur::asCtrl(self)->getBufId(n); }
 
+// 【新功能，非原版】app 的 RAW buffer 所在的 CaptureReq 槽（HAL StreamType 4）。
+constexpr uint32_t kAppRawSlot = 4;
+
 // 堆疊上的 Array<ImageBuf*>（原版行內建構／解構）
 struct BufArray : Array {
     BufArray() { arrayInit(this, _ZTVN9excal_pal5ArrayIPN9excalibur8ImageBufEEE); }
@@ -195,6 +198,14 @@ __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::pre
 
 __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::startSnapshotInternal(CaptureReq* req) {
     void* self = this;
+    // 【新功能，非原版】RAW10 給 app：原版的 RAW 旗標（rawEnabled）只在 startInternal 由
+    // DebugMgr::isRawEnabled() 寫入，量產版恆為 0。改成每次拍照依請求是否帶 app 的 RAW buffer
+    // （槽 kAppRawSlot，由 HAL 端 CapReq::init 放入）決定，並只走主 RAW（模式 0）。
+    // 讀這兩個欄位的 startSnapshotForHalCtrl／execActionForCapSync／stop*SnapshotFor* 都在本函式之後
+    // 執行，下次拍照前會被重新設定。沒有 RAW buffer 時寫 0，與量產版原本的值相同。
+    excalibur::ImageBuf* appRaw = req->getBuffer(kAppRawSlot);
+    rcf(self)->rawEnabled = 0;
+
     RLOG(self, 0x107f, 1, 0x40, "[Snapshot] start");
     excalibur::ReqCtrl::SyncPostCap* cap =
         static_cast<excalibur::ReqCtrl::SyncPostCap*>(PAL_MemAllocEx(0, 0x178, kFile, 0x1081, 0));
@@ -230,13 +241,37 @@ __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::sta
                 RLOG(self, 0x10ba, 1, 0x40, "Running snapshot: pReq = %p, id = %lld", req, req->getId());
                 req->setState(2);
                 lockPushLast(rcf(self)->postCapList, cap, _ZTVN9excal_pal7PtrListIN9excalibur7ReqCtrl11SyncPostCapEE4NodeE);
+                if (appRaw) {
+                    // 【新功能，非原版】以拍照條件中的感光元件輸出尺寸檢查 app 的 buffer。
+                    // 多幀或尺寸不符時保留 JPEG，由 HAL 回報 RAW buffer 錯誤。
+                    const excalibur::ImageSize size = appRaw->getImageSize();
+                    if (size.w == rcf(self)->mainRawWidth && size.h == rcf(self)->mainRawHeight && rcf(self)->snapNum == 1) {
+                        rcf(self)->rawEnabled = 1;
+                        rcf(self)->rawMode = 0;
+                    } else {
+                        appRaw = nullptr;
+                    }
+                }
                 if (!rcf(self)->rawEnabled && rcf(self)->snapFlow != 1) return r;
                 void* bufMgr;
                 uint32_t mode = rcf(self)->rawMode;
                 if ((mode | 2) == 2) {
                     bufMgr = rcf(self)->bufMgr;
                     uint32_t id = bufId(self, 0x11);
-                    r = excalibur::asBufMgr(bufMgr)->allocBuffers(id, rcf(self)->snapNum, excalibur::ImageSize{rcf(self)->mainRawWidth, rcf(self)->mainRawHeight}, 0x100000, 1, 0, 0);
+                    if (appRaw) {
+                        // 【新功能，非原版】以 app 的 RAW10 buffer 取代內部配置：登記（BufMgr::registerBuffers）到 id 0x11。
+                        // 之後 startSnapshotForHalCtrl 取 id 0x11 送 HalCtrl 埠 0x1e，
+                        // stopSnapshotForSnapshotCtrl 以 +0xb8 依 id 釋放（登記與配置共用）。
+                        // BufMgr 在呼叫內自行複製陣列內容，所以用堆疊上的單元素陣列。
+                        uint32_t one = reinterpret_cast<uint32_t>(appRaw);
+                        Array arr = {_ZTVN9excal_pal5ArrayIPN9excalibur8ImageBufEEE + 8, 1, &one, 0};
+                        if (excalibur::asBufMgr(bufMgr)->registerBuffers(id, &arr) < 0) {
+                            rcf(self)->rawEnabled = 0;
+                            return r;
+                        }
+                    } else {
+                        r = excalibur::asBufMgr(bufMgr)->allocBuffers(id, rcf(self)->snapNum, excalibur::ImageSize{rcf(self)->mainRawWidth, rcf(self)->mainRawHeight}, 0x100000, 1, 0, 0);
+                    }
                     if (r < 0) {
                         RLOG(self, 0x10ca, 0x200, 1, "Fail size = %dx%d", rcf(self)->mainRawWidth, rcf(self)->mainRawHeight);
                     } else if (rcf(self)->rawEnabled) {

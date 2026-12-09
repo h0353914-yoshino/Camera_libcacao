@@ -193,10 +193,9 @@ bool shouldClosePort(void* self, uint32_t mode, uint32_t index) {
             && excalibur_param::asDevInfo(H(self)->devInfo)->unk_2999;
     }
     if (index == 0x1e || index == 0x1f) {
+        // 【新功能，非原版】RAW 埠只在拍照模式（1）關閉，與 openCammwPorts 對應。
         auto* port = lowPointer(getComponentPort(self, index));
-        if (mode == 1 && asCompPortOpened(port)->opened) {
-            return true;
-        }
+        return mode == 1 && asCompPortOpened(port)->opened;
     }
     auto* port = lowPointer(getComponentPort(self, index));
     constexpr unsigned snapshotPorts = (1u << (0x18 - 0x16)) | (1u << (0x19 - 0x16))

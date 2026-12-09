@@ -4949,7 +4949,8 @@ L4669a:;
 }
 
 // 原廠 0x466a4（3472 位元組）_ZN9camerahal10ReqClient36CapReq4initEv
-u64 x__ZN9camerahal10ReqClient36CapReq4initEv(u32 r0, u32 r1, u32 r2, u32 r3, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5, u32 a6, u32 a7, u32 a8, u32 a9, u32 a10, u32 a11) {
+// 【RAW10】原廠符號由 raw10/raw_streams.cpp 的包裝函式提供，原定義改名。
+extern "C" u64 raw10_orig_capReqInit(u32 r0, u32 r1, u32 r2, u32 r3, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5, u32 a6, u32 a7, u32 a8, u32 a9, u32 a10, u32 a11) {
     __attribute__((aligned(16))) u8 frame[592];
     u32 sp = (u32)frame + 544;
     W(sp + 0) = a0; W(sp + 4) = a1; W(sp + 8) = a2; W(sp + 12) = a3; W(sp + 16) = a4; W(sp + 20) = a5; W(sp + 24) = a6; W(sp + 28) = a7; W(sp + 32) = a8; W(sp + 36) = a9; W(sp + 40) = a10; W(sp + 44) = a11;
@@ -8796,7 +8797,8 @@ L48f98:;
 }
 
 // 原廠 0x48fb8（308 位元組）_ZN9camerahal10ReqClient315notifyResultEvtEPNS0_6CapReqEh
-u64 x__ZN9camerahal10ReqClient315notifyResultEvtEPNS0_6CapReqEh(u32 r0, u32 r1, u32 r2, u32 r3, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5, u32 a6, u32 a7, u32 a8, u32 a9, u32 a10, u32 a11) {
+// 【RAW10】原廠符號由 raw10/raw_streams.cpp 的包裝函式提供，原定義改名。
+extern "C" u64 raw10_orig_notifyResultEvt(u32 r0, u32 r1, u32 r2, u32 r3, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5, u32 a6, u32 a7, u32 a8, u32 a9, u32 a10, u32 a11) {
     __attribute__((aligned(16))) u8 frame[608];
     u32 sp = (u32)frame + 560;
     W(sp + 0) = a0; W(sp + 4) = a1; W(sp + 8) = a2; W(sp + 12) = a3; W(sp + 16) = a4; W(sp + 20) = a5; W(sp + 24) = a6; W(sp + 28) = a7; W(sp + 32) = a8; W(sp + 36) = a9; W(sp + 40) = a10; W(sp + 44) = a11;

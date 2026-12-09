@@ -58,6 +58,7 @@ int ConvertUtil::convertImageFormat(int format) {
     }
     if (format == 0x11) return 0x20001;
     if (format == 0x21) return 0x1000001;
+    if (format == 0x25) return 0x100000;  // 【新功能，非原版】HAL_PIXEL_FORMAT_RAW10 → RAW10 MIPI packed
     if (format == 0x23) return 0x20001;
     return -1;
 }
@@ -132,6 +133,7 @@ int ConvertUtil::convert(excalibur::ImageFormat v) {
     if (f - 0x20000u < 2u) return 0x23;
     if (f == 0x1000001u) return 0x21;
     if (f == 0x10001u) return 0x23;
+    if (f == 0x100000u) return 0x25;  // 【新功能，非原版】RAW10
     return -1;
 }
 

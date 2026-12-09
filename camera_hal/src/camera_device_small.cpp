@@ -1,6 +1,9 @@
 // CameraDevice 的小型成員
 #include "camera_device.h"
 #include "excal_iface.h"
+#include "raw10.h"
+
+#include <hardware/gralloc.h>
 
 namespace camerahal {
 
@@ -161,6 +164,13 @@ void CameraDevice::addJpegFooter(excalibur::ImageBuf* buf) {
 }
 
 void CameraDevice::updateStreamParams(camera3_stream* stream) {
+    if (raw10::isPlaceholder(stream)) {
+        // 【新功能，非原版】RAW10 佔位串流：CPU 可讀，dataspace 為 ARBITRARY。
+        stream->usage |= GRALLOC_USAGE_HW_CAMERA_WRITE | GRALLOC_USAGE_SW_READ_OFTEN | GRALLOC_USAGE_SW_WRITE_RARELY;
+        stream->max_buffers = mMaxBufDepth + 1;
+        stream->data_space = HAL_DATASPACE_ARBITRARY;
+        return;
+    }
     stream->max_buffers = mMaxBufDepth + 1;
     const uint32_t extra = stream->format == 0x21 ? 0x20023 : 0x20033;
     stream->usage = stream->usage | extra;

@@ -620,7 +620,8 @@ L1feca:;
 }
 
 // 原廠 0x1ff04（1664 位元組）_ZN9camerahal12CameraDevice16configureStreamsEP28camera3_stream_configuration
-u64 x__ZN9camerahal12CameraDevice16configureStreamsEP28camera3_stream_configuration(u32 r0, u32 r1, u32 r2, u32 r3, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5, u32 a6, u32 a7, u32 a8, u32 a9, u32 a10, u32 a11) {
+// 【RAW10】原廠符號由 raw10/raw_streams.cpp 的包裝函式提供，原定義改名。
+extern "C" u64 raw10_orig_configureStreams(u32 r0, u32 r1, u32 r2, u32 r3, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5, u32 a6, u32 a7, u32 a8, u32 a9, u32 a10, u32 a11) {
     __attribute__((aligned(16))) u8 frame[288];
     u32 sp = (u32)frame + 240;
     W(sp + 0) = a0; W(sp + 4) = a1; W(sp + 8) = a2; W(sp + 12) = a3; W(sp + 16) = a4; W(sp + 20) = a5; W(sp + 24) = a6; W(sp + 28) = a7; W(sp + 32) = a8; W(sp + 36) = a9; W(sp + 40) = a10; W(sp + 44) = a11;
@@ -1245,7 +1246,8 @@ L2049c:;
 }
 
 // 原廠 0x20584（1224 位元組）_ZN9camerahal12CameraDevice20validateStreamConfigEPK28camera3_stream_configuration
-u64 x__ZN9camerahal12CameraDevice20validateStreamConfigEPK28camera3_stream_configuration(u32 r0, u32 r1, u32 r2, u32 r3, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5, u32 a6, u32 a7, u32 a8, u32 a9, u32 a10, u32 a11) {
+// 【RAW10】原廠符號由 raw10/raw_streams.cpp 的包裝函式提供，原定義改名。
+extern "C" u64 raw10_orig_validateStreamConfig(u32 r0, u32 r1, u32 r2, u32 r3, u32 a0, u32 a1, u32 a2, u32 a3, u32 a4, u32 a5, u32 a6, u32 a7, u32 a8, u32 a9, u32 a10, u32 a11) {
     __attribute__((aligned(16))) u8 frame[1296];
     u32 sp = (u32)frame + 1248;
     W(sp + 0) = a0; W(sp + 4) = a1; W(sp + 8) = a2; W(sp + 12) = a3; W(sp + 16) = a4; W(sp + 20) = a5; W(sp + 24) = a6; W(sp + 28) = a7; W(sp + 32) = a8; W(sp + 36) = a9; W(sp + 40) = a10; W(sp + 44) = a11;

@@ -3,6 +3,7 @@
 #include <new>
 
 #include "excal_iface.h"
+#include "raw10.h"
 #include "req_client3.h"
 
 extern "C" {
@@ -36,7 +37,15 @@ ReqClient3::Stream::Stream(StreamType type, uint32_t width, uint32_t height,
                            excalibur::DataSpace dataSpace, excalibur::Rotation rotation,
                            void* userData)
     : mType(type), mWidth(width), mHeight(height), mDataSpace(dataSpace), mRotation(rotation),
-      mUsage(0), mMaxBufNum(0), mUserData(userData) {}
+      mUsage(0), mMaxBufNum(0), mUserData(userData) {
+    // 【新功能，非原版】configureStreams 中代替 RAW10 的佔位串流：建立為型別 4，
+    // userData 改指 app 的 RAW 串流（見 raw10/raw_streams.cpp）。
+    if (raw10::isPlaceholder(userData)) {
+        mType = static_cast<StreamType>(4);
+        mDataSpace = static_cast<excalibur::DataSpace>(0);
+        mUserData = raw10::realStream();
+    }
+}
 ReqClient3::Stream::~Stream() {}
 ReqClient3::Stream::StreamType ReqClient3::Stream::getStreamType() { return mType; }
 uint32_t ReqClient3::Stream::getWidth() { return mWidth; }

@@ -5,11 +5,28 @@
 
 #include "camera_device_decl.h"
 #include "camera_module.h"
+#include "raw10.h"
 
 // 原廠以 AEABI 呼叫 __aeabi_memcpy4 複製 0x44 bytes 的裝置範本
 extern "C" void* __aeabi_memcpy4(void* dst, const void* src, size_t n);
 
 namespace {
+
+int module_api_get_camera_info(int id, camera_info* info);
+
+// 【新功能，非原版】主相機裝置補 RAW 請求的每幀 metadata。
+void wrapRaw10Device(camera3_device_t* dev) {
+    camera_info info{};
+    camera_metadata_ro_entry_t entry;
+    unsigned partialCount = 1;
+    if (module_api_get_camera_info(0, &info) == 0 && info.static_camera_characteristics != nullptr &&
+        find_camera_metadata_ro_entry(info.static_camera_characteristics, ANDROID_REQUEST_PARTIAL_RESULT_COUNT,
+                                      &entry) == 0 &&
+        entry.count == 1 && entry.data.i32[0] > 0) {
+        partialCount = entry.data.i32[0];
+    }
+    raw10::wrapRawDevice(dev, partialCount);
+}
 
 // 原廠 0x1e7b0：return 之前記錄 "num %d"
 int module_api_get_number_of_cameras(void) {
@@ -21,6 +38,10 @@ int module_api_get_number_of_cameras(void) {
 // 原廠 0x1e80c
 int module_api_get_camera_info(int id, camera_info* info) {
     const int ret = camerahal::CameraModule::getModule()->getCameraInfo(id, info);
+    // 【新功能，非原版】主相機補 RAW10 的靜態 metadata。
+    if (ret == 0 && id == 0 && info->facing == CAMERA_FACING_BACK && info->static_camera_characteristics != nullptr) {
+        info->static_camera_characteristics = raw10::rawCharacteristics(info->static_camera_characteristics);
+    }
     CAM_HAL_LOG(4, CAM_HAL_FILE, CAM_HAL_FILE_BOS, 156, "module_api_get_camera_info", "cameraId %d ret %d", id,
                 ret);
     return ret;
@@ -155,6 +176,7 @@ int module_api_open_device_3(const hw_module_t* module, const char* id, hw_devic
                     dev->priv = cd;                                       // 偏移 0x44
                     dev->common.module = const_cast<hw_module_t*>(module);  // 偏移 0x08
                     *device = reinterpret_cast<hw_device_t*>(dev);
+                    if (camId == 0) wrapRaw10Device(dev);
                 }
             }
         }
