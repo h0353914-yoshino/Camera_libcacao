@@ -46,8 +46,9 @@ inline Fn vslot(void* object, uint32_t offset) {
 }
 
 // FrameStatus 僅用其 vtable 呼叫 0x2c（回傳指向狀態值的指標，取該指標偏移 0x10 的 64 位元）。
-struct FrameStatusFake {
-    uint8_t bytes[0x40];
+// 大小依 libexcal_system 的 FrameStatus 建構子（寫到 +0xac）與原廠堆疊配置（0xb0）。
+struct alignas(8) FrameStatusFake {
+    uint8_t bytes[0xb0];
 };
 
 inline void* halLogger(void* self) {

@@ -62,7 +62,7 @@ extern "C" int32_t halCtrlB14OnUpdateSnapshotDebugData(void* self, uint32_t trac
     void* sl = fp;
 
     // FrameStatus 物件（原廠 sp+0x20）。
-    uint8_t frame[0x40] __attribute__((aligned(8)));
+    uint8_t frame[0xb0] __attribute__((aligned(8)));  // FrameStatus 實際 0xb0（建構子寫到 +0xac）
     frameStatusC1(frame);
     uint32_t r3v = 0;
     int32_t r = vslot<int32_t (*)(void*, void*)>(imgBuf, 0x84)(imgBuf, frame);
