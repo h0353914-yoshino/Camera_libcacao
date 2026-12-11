@@ -2,10 +2,13 @@
 #include <stdint.h>
 
 #include "excal_batch13_reqlist.h"
+#include "../include/excal_classes.h"
+#include "../include/cammw_camera_base_layout.h"
 
-extern "C" uint32_t convertUsecase(uint32_t) __asm__("_ZN9excalibur15CammwCameraBase7convertENS_16CamSensorUsecaseE");
-extern "C" void convertImageSize(void*, uint32_t, uint32_t) __asm__("_ZN9excalibur9CammwUtil7convertENS_9ImageSizeE");
-extern "C" int convertError(int) __asm__("_ZN9excalibur9CammwUtil7convertE11cammw_err_t");
+namespace {
+inline excalibur_layout::CammwCameraBaseFields* FB(void* p) { return static_cast<excalibur_layout::CammwCameraBaseFields*>(p); }
+}  // namespace
+
 extern "C" int cammw_camera_set_config(void*, void*);
 
 extern "C" int setStreamingMode(void*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t)
@@ -17,24 +20,24 @@ extern "C" int setStreamingMode(void* self, uint32_t mode, uint32_t count, uint3
     }
     uint32_t request[10];
     request[0] = 0;
-    request[1] = batch13At<uint32_t>(self, 0x2df0);
-    request[2] = convertUsecase(mode);
+    request[1] = FB(self)->devConfigSeqWords[0];
+    request[2] = excalibur::CammwCameraBase::convert(static_cast<excalibur::CamSensorUsecase>(mode));
     request[3] = count < 5 ? count : 5;
     uint32_t size[2];
-    convertImageSize(size, p4, p5);
+    reinterpret_cast<excalibur::CammwUtil*>(size)->convert(excalibur::ImageSize{p4, p5});
     request[4] = size[0];
     request[5] = size[1];
     request[6] = p6 << 8;
     request[7] = p7;
-    const int result = convertError(cammw_camera_set_config(batch13At<void*>(self, 0x9a4), request));
+    const int result = excalibur::CammwUtil::convert(static_cast<cammw_err_t>(cammw_camera_set_config(FB(self)->cammwCamera, request)));
     if (result < 0) {
         return result;
     }
-    batch13At<uint32_t>(self, 0x2dd4) = count;
-    batch13At<uint32_t>(self, 0x2dd0) = mode;
-    batch13At<uint32_t>(self, 0x2dd8) = p4;
-    batch13At<uint32_t>(self, 0x2ddc) = p5;
-    batch13At<int32_t>(self, 0x2df8) = -1;
+    FB(self)->aspect = count;
+    FB(self)->usecase = mode;
+    FB(self)->streamWidth = p4;
+    FB(self)->streamHeight = p5;
+    FB(self)->maxConfigDelay = -1;
     auto* entry = static_cast<uint8_t*>(self) + 0x2dfc + static_cast<int32_t>(mode) * 4;
     int32_t maxValue = -1;
     for (int i = 0; i < 8; ++i) {
@@ -43,8 +46,8 @@ extern "C" int setStreamingMode(void* self, uint32_t mode, uint32_t count, uint3
         if (maxValue <= candidate) {
             maxValue = candidate;
         }
-        batch13At<int32_t>(self, 0x2df8) = maxValue;
+        FB(self)->maxConfigDelay = maxValue;
     }
-    batch13At<int32_t>(self, 0x4f4c) = maxValue + 2;
+    FB(self)->maxPortBufNum = static_cast<uint32_t>(maxValue + 2);
     return result;
 }

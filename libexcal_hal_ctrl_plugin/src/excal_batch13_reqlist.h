@@ -2,6 +2,8 @@
 
 #include <stdint.h>
 
+#include "../include/excal_param_b.h"
+
 #include "excal_batch9_locklist.h"
 
 extern "C" void batch13AutoLockDestructor(void*) __asm__("_ZN9excal_pal8AutoLockD1Ev");
@@ -19,32 +21,32 @@ inline int pushNode(uint8_t* list, void* value, void* const* nodeVtable) {
     if (!value) {
         return -103;
     }
-    void* node = operatorNewNode(0x10, value);
-    batch13At<void*>(node, 4) = value;
+    auto* node = static_cast<excalibur_layout::PalListNodeFields*>(operatorNewNode(0x10, value));
+    node->value = value;
     batch13At<uint32_t>(node, 8) = 0;
     batch13At<uint32_t>(node, 0xc) = 0;
-    batch13At<void*>(node, 0) = const_cast<void*>(static_cast<const void*>(nodeVtable + 2));
+    node->vptr = const_cast<void*>(static_cast<const void*>(nodeVtable + 2));
 
-    auto& count = batch13At<uint32_t>(list, 4);
+    auto& count = excalibur_layout::asList(list)->count;
     if (count == 0) {
-        void* head = batch13At<void*>(list, 8);
+        auto* head = excalibur_layout::asList(list)->head;
         if (head == nullptr) {
-            batch13At<void*>(list, 8) = node;
-            batch13At<void*>(list, 0xc) = node;
+            excalibur_layout::asList(list)->head = node;
+            excalibur_layout::asList(list)->tail = node;
         } else {
-            batch13At<void*>(node, 8) = head;
-            batch13At<void*>(head, 0xc) = node;
-            batch13At<void*>(list, 8) = node;
+            node->next = head;
+            head->prev = node;
+            excalibur_layout::asList(list)->head = node;
         }
     } else {
-        void* tail = batch13At<void*>(list, 0xc);
+        auto* tail = excalibur_layout::asList(list)->tail;
         if (tail == nullptr) {
-            batch13At<void*>(list, 8) = node;
+            excalibur_layout::asList(list)->head = node;
         } else {
-            batch13At<void*>(node, 0xc) = tail;
-            batch13At<void*>(tail, 8) = node;
+            node->prev = tail;
+            tail->next = node;
         }
-        batch13At<void*>(list, 0xc) = node;
+        excalibur_layout::asList(list)->tail = node;
     }
     count += 1;
     return 0;

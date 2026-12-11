@@ -1,5 +1,7 @@
 // ReqCtrl 建構與解構（原廠 0x14da0、0x15280），依反組譯轉寫；呼叫與寫入順序同原廠。
 #include "req_skel.h"
+#include "req_ctrl_layout.h"
+using excalibur::rcf;
 
 extern "C" {
 void xPAL_MemSet(uint32_t, uint32_t, uint32_t) __asm__("PAL_MemSet");

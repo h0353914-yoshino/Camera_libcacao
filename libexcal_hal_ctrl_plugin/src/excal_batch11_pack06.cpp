@@ -3,6 +3,9 @@
 
 #include "../include/cammw_camera_base_layout.h"
 #include "excal_batch9_locklist.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
+#include "../include/excal_param_b.h"
 
 extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
@@ -42,11 +45,11 @@ int32_t arrayAllocate(void* array, uint32_t count) {
     if (existing != 0) result = -0x6d;
     if (count != 0 && existing == 0) {
         void* allocation = PAL_MemAllocEx(0, count * 4, kArrayFile, 0xdc, 0);
-        at<void*>(array, 8) = allocation;
+        excalibur_param::asPtrArray(array)->data = allocation;
         if (allocation == nullptr) {
             result = -0x66;
         } else {
-            at<uint32_t>(array, 4) = count;
+            excalibur_param::asPtrArray(array)->count = count;
             result = 0;
         }
     }
@@ -54,17 +57,17 @@ int32_t arrayAllocate(void* array, uint32_t count) {
 }
 
 void** arrayIndex(void* array, uint32_t index) {
-    uint32_t size = at<uint32_t>(array, 4);
+    uint32_t size = excalibur_param::asPtrArray(array)->count;
     bool invalid = false;
     if (size < index) {
         PAL_LogPrint(kArrayFile, 0x108, 2, 1,
                      "Array: Index is over size: size = %d, index = %d", size, index);
-        size = at<uint32_t>(array, 4);
+        size = excalibur_param::asPtrArray(array)->count;
         invalid = true;
     }
-    if (size != 0 && at<void*>(array, 8) != nullptr) {
+    if (size != 0 && excalibur_param::asPtrArray(array)->data != nullptr) {
         if (!invalid) {
-            return reinterpret_cast<void**>(static_cast<uint8_t*>(at<void*>(array, 8)) + index * 4);
+            return reinterpret_cast<void**>(static_cast<uint8_t*>(excalibur_param::asPtrArray(array)->data) + index * 4);
         }
     } else {
         PAL_LogPrint(kArrayFile, 0x10c, 2, 1,
@@ -74,30 +77,30 @@ void** arrayIndex(void* array, uint32_t index) {
 }
 
 void arrayFree(void* array) {
-    void* data = at<void*>(array, 8);
+    void* data = excalibur_param::asPtrArray(array)->data;
     if (data != nullptr) {
         PAL_MemFreeEx(data, 0);
-        at<uint32_t>(array, 4) = 0;
-        at<void*>(array, 8) = nullptr;
+        excalibur_param::asPtrArray(array)->count = 0;
+        excalibur_param::asPtrArray(array)->data = nullptr;
     }
 }
 
 void logWithCameraLogger(void* self, uint32_t line, const char* plain, const char* prefixed,
                          bool hasCameraIndex, uint32_t cameraIndex) {
-    void* logger = vslot<void* (*)(void*)>(self, 0x1c)(self);
+    void* logger = excalibur::asObject(self)->getLogger();
     if (logger == nullptr) {
         if (hasCameraIndex) PAL_LogPrint(kCameraFile, line, 0x200, 1, plain, cameraIndex);
         else PAL_LogPrint(kCameraFile, line, 0x200, 1, plain);
         return;
     }
-    void* enabled = vslot<void* (*)(void*)>(self, 0x1c)(self);
-    if (vslot<int32_t (*)(void*, uint32_t, uint32_t)>(enabled, 8)(enabled, 1, 0) == 0) return;
-    void* first = vslot<void* (*)(void*)>(self, 0x1c)(self);
-    void* name = vslot<void* (*)(void*, uint32_t)>(first, 0x14)(first, 0);
-    void* second = vslot<void* (*)(void*)>(self, 0x1c)(self);
-    void* source = vslot<void* (*)(void*)>(second, 0xc)(second);
-    void* third = vslot<void* (*)(void*)>(self, 0x1c)(self);
-    uint32_t logLine = vslot<uint32_t (*)(void*)>(third, 0x10)(third);
+    void* enabled = excalibur::asObject(self)->getLogger();
+    if (excalibur::asLogger(enabled)->isLogEnabled(1, 0) == 0) return;
+    void* first = excalibur::asObject(self)->getLogger();
+    const char* name = excalibur::asLogger(first)->getModuleName(0);
+    void* second = excalibur::asObject(self)->getLogger();
+    const char* source = excalibur::asLogger(second)->getLogName();
+    void* third = excalibur::asObject(self)->getLogger();
+    uint32_t logLine = excalibur::asLogger(third)->getInstanceId();
     if (hasCameraIndex) {
         PAL_LogPrint(kCameraFile, line, 0x200, 1, prefixed, name, source, logLine, cameraIndex);
     } else {
@@ -107,17 +110,17 @@ void logWithCameraLogger(void* self, uint32_t line, const char* plain, const cha
 
 void destroyAllocatedPorts(void* self) {
     void* array = &F(self)->ports;
-    for (uint32_t i = 0; i < at<uint32_t>(array, 4); ++i) {
+    for (uint32_t i = 0; i < excalibur_param::asPtrArray(array)->count; ++i) {
         void* port = *arrayIndex(array, i);
-        if (port != nullptr) vslot<void (*)(void*)>(port, 0xc)(port);
+        if (port != nullptr) excalibur::asObject(port)->destroyDeleting_();
     }
     arrayFree(array);
 }
 }
 
-extern "C" int32_t cammwCameraBaseOpen(void*)
-    __asm__("_ZN9excalibur15CammwCameraBase4openEv");
-extern "C" int32_t cammwCameraBaseOpen(void* self) {
+int32_t excalibur::CammwCameraBase::open() {
+    void* self = this;
+    (void)self;
     int32_t result = 0;
     void* ports = &F(self)->ports;
 

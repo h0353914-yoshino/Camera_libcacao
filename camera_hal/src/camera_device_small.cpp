@@ -1,5 +1,6 @@
 // CameraDevice 的小型成員
 #include "camera_device.h"
+#include "excal_iface.h"
 
 namespace camerahal {
 
@@ -20,7 +21,7 @@ extern const SonyTagEntry* kSections[5] __asm__(
 extern const uint32_t kTagList[55] __asm__("_ZN9camerahal12CameraDevice11SonyTagInfo8TAG_LISTE");
 
 uint32_t CameraDevice::getCameraId() {
-    return ld<uint32_t>(this, 0x94);
+    return mCameraId;
 }
 
 // 原廠在 flushRequests 內聯了這段轉換，因此抽成 static 內聯函式
@@ -152,20 +153,15 @@ void CameraDevice::addJpegFooter(excalibur::ImageBuf* buf) {
     // camera3_jpeg_blob：blob id 0x00ff 與大小
     uint16_t blob[4] = {};
     blob[0] = 0xff;
-    st<uint32_t>(blob, 4, vcall<uint32_t>(buf, 0x58));
-    uint8_t* base = vcall<uint8_t*>(buf, 0x54);
-    struct Size {
-        uint32_t v[2];
-    };
-    // slot 0x28 以隱藏回傳指標傳回兩個字
-    void* const* vtbl = *reinterpret_cast<void* const* const*>(buf);
-    Size size;
-    reinterpret_cast<void (*)(Size*, const void*)>(vtbl[0x28 / 4])(&size, buf);
-    __builtin_memcpy(base + size.v[0] - 8, blob, 8);
+    reinterpret_cast<uint32_t*>(blob)[1] = buf->getDataSize();
+    uint8_t* base = static_cast<uint8_t*>(buf->getBufAddress());
+    // getAlignedImageSize 以隱藏回傳指標傳回兩個字
+    const excalibur::ImageSize size = buf->getAlignedImageSize();
+    __builtin_memcpy(base + size.w - 8, blob, 8);
 }
 
 void CameraDevice::updateStreamParams(camera3_stream* stream) {
-    stream->max_buffers = ld<uint32_t>(this, 0x140) + 1;
+    stream->max_buffers = mMaxBufDepth + 1;
     const uint32_t extra = stream->format == 0x21 ? 0x20023 : 0x20033;
     stream->usage = stream->usage | extra;
     static const int32_t kDataSpace[] = {0, 0x8c20000, 0x10c20000, 0x10c40000, 0x10c10000};
@@ -174,14 +170,12 @@ void CameraDevice::updateStreamParams(camera3_stream* stream) {
 }
 
 int32_t CameraDevice::flushRequests() {
-    const uint32_t state = ld<uint32_t>(this, 0x8c);
-    if (state == 4) {
+    if (mState == 4) {
         E(3304, "State error.");
         return -19;
     }
-    if (state != 3) return 0;
-    ReqClient3* client = ld<ReqClient3*>(this, 0x90);
-    return toErrno(client->flush());
+    if (mState != 3) return 0;
+    return toErrno(mReqClient->flush());
 }
 
 }  // namespace camerahal

@@ -3,13 +3,12 @@
 #include <stdint.h>
 
 #include "../include/cammw_camera_base_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
 
 extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
-int32_t cammwFlashGetDeviceCaps(void*, uint32_t, void*)
-    __asm__("_ZN9excalibur10CammwFlash13getDeviceCapsEjPNS_3Led6DeviceE");
 int32_t ledInit(void*, uint32_t) __asm__("_ZN9excalibur3Led4initEjh");
-int32_t ledIsStarted(void*, uint32_t) __asm__("_ZN9excalibur3Led9isStartedEj");
 void autoLockCtor(void*, void*) __asm__("_ZN9excal_pal8AutoLockC1ERNS_5MutexE");
 void autoLockDtor(void*) __asm__("_ZN9excal_pal8AutoLockD1Ev");
 }
@@ -32,23 +31,23 @@ inline Fn vslot(void* object, uint32_t offset) {
 }
 
 inline void* flashLogger(void* self) {
-    return vslot<void* (*)(void*)>(self, 0x1c)(self);
+    return excalibur::asObject(self)->getLogger();
 }
 
 struct LogPrefix {
-    void* a;
-    void* b;
+    const char* a;
+    const char* b;
     uint32_t c;
 };
 
 // 呼叫順序與原廠相同：vt14(0)、vt0c()、vt10()，每次都重新取 logger。
 inline LogPrefix flashPrefix(void* self) {
     void* first = flashLogger(self);
-    void* a = vslot<void* (*)(void*, uint32_t)>(first, 0x14)(first, 0);
+    const char* a = excalibur::asLogger(first)->getModuleName(0);
     void* second = flashLogger(self);
-    void* b = vslot<void* (*)(void*)>(second, 0xc)(second);
+    const char* b = excalibur::asLogger(second)->getLogName();
     void* third = flashLogger(self);
-    uint32_t c = vslot<uint32_t (*)(void*)>(third, 0x10)(third);
+    uint32_t c = excalibur::asLogger(third)->getInstanceId();
     return LogPrefix{a, b, c};
 }
 
@@ -62,12 +61,13 @@ inline LogPrefix flashPrefix(void* self) {
 }  // namespace
 
 // ---- CammwFlash::open(unsigned int)（0x26c1c）----
-extern "C" int32_t halCtrlFlashOpen(void* self, uint32_t x) __asm__("_ZN9excalibur10CammwFlash4openEj");
-extern "C" int32_t halCtrlFlashOpen(void* self, uint32_t x) {
+int32_t excalibur::CammwFlash::open(uint32_t x) {
+    void* self = this;
+    (void)self;
     uint32_t state = F(self)->state;
     if (state == 0) {
         uint8_t caps[0x20];
-        int32_t r = cammwFlashGetDeviceCaps(self, x, caps);
+        int32_t r = reinterpret_cast<excalibur::CammwFlash*>(self)->getDeviceCaps(x, reinterpret_cast<excalibur::Led::Device*>(caps));
         if (r >= 0) {
             r = ledInit(reinterpret_cast<void*>(F(self)->currentDevice), 1);
             if (r >= 0) {
@@ -83,7 +83,7 @@ extern "C" int32_t halCtrlFlashOpen(void* self, uint32_t x) {
         return -0x6b;
     }
     void* enabled = flashLogger(self);
-    if (vslot<int32_t (*)(void*, uint32_t, uint32_t)>(enabled, 8)(enabled, 1, 0) == 0) {
+    if (excalibur::asLogger(enabled)->isLogEnabled(1, 0) == 0) {
         return -0x6b;
     }
     FLASH_PREFIXED_LOG(self, 0xc4, 0x200, 1, "State Error %d", F(self)->state);
@@ -95,5 +95,5 @@ extern "C" int32_t halCtrlFlashOpen(void* self, uint32_t x) {
 // ---- CammwFlash::isOpened()（0x27614）：尾端跳轉 Led::isStarted(this->0xac, r1)，r1 為原廠殘留值原樣傳遞 ----
 extern "C" int32_t halCtrlFlashIsOpened(void* self, uint32_t r1) __asm__("_ZN9excalibur10CammwFlash8isOpenedEv");
 extern "C" int32_t halCtrlFlashIsOpened(void* self, uint32_t r1) {
-    return ledIsStarted(reinterpret_cast<void*>(F(self)->currentDevice), r1);
+    return static_cast<excalibur::Led*>(reinterpret_cast<void*>(F(self)->currentDevice))->isStarted(r1);
 }

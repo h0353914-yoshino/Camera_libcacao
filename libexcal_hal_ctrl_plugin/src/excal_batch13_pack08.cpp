@@ -2,9 +2,10 @@
 #include <stdint.h>
 
 #include "../include/cammw_camera_base_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
 
 extern "C" void PAL_LogPrint(const char*, int, int, int, const char*, ...);
-extern "C" int queueBuf(void*, uint32_t, void*) __asm__("_ZN9excalibur15CammwCameraBase8queueBufENS_18CammwCamera_PortIdEPNS_8ImageBufE");
 
 namespace {
 
@@ -20,21 +21,21 @@ Fn vslot(void* object, uint32_t offset) {
 
 }  // namespace
 
-extern "C" int onReceiveFrame(void*, uint32_t, void*)
-    __asm__("_ZN9excalibur15CammwCameraBase14onReceiveFrameENS_18CammwCamera_PortIdEP17cammw_image_buf_t");
-extern "C" int onReceiveFrame(void* self, uint32_t port, void* buffer) {
+int excalibur::CammwCameraBase::onReceiveFrame(CammwCamera_PortId portArg, cammw_image_buf_t* bufferArg) {
+    void* self = this;
+    (void)self;
+    uint32_t port = (uint32_t)portArg;
+    void* buffer = (void*)bufferArg;
     using GetLogger = void* (*)(void*);
     if (static_cast<int32_t>(port) <= 0x15 && buffer != nullptr) {
         using Accept = int (*)(void*, uint32_t, uint32_t);
         if (vslot<Accept>(self, 0xa0)(self, port, static_cast<uint32_t*>(buffer)[0x50 / 4]) != 0) {
             auto* const object = F(self)->portListener;
-            using Handle = int (*)(void*, uint32_t, uint32_t);
-            auto handle = (*static_cast<Handle**>(object))[0];
-            handle(object, port, static_cast<uint32_t*>(buffer)[0x60 / 4]);
+            excalibur::asPortListener(object)->receiveFrame(port, reinterpret_cast<void*>(static_cast<uint32_t*>(buffer)[0x60 / 4]));
             return 0;
         }
         // 傳的是 cammw 緩衝區 +0x60 記錄的 ImageBuf*，不是 cammw 緩衝區本身。
-        queueBuf(self, port, reinterpret_cast<void*>(static_cast<uint32_t*>(buffer)[0x60 / 4]));
+        static_cast<excalibur::CammwCameraBase*>(self)->queueBuf(static_cast<excalibur::CammwCamera_PortId>(port), reinterpret_cast<excalibur::ImageBuf*>(static_cast<uint32_t*>(buffer)[0x60 / 4]));
         return 0;
     }
 
@@ -43,20 +44,20 @@ extern "C" int onReceiveFrame(void* self, uint32_t port, void* buffer) {
         PAL_LogPrint(kFile, 0xc76, 0x200, 1, "portId %d, pBuf %p", port, buffer);
         return -103;
     }
-    logger = vslot<GetLogger>(self, 0x1c)(self);
+    logger = excalibur::asObject(self)->getLogger();
     using Query = uint32_t (*)(void*, uint32_t, uint32_t);
-    if (vslot<Query>(logger, 8)(logger, 1, 0) == 0) {
+    if (excalibur::asLogger(logger)->isLogEnabled(1, 0) == 0) {
         return -103;
     }
-    logger = vslot<GetLogger>(self, 0x1c)(self);
+    logger = excalibur::asObject(self)->getLogger();
     using Get0 = uint32_t (*)(void*, uint32_t);
-    const uint32_t a = vslot<Get0>(logger, 0x14)(logger, 0);
-    logger = vslot<GetLogger>(self, 0x1c)(self);
+    const uint32_t a = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(excalibur::asLogger(logger)->getModuleName(0)));
+    logger = excalibur::asObject(self)->getLogger();
     using Get1 = uint32_t (*)(void*);
-    const uint32_t b = vslot<Get1>(logger, 0xc)(logger);
-    logger = vslot<GetLogger>(self, 0x1c)(self);
+    const uint32_t b = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(excalibur::asLogger(logger)->getLogName()));
+    logger = excalibur::asObject(self)->getLogger();
     using Get2 = uint32_t (*)(void*);
-    const uint32_t c = vslot<Get2>(logger, 0x10)(logger);
+    const uint32_t c = excalibur::asLogger(logger)->getInstanceId();
     PAL_LogPrint(kFile, 0xc76, 0x200, 1, "[%-4.4s] [%-15.15s %03u] portId %d, pBuf %p", a, b, c, port,
                  buffer);
     return -103;

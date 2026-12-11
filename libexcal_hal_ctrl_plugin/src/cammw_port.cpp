@@ -1,8 +1,7 @@
 #include "../include/cammw_camera_base_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
 
-enum cammw_camera_port_type_t : int {};
-struct cammw_image_buf_info_t { unsigned int words[9]; };
-struct cammw_image_buf_t;
 extern "C" void* PAL_MemSet(void*, int, unsigned int);
 extern "C" void* cammw_camera_port_open(void*, void*);
 
@@ -10,34 +9,9 @@ extern "C" void* cammw_camera_port_open(void*, void*);
 extern "C" void cammw_camera_port_close(void* camera, void* port);
 extern "C" int cammw_camera_port_queue_buf(void*, void*, void*);
 extern "C" int PAL_LogPrint(const char*, unsigned int, unsigned int, unsigned int, const char*, ...);
-extern "C" int convert_cammw_error(int) asm("_ZN9excalibur9CammwUtil7convertE11cammw_err_t");
-
-namespace excal_pal {
-template <typename T> class Array;
-}
 
 namespace excalibur {
 
-class ImageBuf;
-
-class alignas(4) CammwPort {
-public:
-    static bool matchBuffer(ImageBuf* buffer, void* target);
-    int open(void* camera, cammw_camera_port_type_t port_type, unsigned int count,
-             cammw_image_buf_info_t info, void (*callback)(cammw_image_buf_t*, void*), void* context);
-    int close();
-    int queueBuf(ImageBuf* buffer);
-    int getBufNum();
-    void dump(unsigned int flags);
-    int registerBuf(ImageBuf* buffer);
-    int unregisterBuf(ImageBuf* buffer);
-    int unregisterAllBufs(excal_pal::Array<ImageBuf*>* buffers);
-
-private:
-    [[maybe_unused]] unsigned char storage_[0x158];
-};
-
-static_assert(sizeof(CammwPort) == 0x158, "CammwPort 大小不符");
 
 static inline excalibur_layout::CammwPortFields* PF(CammwPort* port) {
     return reinterpret_cast<excalibur_layout::CammwPortFields*>(port);
@@ -57,15 +31,10 @@ int CammwPort::close() {
     return 0;
 }
 
-extern "C" void object_base_dump(CammwPort*, unsigned int) asm("_ZN9excalibur10ObjectBase4dumpEj");
-
 void CammwPort::dump(unsigned int flags) {
-    object_base_dump(this, flags);
+    reinterpret_cast<ObjectBase*>(this)->ObjectBase::dump(flags);
 }
 
-extern "C" void list_push(void*, ImageBuf*) asm("_ZN9excal_pal11PtrLockListIN9excalibur8ImageBufEE8pushLastEPS2_");
-extern "C" void list_pop(void*, int, bool (*)(ImageBuf*, void*), void*) asm("_ZN9excal_pal11PtrLockListIN9excalibur8ImageBufEE3popENS_7ListPosEPFhPS2_PvES6_");
-extern "C" void list_pop_all(void*, int, void*, void*, unsigned int, excal_pal::Array<ImageBuf*>*) asm("_ZN9excal_pal11PtrLockListIN9excalibur8ImageBufEE3popENS_7ListPosEPFhPS2_PvES6_jPNS_5ArrayIS5_EE");
 
 int CammwPort::open(void* camera, cammw_camera_port_type_t port_type, unsigned int count,
                     cammw_image_buf_info_t info, void (*callback)(cammw_image_buf_t*, void*), void* context) {
@@ -73,28 +42,20 @@ int CammwPort::open(void* camera, cammw_camera_port_type_t port_type, unsigned i
     auto& state = PF(this)->state;
     if (state != 0) {
         auto table = *reinterpret_cast<void***>(this);
-        auto get_logger = reinterpret_cast<void* (*)(CammwPort*)>(table[0x1c / 4]);
+        auto get_logger = reinterpret_cast<ILogger* (*)(CammwPort*)>(table[0x1c / 4]);
         auto logger = get_logger(this);
         const char* file = "vendor/semc/system/caladbolg/excalibur/hal_ctrl/excal_cammw_camera_base.cpp";
         if (logger == nullptr) {
             PAL_LogPrint(file, 0xd0, 0x200, 1, "State Error %d", state);
         } else {
             logger = get_logger(this);
-            auto logger_table = *reinterpret_cast<void***>(logger);
-            auto enabled = reinterpret_cast<int (*)(void*, int, int)>(logger_table[2]);
-            if (enabled(logger, 1, 0)) {
+            if (logger->isLogEnabled(1, 0)) {
                 logger = get_logger(this);
-                logger_table = *reinterpret_cast<void***>(logger);
-                auto get_name = reinterpret_cast<const char* (*)(void*, int)>(logger_table[5]);
-                auto name = get_name(logger, 0);
+                auto name = logger->getModuleName(0);
                 logger = get_logger(this);
-                logger_table = *reinterpret_cast<void***>(logger);
-                auto get_file = reinterpret_cast<const char* (*)(void*)>(logger_table[3]);
-                auto source = get_file(logger);
+                auto source = logger->getLogName();
                 logger = get_logger(this);
-                logger_table = *reinterpret_cast<void***>(logger);
-                auto get_line = reinterpret_cast<unsigned int (*)(void*)>(logger_table[4]);
-                auto line = get_line(logger);
+                auto line = logger->getInstanceId();
                 PAL_LogPrint(file, 0xd0, 0x200, 1, "[%-4.4s] [%-15.15s %03u] State Error %d", name, source, line, state);
             }
         }
@@ -124,28 +85,20 @@ int CammwPort::open(void* camera, cammw_camera_port_type_t port_type, unsigned i
         return 0;
     }
     auto table = *reinterpret_cast<void***>(this);
-    auto get_logger = reinterpret_cast<void* (*)(CammwPort*)>(table[0x1c / 4]);
+    auto get_logger = reinterpret_cast<ILogger* (*)(CammwPort*)>(table[0x1c / 4]);
     auto logger = get_logger(this);
     const char* file = "vendor/semc/system/caladbolg/excalibur/hal_ctrl/excal_cammw_camera_base.cpp";
     if (logger == nullptr) {
         PAL_LogPrint(file, 0xd0, 0x200, 1, "Cammw port open fail portType %d", port_type);
     } else {
         logger = get_logger(this);
-        auto logger_table = *reinterpret_cast<void***>(logger);
-        auto enabled = reinterpret_cast<int (*)(void*, int, int)>(logger_table[2]);
-        if (enabled(logger, 1, 0)) {
+        if (logger->isLogEnabled(1, 0)) {
             logger = get_logger(this);
-            logger_table = *reinterpret_cast<void***>(logger);
-            auto get_name = reinterpret_cast<const char* (*)(void*, int)>(logger_table[5]);
-            auto name = get_name(logger, 0);
+            auto name = logger->getModuleName(0);
             logger = get_logger(this);
-            logger_table = *reinterpret_cast<void***>(logger);
-            auto get_file = reinterpret_cast<const char* (*)(void*)>(logger_table[3]);
-            auto source = get_file(logger);
+            auto source = logger->getLogName();
             logger = get_logger(this);
-            logger_table = *reinterpret_cast<void***>(logger);
-            auto get_line = reinterpret_cast<unsigned int (*)(void*)>(logger_table[4]);
-            auto line = get_line(logger);
+            auto line = logger->getInstanceId();
             PAL_LogPrint(file, 0xd0, 0x200, 1, "[%-4.4s] [%-15.15s %03u] Cammw port open fail portType %d", name, source, line, port_type);
         }
     }
@@ -157,33 +110,23 @@ int CammwPort::queueBuf(ImageBuf* buffer) {
     if (state == 1) {
         auto camera = PF(this)->camera;
         auto port = PF(this)->portHandle;
-        auto vtable = *reinterpret_cast<void***>(buffer);
-        auto get_image = reinterpret_cast<void* (*)(ImageBuf*)>(vtable[0x6c / 4]);
-        return convert_cammw_error(cammw_camera_port_queue_buf(camera, port, get_image(buffer)));
+        return CammwUtil::convert(static_cast<cammw_err_t>(cammw_camera_port_queue_buf(camera, port, buffer->getNative())));
     }
     auto table = *reinterpret_cast<void***>(this);
-    auto get_logger = reinterpret_cast<void* (*)(CammwPort*)>(table[0x1c / 4]);
+    auto get_logger = reinterpret_cast<ILogger* (*)(CammwPort*)>(table[0x1c / 4]);
     auto logger = get_logger(this);
     const char* file = "vendor/semc/system/caladbolg/excalibur/hal_ctrl/excal_cammw_camera_base.cpp";
     if (logger == nullptr) {
         PAL_LogPrint(file, 0xfa, 0x200, 1, "State Error %d", state);
     } else {
         logger = get_logger(this);
-        auto logger_table = *reinterpret_cast<void***>(logger);
-        auto enabled = reinterpret_cast<int (*)(void*, int, int)>(logger_table[2]);
-        if (enabled(logger, 1, 0)) {
+        if (logger->isLogEnabled(1, 0)) {
             logger = get_logger(this);
-            logger_table = *reinterpret_cast<void***>(logger);
-            auto get_name = reinterpret_cast<const char* (*)(void*, int)>(logger_table[5]);
-            auto name = get_name(logger, 0);
+            auto name = logger->getModuleName(0);
             logger = get_logger(this);
-            logger_table = *reinterpret_cast<void***>(logger);
-            auto get_file = reinterpret_cast<const char* (*)(void*)>(logger_table[3]);
-            auto source = get_file(logger);
+            auto source = logger->getLogName();
             logger = get_logger(this);
-            logger_table = *reinterpret_cast<void***>(logger);
-            auto get_line = reinterpret_cast<unsigned int (*)(void*)>(logger_table[4]);
-            auto line = get_line(logger);
+            auto line = logger->getInstanceId();
             PAL_LogPrint(file, 0xfa, 0x200, 1, "[%-4.4s] [%-15.15s %03u] State Error %d", name, source, line, state);
         }
     }
@@ -197,28 +140,20 @@ int CammwPort::getBufNum() {
         return *reinterpret_cast<int*>(bytes + 0x134);
     }
     auto table = *reinterpret_cast<void***>(this);
-    auto get_logger = reinterpret_cast<void* (*)(CammwPort*)>(table[0x1c / 4]);
+    auto get_logger = reinterpret_cast<ILogger* (*)(CammwPort*)>(table[0x1c / 4]);
     auto logger = get_logger(this);
     const char* file = "vendor/semc/system/caladbolg/excalibur/hal_ctrl/excal_cammw_camera_base.cpp";
     if (logger == nullptr) {
         PAL_LogPrint(file, 0x133, 0x200, 1, "State Error %d", state);
     } else {
         logger = get_logger(this);
-        auto logger_table = *reinterpret_cast<void***>(logger);
-        auto enabled = reinterpret_cast<int (*)(void*, int, int)>(logger_table[2]);
-        if (enabled(logger, 1, 0)) {
+        if (logger->isLogEnabled(1, 0)) {
             logger = get_logger(this);
-            logger_table = *reinterpret_cast<void***>(logger);
-            auto get_name = reinterpret_cast<const char* (*)(void*, int)>(logger_table[5]);
-            auto name = get_name(logger, 0);
+            auto name = logger->getModuleName(0);
             logger = get_logger(this);
-            logger_table = *reinterpret_cast<void***>(logger);
-            auto get_file = reinterpret_cast<const char* (*)(void*)>(logger_table[3]);
-            auto source = get_file(logger);
+            auto source = logger->getLogName();
             logger = get_logger(this);
-            logger_table = *reinterpret_cast<void***>(logger);
-            auto get_line = reinterpret_cast<unsigned int (*)(void*)>(logger_table[4]);
-            auto line = get_line(logger);
+            auto line = logger->getInstanceId();
             PAL_LogPrint(file, 0x133, 0x200, 1, "[%-4.4s] [%-15.15s %03u] State Error %d", name, source, line, state);
         }
     }
@@ -229,32 +164,24 @@ int CammwPort::getBufNum() {
 int CammwPort::registerBuf(ImageBuf* buffer) {
     auto state = PF(this)->state;
     if (state == 1) {
-        list_push(&PF(this)->imageList, buffer);
+        reinterpret_cast<excal_pal::PtrLockList<ImageBuf>*>(&PF(this)->imageList)->pushLast(buffer);
         return 0;
     }
     auto table = *reinterpret_cast<void***>(this);
-    auto get_logger = reinterpret_cast<void* (*)(CammwPort*)>(table[0x1c / 4]);
+    auto get_logger = reinterpret_cast<ILogger* (*)(CammwPort*)>(table[0x1c / 4]);
     auto logger = get_logger(this);
     const char* file = "vendor/semc/system/caladbolg/excalibur/hal_ctrl/excal_cammw_camera_base.cpp";
     if (logger == nullptr) {
         PAL_LogPrint(file, 0x108, 0x200, 1, "State Error %d", state);
     } else {
         logger = get_logger(this);
-        auto logger_table = *reinterpret_cast<void***>(logger);
-        auto enabled = reinterpret_cast<int (*)(void*, int, int)>(logger_table[2]);
-        if (enabled(logger, 1, 0)) {
+        if (logger->isLogEnabled(1, 0)) {
             logger = get_logger(this);
-            logger_table = *reinterpret_cast<void***>(logger);
-            auto get_name = reinterpret_cast<const char* (*)(void*, int)>(logger_table[5]);
-            auto name = get_name(logger, 0);
+            auto name = logger->getModuleName(0);
             logger = get_logger(this);
-            logger_table = *reinterpret_cast<void***>(logger);
-            auto get_file = reinterpret_cast<const char* (*)(void*)>(logger_table[3]);
-            auto source = get_file(logger);
+            auto source = logger->getLogName();
             logger = get_logger(this);
-            logger_table = *reinterpret_cast<void***>(logger);
-            auto get_line = reinterpret_cast<unsigned int (*)(void*)>(logger_table[4]);
-            auto line = get_line(logger);
+            auto line = logger->getInstanceId();
             PAL_LogPrint(file, 0x108, 0x200, 1, "[%-4.4s] [%-15.15s %03u] State Error %d", name, source, line, state);
         }
     }
@@ -264,32 +191,25 @@ int CammwPort::registerBuf(ImageBuf* buffer) {
 int CammwPort::unregisterBuf(ImageBuf* buffer) {
     auto state = PF(this)->state;
     if (state == 1) {
-        list_pop(&PF(this)->imageList, 0, matchBuffer, buffer);
+        reinterpret_cast<excal_pal::PtrLockList<ImageBuf>*>(&PF(this)->imageList)
+            ->pop(static_cast<excal_pal::ListPos>(0), reinterpret_cast<unsigned char (*)(ImageBuf*, void*)>(matchBuffer), buffer);
         return 0;
     }
     auto table = *reinterpret_cast<void***>(this);
-    auto get_logger = reinterpret_cast<void* (*)(CammwPort*)>(table[0x1c / 4]);
+    auto get_logger = reinterpret_cast<ILogger* (*)(CammwPort*)>(table[0x1c / 4]);
     auto logger = get_logger(this);
     const char* file = "vendor/semc/system/caladbolg/excalibur/hal_ctrl/excal_cammw_camera_base.cpp";
     if (logger == nullptr) {
         PAL_LogPrint(file, 0x116, 0x200, 1, "State Error %d", state);
     } else {
         logger = get_logger(this);
-        auto logger_table = *reinterpret_cast<void***>(logger);
-        auto enabled = reinterpret_cast<int (*)(void*, int, int)>(logger_table[2]);
-        if (enabled(logger, 1, 0)) {
+        if (logger->isLogEnabled(1, 0)) {
             logger = get_logger(this);
-            logger_table = *reinterpret_cast<void***>(logger);
-            auto get_name = reinterpret_cast<const char* (*)(void*, int)>(logger_table[5]);
-            auto name = get_name(logger, 0);
+            auto name = logger->getModuleName(0);
             logger = get_logger(this);
-            logger_table = *reinterpret_cast<void***>(logger);
-            auto get_file = reinterpret_cast<const char* (*)(void*)>(logger_table[3]);
-            auto source = get_file(logger);
+            auto source = logger->getLogName();
             logger = get_logger(this);
-            logger_table = *reinterpret_cast<void***>(logger);
-            auto get_line = reinterpret_cast<unsigned int (*)(void*)>(logger_table[4]);
-            auto line = get_line(logger);
+            auto line = logger->getInstanceId();
             PAL_LogPrint(file, 0x116, 0x200, 1, "[%-4.4s] [%-15.15s %03u] State Error %d", name, source, line, state);
         }
     }
@@ -299,32 +219,25 @@ int CammwPort::unregisterBuf(ImageBuf* buffer) {
 int CammwPort::unregisterAllBufs(excal_pal::Array<ImageBuf*>* buffers) {
     auto state = PF(this)->state;
     if (state == 1) {
-        list_pop_all(&PF(this)->imageList, 0, nullptr, nullptr, 0, buffers);
+        reinterpret_cast<excal_pal::PtrLockList<ImageBuf>*>(&PF(this)->imageList)
+            ->pop(static_cast<excal_pal::ListPos>(0), nullptr, nullptr, 0, buffers);
         return 0;
     }
     auto table = *reinterpret_cast<void***>(this);
-    auto get_logger = reinterpret_cast<void* (*)(CammwPort*)>(table[0x1c / 4]);
+    auto get_logger = reinterpret_cast<ILogger* (*)(CammwPort*)>(table[0x1c / 4]);
     auto logger = get_logger(this);
     const char* file = "vendor/semc/system/caladbolg/excalibur/hal_ctrl/excal_cammw_camera_base.cpp";
     if (logger == nullptr) {
         PAL_LogPrint(file, 0x124, 0x200, 1, "State Error %d", state);
     } else {
         logger = get_logger(this);
-        auto logger_table = *reinterpret_cast<void***>(logger);
-        auto enabled = reinterpret_cast<int (*)(void*, int, int)>(logger_table[2]);
-        if (enabled(logger, 1, 0)) {
+        if (logger->isLogEnabled(1, 0)) {
             logger = get_logger(this);
-            logger_table = *reinterpret_cast<void***>(logger);
-            auto get_name = reinterpret_cast<const char* (*)(void*, int)>(logger_table[5]);
-            auto name = get_name(logger, 0);
+            auto name = logger->getModuleName(0);
             logger = get_logger(this);
-            logger_table = *reinterpret_cast<void***>(logger);
-            auto get_file = reinterpret_cast<const char* (*)(void*)>(logger_table[3]);
-            auto source = get_file(logger);
+            auto source = logger->getLogName();
             logger = get_logger(this);
-            logger_table = *reinterpret_cast<void***>(logger);
-            auto get_line = reinterpret_cast<unsigned int (*)(void*)>(logger_table[4]);
-            auto line = get_line(logger);
+            auto line = logger->getInstanceId();
             PAL_LogPrint(file, 0x124, 0x200, 1, "[%-4.4s] [%-15.15s %03u] State Error %d", name, source, line, state);
         }
     }
@@ -351,7 +264,7 @@ extern "C" void* port_ctor(void* object) {
     pf->imageList.vptr = locked_list_vtable + 2;
     *reinterpret_cast<void* const**>(bytes) = port_vtable + 2;
     mutex_ctor(pf->imageList.mutex);
-    pf->imageList.listVptr = list_vtable + 2;
+    pf->imageList.list.vptr = list_vtable + 2;
     auto* fields = reinterpret_cast<unsigned int*>(bytes + 0x134);
     for (unsigned int index = 0; index < 6; ++index) {
         fields[index] = 0;

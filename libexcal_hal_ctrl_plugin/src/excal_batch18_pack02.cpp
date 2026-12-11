@@ -4,12 +4,12 @@
 
 #include "../include/cammw_camera_base_layout.h"
 #include "excal_batch13_poplist.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_param_b.h"
 
 extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
 void PAL_MemFreeEx(void*, uint32_t);
-void cammwCameraStopCapturing(void*) __asm__("_ZN9excalibur15CammwCameraBase13stopCapturingEv");
-void cammwCameraStopStreaming(void*) __asm__("_ZN9excalibur15CammwCameraBase13stopStreamingEv");
 void cammwCameraClose(void*) __asm__("cammw_camera_close");
 }
 
@@ -22,26 +22,26 @@ constexpr const char* kPalFile = "vendor/semc/system/caladbolg/excalibur/hal_ctr
 
 // 原廠 0x29790：Array<T*>::operator[]，越界或未配置時各打一則 log；回傳元素位置（未配置時為 array+0xc）。
 void* arraySlot(uint8_t* array, uint32_t index) {
-    const uint32_t size = batch13At<uint32_t>(array, 4);
+    const uint32_t size = excalibur_param::asPtrArray(array)->count;
     int32_t status = 0;
     if (size < index) {
         PAL_LogPrint(kPalFile, 0x108, 2, 1, "Array: Index is over size: size = %d, index = %d", size, index);
         status = -0x67;
     }
-    if (size == 0 || batch13At<void*>(array, 8) == nullptr) {
+    if (size == 0 || excalibur_param::asPtrArray(array)->data == nullptr) {
         PAL_LogPrint(kPalFile, 0x10c, 2, 1, "Array doesn't allocated size = %d, index = %d", size, index);
     } else if (status >= 0) {
-        return static_cast<uint8_t*>(batch13At<void*>(array, 8)) + index * 4;
+        return static_cast<uint8_t*>(excalibur_param::asPtrArray(array)->data) + index * 4;
     }
     return array + 0xc;
 }
 
 // 原廠 0x2685c：Array<uint8_t>::free()。
 void arrayFree(uint8_t* array) {
-    if (batch13At<void*>(array, 8) != nullptr) {
-        PAL_MemFreeEx(batch13At<void*>(array, 8), 0);
-        batch13At<uint32_t>(array, 4) = 0;
-        batch13At<void*>(array, 8) = nullptr;
+    if (excalibur_param::asPtrArray(array)->data != nullptr) {
+        PAL_MemFreeEx(excalibur_param::asPtrArray(array)->data, 0);
+        excalibur_param::asPtrArray(array)->count = 0;
+        excalibur_param::asPtrArray(array)->data = nullptr;
     }
 }
 
@@ -56,10 +56,11 @@ void freePoolItem(void* item) {
 extern "C" {
 
 // CammwCameraBase::close()：停止擷取與串流、關閉裝置，釋放 ImageBuf 陣列與各池清單的項目。
-int32_t cammwCameraBaseClose(void* self) __asm__("_ZN9excalibur15CammwCameraBase5closeEv");
-int32_t cammwCameraBaseClose(void* self) {
-    cammwCameraStopCapturing(self);
-    cammwCameraStopStreaming(self);
+int32_t excalibur::CammwCameraBase::close() {
+    void* self = this;
+    (void)self;
+    static_cast<excalibur::CammwCameraBase*>(self)->stopCapturing();
+    static_cast<excalibur::CammwCameraBase*>(self)->stopStreaming();
     if (F(self)->cammwCamera != nullptr) {
         cammwCameraClose(F(self)->cammwCamera);
         F(self)->cammwCamera = nullptr;
@@ -72,8 +73,7 @@ int32_t cammwCameraBaseClose(void* self) {
         do {
             void* element = *static_cast<void**>(arraySlot(reinterpret_cast<uint8_t*>(&F(self)->ports), i));
             if (element != nullptr) {
-                using Fn = void (*)(void*);
-                (*reinterpret_cast<Fn**>(element))[3](element);
+                excalibur::asObject(element)->destroyDeleting_();
             }
             ++i;
         } while (i < F(self)->ports.count);

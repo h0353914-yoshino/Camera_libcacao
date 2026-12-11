@@ -2,6 +2,7 @@
 // 依原廠 camera.qcom.so 反組譯重建。
 
 #include "req_client3_factory.h"
+#include "excal_iface.h"
 
 namespace camerahal {
 
@@ -52,7 +53,7 @@ const char* ReqClient3Factory::getComponentName() const {
 // 所有錯誤路徑皆回傳 -103（mvn #0x66）。
 int32_t ReqClient3Factory::getCompInfo(excalibur::CompInfo* info) {
     if (info != nullptr) {
-        at<uint32_t>(info, 0xa4) = 0;  // CompInfoPrefix.portCount
+        info->portCount = 0;  // CompInfoPrefix.portCount
         return 0;
     }
     excalibur::ILogger* logger = getLogger();
@@ -60,12 +61,12 @@ int32_t ReqClient3Factory::getCompInfo(excalibur::CompInfo* info) {
         PAL_LogPrint(kReqClient3File, kLogLine, kLogGroup, 1, "Error, Invalid argument.");
         return -103;
     }
-    if (vcall<int>(logger, 0x8, 1u, 0u) == 0) {
+    if (logger->isLogEnabled(1u, 0u) == 0) {
         return -103;
     }
-    const char* t0 = vcall<const char*>(logger, 0x14, 0u);
-    const char* t1 = vcall<const char*>(logger, 0xc);
-    const uint32_t t2 = vcall<uint32_t>(logger, 0x10);
+    const char* t0 = logger->getModuleName(0u);
+    const char* t1 = logger->getLogName();
+    const uint32_t t2 = logger->getInstanceId();
     PAL_LogPrint(kReqClient3File, kLogLine, kLogGroup, 1, "[%-4.4s] [%-15.15s %03u] Error, Invalid argument.", t0,
                  t1, t2);
     return -103;

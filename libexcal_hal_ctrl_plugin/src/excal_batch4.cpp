@@ -4,14 +4,14 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_param_b.h"
 #include "../include/cammw_camera_base_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
 
 extern "C" {
 // 同檔內其他原廠函式（本檔不實作）。
 void halCtrlNotifySuperSlowDoneEvt(void*) __asm__("_ZN9excalibur7HalCtrl22notifySuperSlowDoneEvtEv");
-void halCtrlNotifyStreamingReadyEvt(void*, uint32_t) __asm__("_ZN9excalibur7HalCtrl23notifyStreamingReadyEvtE9PAL_Err_t");
-void halCtrlNotifySnapshotReadyEvt(void*, uint32_t) __asm__("_ZN9excalibur7HalCtrl22notifySnapshotReadyEvtE9PAL_Err_t");
-void halCtrlNotifyErrorEvt(void*, uint32_t) __asm__("_ZN9excalibur7HalCtrl14notifyErrorEvtE9PAL_Err_t");
 }
 
 namespace {
@@ -37,9 +37,9 @@ inline Fn vslot(void* object, uint32_t offset) {
 }  // namespace
 
 // ---- HalCtrl::onGetBufId(unsigned int)（0x231bc）：原廠直接回傳常數 0x44 ----
-extern "C" uint32_t halCtrlOnGetBufId(void* self, uint32_t id)
-    __asm__("_ZN9excalibur7HalCtrl10onGetBufIdEj");
-extern "C" uint32_t halCtrlOnGetBufId(void* self, uint32_t id) {
+uint32_t excalibur::HalCtrl::onGetBufId(uint32_t id) {
+    void* self = this;
+    (void)self;
     (void)self;
     (void)id;
     return 0x44;
@@ -53,89 +53,97 @@ extern "C" uint32_t halCtrlConvertMode(uint32_t mode) {
 }
 
 // ---- HalCtrl::doSuperSlowDone(MsgBase*)（0x1c544）----
-extern "C" uint32_t halCtrlDoSuperSlowDone(void* self, void* msg)
-    __asm__("_ZN9excalibur7HalCtrl15doSuperSlowDoneEPNS_7MsgBaseE");
-extern "C" uint32_t halCtrlDoSuperSlowDone(void* self, void* msg) {
+uint32_t excalibur::HalCtrl::doSuperSlowDone(MsgBase* msgArg) {
+    void* self = this;
+    (void)self;
+    void* msg = (void*)msgArg;
     (void)msg;
-    halCtrlNotifySuperSlowDoneEvt(self);
+    static_cast<excalibur::HalCtrl*>(self)->notifySuperSlowDoneEvt();
     return 0;
 }
 
 // ---- HalCtrl::doStreamingReady(MsgBase*)（0x1c4b6）：送出 PAL_Err_t 0 ----
-extern "C" uint32_t halCtrlDoStreamingReady(void* self, void* msg)
-    __asm__("_ZN9excalibur7HalCtrl16doStreamingReadyEPNS_7MsgBaseE");
-extern "C" uint32_t halCtrlDoStreamingReady(void* self, void* msg) {
+uint32_t excalibur::HalCtrl::doStreamingReady(MsgBase* msgArg) {
+    void* self = this;
+    (void)self;
+    void* msg = (void*)msgArg;
     (void)msg;
-    halCtrlNotifyStreamingReadyEvt(self, 0);
+    static_cast<excalibur::HalCtrl*>(self)->notifyStreamingReadyEvt(static_cast<PAL_Err_t>(0));
     return 0;
 }
 
 // ---- HalCtrl::doSnapshotReady(MsgBase*)（0x1c54e）：送出 PAL_Err_t 0 ----
-extern "C" uint32_t halCtrlDoSnapshotReady(void* self, void* msg)
-    __asm__("_ZN9excalibur7HalCtrl15doSnapshotReadyEPNS_7MsgBaseE");
-extern "C" uint32_t halCtrlDoSnapshotReady(void* self, void* msg) {
+uint32_t excalibur::HalCtrl::doSnapshotReady(MsgBase* msgArg) {
+    void* self = this;
+    (void)self;
+    void* msg = (void*)msgArg;
     (void)msg;
-    halCtrlNotifySnapshotReadyEvt(self, 0);
+    static_cast<excalibur::HalCtrl*>(self)->notifySnapshotReadyEvt(static_cast<PAL_Err_t>(0));
     return 0;
 }
 
 // ---- HalCtrl::doError(MsgBase*)（0x1c4a8）：錯誤碼取自訊息 +0xb4 ----
-extern "C" uint32_t halCtrlDoError(void* self, void* msg)
-    __asm__("_ZN9excalibur7HalCtrl7doErrorEPNS_7MsgBaseE");
-extern "C" uint32_t halCtrlDoError(void* self, void* msg) {
-    halCtrlNotifyErrorEvt(self, at<uint32_t>(msg, 0xb4));
+uint32_t excalibur::HalCtrl::doError(MsgBase* msgArg) {
+    void* self = this;
+    (void)self;
+    void* msg = (void*)msgArg;
+    static_cast<excalibur::HalCtrl*>(self)->notifyErrorEvt(static_cast<PAL_Err_t>(excalibur_param::asCompEvt(msg)->code));
     return 0;
 }
 
 // ---- CammwCameraBase::setSensorGainDbForDebug(DualSensorType, float, float)（0x2d858）----
 // type > 1（有號比較）回傳 -103；否則以尾呼叫送至 vtable+0xec，r1..r3 原樣傳遞。
-extern "C" uint32_t cammwCameraSetSensorGainDbForDebug(void* self, uint32_t type, uint32_t f1, uint32_t f2)
-    __asm__("_ZN9excalibur15CammwCameraBase23setSensorGainDbForDebugENS_14DualSensorTypeEff");
-extern "C" uint32_t cammwCameraSetSensorGainDbForDebug(void* self, uint32_t type, uint32_t f1, uint32_t f2) {
+uint32_t excalibur::CammwCameraBase::setSensorGainDbForDebug(DualSensorType typeArg, float f1Arg, float f2Arg) {
+    void* self = this;
+    (void)self;
+    uint32_t type = (uint32_t)typeArg;
+    uint32_t f1 = __builtin_bit_cast(uint32_t, f1Arg);
+    uint32_t f2 = __builtin_bit_cast(uint32_t, f2Arg);
     if (static_cast<int32_t>(type) > 1) {
         return static_cast<uint32_t>(~0x66u);
     }
     using Fn = uint32_t (*)(void*, uint32_t, uint32_t, uint32_t);
-    return vslot<Fn>(self, 0xec)(self, type, f1, f2);
+    return excalibur::asCamera(self)->onSetSensorGainDbForDebug(type, __builtin_bit_cast(float, f1), __builtin_bit_cast(float, f2));
 }
 
 // 原廠 PAL_MemSet 與 cammw 外部函式（本檔只宣告）。
 extern "C" void PAL_MemSet(void*, int, uint32_t);
 extern "C" int cammw_camera_set_config(void*, void*);
-extern "C" int cammwUtilConvertErr(int) __asm__("_ZN9excalibur9CammwUtil7convertE11cammw_err_t");
 
 // ---- CammwCameraBase::onSetBlackLevel(unsigned char)（0x2c9f8）----
 // 組出 12 位元組設定（word0=8、word1=this+0x2df0、byte8=level），送 cammw_camera_set_config 後轉換錯誤碼；
 // 成功（>= 0）時再以 vtable+0xa4 呼叫 (this, this+0x4250, this[0x2df0], 1, &level)。
-extern "C" int cammwCameraOnSetBlackLevel(void* self, uint32_t level)
-    __asm__("_ZN9excalibur15CammwCameraBase15onSetBlackLevelEh");
-extern "C" int cammwCameraOnSetBlackLevel(void* self, uint32_t level) {
+int excalibur::CammwCameraBase::onSetBlackLevel(uint8_t levelArg) {
+    void* self = this;
+    (void)self;
+    uint32_t level = (uint32_t)levelArg;
     volatile uint8_t byteArg = static_cast<uint8_t>(level);
     uint8_t cfg[12];
-    at<uint32_t>(cfg, 0) = 8;
-    at<uint32_t>(cfg, 4) = FB(self)->devConfigSeqWords[0];
-    cfg[8] = static_cast<uint8_t>(level);
-    int r = cammwUtilConvertErr(cammw_camera_set_config(FB(self)->cammwCamera, cfg));
+    auto& buf = excalibur_param::asCfgBuf<excalibur_param::CfgBlackLevelFields>(cfg);
+    buf.cmd = 8;
+    buf.seqWord = FB(self)->devConfigSeqWords[0];
+    buf.level = static_cast<uint8_t>(level);
+    int r = excalibur::CammwUtil::convert(static_cast<cammw_err_t>(cammw_camera_set_config(FB(self)->cammwCamera, cfg)));
     if (r >= 0) {
         using Fn = int (*)(void*, void*, uint32_t, uint32_t, uint8_t*);
-        r = vslot<Fn>(self, 0xa4)(self, &FB(self)->ctrlDataLists[5],
-                                  FB(self)->devConfigSeqWords[0], 1,
-                                  const_cast<uint8_t*>(&byteArg));
+        r = excalibur::asCamera(self)->setConfigItem(&FB(self)->ctrlDataLists[5], FB(self)->devConfigSeqWords[0], 1, const_cast<uint8_t*>(&byteArg));
     }
     return r;
 }
 
 // ---- CammwCameraBase::onSetSensorDebugMode(unsigned char)（0x2d338）----
 // 先以 PAL_MemSet 清 12 位元組，再寫 word0=2、word1=this+0x2df0、byte8=(mode != 0)。
-extern "C" int cammwCameraOnSetSensorDebugMode(void* self, uint32_t mode)
-    __asm__("_ZN9excalibur15CammwCameraBase20onSetSensorDebugModeEh");
-extern "C" int cammwCameraOnSetSensorDebugMode(void* self, uint32_t mode) {
+int excalibur::CammwCameraBase::onSetSensorDebugMode(uint8_t modeArg) {
+    void* self = this;
+    (void)self;
+    uint32_t mode = (uint32_t)modeArg;
     uint8_t cfg[12];
+    auto& buf = excalibur_param::asCfgBuf<excalibur_param::CfgSensorDebugModeFields>(cfg);
     PAL_MemSet(cfg, 0, 12);
-    at<uint32_t>(cfg, 0) = 2;
-    at<uint32_t>(cfg, 4) = FB(self)->devConfigSeqWords[0];
-    cfg[8] = mode != 0 ? 1 : 0;
-    return cammwUtilConvertErr(cammw_camera_set_config(FB(self)->cammwCamera, cfg));
+    buf.cmd = 2;
+    buf.seqWord = FB(self)->devConfigSeqWords[0];
+    buf.enable = mode != 0 ? 1 : 0;
+    return excalibur::CammwUtil::convert(static_cast<cammw_err_t>(cammw_camera_set_config(FB(self)->cammwCamera, cfg)));
 }
 
 // ---- CammwCameraBase::onSetSensorFusion(HwSensorFusionCtrlData)（0x2d390）----
@@ -144,10 +152,11 @@ extern "C" int cammwCameraOnSetSensorFusion(void* self, uint32_t, uint32_t, uint
     __asm__("_ZN9excalibur15CammwCameraBase17onSetSensorFusionENS_22HwSensorFusionCtrlDataE");
 extern "C" int cammwCameraOnSetSensorFusion(void* self, uint32_t, uint32_t, uint32_t r3) {
     uint8_t cfg[12];
-    at<uint32_t>(cfg, 0) = 13;
-    at<uint32_t>(cfg, 4) = FB(self)->devConfigSeqWords[0];
-    at<uint32_t>(cfg, 8) = (r3 - 1 < 5) ? r3 : 0;
-    return cammwUtilConvertErr(cammw_camera_set_config(FB(self)->cammwCamera, cfg));
+    auto& buf = excalibur_param::asCfgBuf<excalibur_param::CfgSensorFusionFields>(cfg);
+    buf.cmd = 13;
+    buf.seqWord = FB(self)->devConfigSeqWords[0];
+    buf.mode = (r3 - 1 < 5) ? r3 : 0;
+    return excalibur::CammwUtil::convert(static_cast<cammw_err_t>(cammw_camera_set_config(FB(self)->cammwCamera, cfg)));
 }
 
 // ---- CammwCameraBase::onSetSensorSubStream(HwSensorSubStreamCtrlData)（0x2d3dc）----
@@ -156,10 +165,11 @@ extern "C" int cammwCameraOnSetSensorSubStream(void* self, uint32_t, uint32_t, u
     __asm__("_ZN9excalibur15CammwCameraBase20onSetSensorSubStreamENS_25HwSensorSubStreamCtrlDataE");
 extern "C" int cammwCameraOnSetSensorSubStream(void* self, uint32_t, uint32_t, uint32_t r3) {
     uint8_t cfg[12];
-    at<uint32_t>(cfg, 0) = 12;
-    at<uint32_t>(cfg, 4) = FB(self)->devConfigSeqWords[0];
-    cfg[8] = static_cast<uint8_t>(r3);
-    return cammwUtilConvertErr(cammw_camera_set_config(FB(self)->cammwCamera, cfg));
+    auto& buf = excalibur_param::asCfgBuf<excalibur_param::CfgSensorSubStreamFields>(cfg);
+    buf.cmd = 12;
+    buf.seqWord = FB(self)->devConfigSeqWords[0];
+    buf.subStream = static_cast<uint8_t>(r3);
+    return excalibur::CammwUtil::convert(static_cast<cammw_err_t>(cammw_camera_set_config(FB(self)->cammwCamera, cfg)));
 }
 
 // ---- CammwCameraBase::onSetSensorZoom(HwSensorZoomCtrlData)（0x2d474）----
@@ -170,13 +180,14 @@ extern "C" int cammwCameraOnSetSensorZoom(void* self, uint32_t, uint32_t, uint32
 extern "C" int cammwCameraOnSetSensorZoom(void* self, uint32_t, uint32_t, uint32_t r3,
                                           uint32_t s1, uint32_t s2, uint32_t s3) {
     uint8_t cfg[24];
-    at<uint32_t>(cfg, 0) = 9;
-    at<uint32_t>(cfg, 4) = FB(self)->devConfigSeqWords[0];
-    at<uint32_t>(cfg, 8) = r3;
-    at<uint32_t>(cfg, 12) = s1;
-    at<uint32_t>(cfg, 16) = s2;
-    at<uint32_t>(cfg, 20) = s3;
-    return cammwUtilConvertErr(cammw_camera_set_config(FB(self)->cammwCamera, cfg));
+    auto& buf = excalibur_param::asCfgBuf<excalibur_param::CfgSensorZoomFields>(cfg);
+    buf.cmd = 9;
+    buf.seqWord = FB(self)->devConfigSeqWords[0];
+    buf.zoom = r3;
+    buf.arg1 = s1;
+    buf.arg2 = s2;
+    buf.arg3 = s3;
+    return excalibur::CammwUtil::convert(static_cast<cammw_err_t>(cammw_camera_set_config(FB(self)->cammwCamera, cfg)));
 }
 
 // ---- CammwCameraBase::onSetSensorIqParameters(HwSensorIqParameters)（0x2d420）----
@@ -189,11 +200,12 @@ extern "C" int cammwCameraOnSetSensorIqParameters(void* self, uint32_t r1, uint3
     (void)r1;
     (void)r2;
     uint8_t cfg[16];
-    at<uint32_t>(cfg, 0) = 11;
-    at<uint32_t>(cfg, 4) = FB(self)->devConfigSeqWords[0];
-    at<uint32_t>(cfg, 8) = r3;
-    at<uint32_t>(cfg, 12) = s1;
-    return cammwUtilConvertErr(cammw_camera_set_config(FB(self)->cammwCamera, cfg));
+    auto& buf = excalibur_param::asCfgBuf<excalibur_param::CfgSensorIqParametersFields>(cfg);
+    buf.cmd = 11;
+    buf.seqWord = FB(self)->devConfigSeqWords[0];
+    buf.iqParam = r3;
+    buf.arg1 = s1;
+    return excalibur::CammwUtil::convert(static_cast<cammw_err_t>(cammw_camera_set_config(FB(self)->cammwCamera, cfg)));
 }
 
 // ---- CammwCameraBayerBase::onSetIspHistStatsData(HwHistStatsCtrlData)（0x333e8）----
@@ -210,19 +222,19 @@ extern "C" int cammwBayerOnSetIspHistStatsData(void* self, uint32_t r1, uint32_t
     int r = 0;
     if (b != 0 && c != 0) {
         uint32_t cfg[7];
-        at<uint32_t>(cfg, 0) = 0x14;
-        at<uint32_t>(cfg, 4) = FY(self)->f_2df0;
-        at<uint32_t>(cfg, 8) = r2;
-        at<uint32_t>(cfg, 12) = r3;
-        at<uint32_t>(cfg, 16) = r1;
-        at<uint32_t>(cfg, 20) = b;
-        at<uint32_t>(cfg, 24) = c;
-        r = cammwUtilConvertErr(cammw_camera_set_config(FY(self)->cammwHandle, cfg));
+        auto& buf = excalibur_param::asCfgBuf<excalibur_param::CfgIspHistStatsFields>(cfg);
+        buf.cmd = 0x14;
+        buf.seqWord = FY(self)->f_2df0;
+        buf.r2 = r2;
+        buf.r3 = r3;
+        buf.r1 = r1;
+        buf.b = b;
+        buf.c = c;
+        r = excalibur::CammwUtil::convert(static_cast<cammw_err_t>(cammw_camera_set_config(FY(self)->cammwHandle, cfg)));
         if (r >= 0) {
             uint32_t sv[9] = {r1, r2, r3, s0, b, c, d, e, f};
             using Fn = int (*)(void*, void*, uint32_t, uint32_t, void*);
-            r = vslot<Fn>(self, 0xa4)(self, FY(self)->ispHistStatsData,
-                                      FY(self)->f_2df0, 0x24, sv);
+            r = excalibur::asCamera(self)->setConfigItem(FY(self)->ispHistStatsData, FY(self)->f_2df0, 0x24, sv);
         }
     }
     return r;
@@ -234,21 +246,21 @@ namespace {
 int cammwBayerStatsSend(void* self, uint32_t header, void* statsData, uint32_t r1, uint32_t r2,
                         uint32_t r3, uint32_t a0, uint32_t a1, uint32_t a2, uint32_t a3, uint32_t a4) {
     uint32_t cfg[9];
-    at<uint32_t>(cfg, 0) = header;
-    at<uint32_t>(cfg, 4) = FY(self)->f_2df0;
-    at<uint32_t>(cfg, 8) = r2;
-    at<uint32_t>(cfg, 12) = r3;
-    at<uint32_t>(cfg, 16) = a0;
-    at<uint32_t>(cfg, 20) = a1;
-    at<uint32_t>(cfg, 24) = a2;
-    at<uint32_t>(cfg, 28) = a3;
-    at<uint32_t>(cfg, 32) = a4;
-    int r = cammwUtilConvertErr(cammw_camera_set_config(FY(self)->cammwHandle, cfg));
+    auto& buf = excalibur_param::asCfgBuf<excalibur_param::CfgIspStatsFields>(cfg);
+    buf.header = header;
+    buf.seqWord = FY(self)->f_2df0;
+    buf.r2 = r2;
+    buf.r3 = r3;
+    buf.a0 = a0;
+    buf.a1 = a1;
+    buf.a2 = a2;
+    buf.a3 = a3;
+    buf.a4 = a4;
+    int r = excalibur::CammwUtil::convert(static_cast<cammw_err_t>(cammw_camera_set_config(FY(self)->cammwHandle, cfg)));
     if (r >= 0) {
         uint32_t sv[8] = {r1, r2, r3, a0, a1, a2, a3, a4};
         using Fn = int (*)(void*, void*, uint32_t, uint32_t, void*);
-        r = vslot<Fn>(self, 0xa4)(self, statsData,
-                                  FY(self)->f_2df0, 0x20, sv);
+        r = excalibur::asCamera(self)->setConfigItem(statsData, FY(self)->f_2df0, 0x20, sv);
     }
     return r;
 }
@@ -292,9 +304,7 @@ extern "C" uint32_t cammwBaseUnsupportedGetIqDebug(void*, uint32_t, uint32_t, ui
 extern "C" uint32_t cammwBaseUnsupportedGetIqDebug(void*, uint32_t, uint32_t, uint32_t) {
     return cammwUnsupportedRet();
 }
-extern "C" uint32_t cammwBaseUnsupportedUpdateSnapshot(void*, uint32_t, uint32_t, uint32_t)
-    __asm__("_ZN9excalibur15CammwCameraBase23updateSnapshotDebugDataENS_18DebugDataTraceTypeEhPNS_8ImageBufE");
-extern "C" uint32_t cammwBaseUnsupportedUpdateSnapshot(void*, uint32_t, uint32_t, uint32_t) {
+uint32_t excalibur::CammwCameraBase::updateSnapshotDebugData(DebugDataTraceType, uint8_t, ImageBuf*) {
     return cammwUnsupportedRet();
 }
 extern "C" uint32_t cammwBaseUnsupportedIspHist(void*, uint32_t, uint32_t, uint32_t)
@@ -317,32 +327,32 @@ extern "C" uint32_t cammwBaseUnsupportedIspBayer(void*, uint32_t, uint32_t, uint
 extern "C" uint32_t cammwBaseUnsupportedIspBayer(void*, uint32_t, uint32_t, uint32_t) {
     return cammwUnsupportedRet();
 }
-extern "C" uint32_t cammwBaseUnsupportedGainDebug(void*, uint32_t, uint32_t, uint32_t)
-    __asm__("_ZN9excalibur15CammwCameraBase25onSetSensorGainDbForDebugENS_14DualSensorTypeEff");
-extern "C" uint32_t cammwBaseUnsupportedGainDebug(void*, uint32_t, uint32_t, uint32_t) {
+uint32_t excalibur::CammwCameraBase::onSetSensorGainDbForDebug(DualSensorType, float, float) {
     return cammwUnsupportedRet();
 }
 
 // ---- CammwCameraBase::setSensorDebugMode(unsigned char)（0x2b1da）：尾呼叫 vtable+0xd8，r0、r1 原樣傳遞。
-extern "C" int cammwCameraSetSensorDebugModeTail(void* self, uint32_t mode)
-    __asm__("_ZN9excalibur15CammwCameraBase18setSensorDebugModeEh");
-extern "C" int cammwCameraSetSensorDebugModeTail(void* self, uint32_t mode) {
+int excalibur::CammwCameraBase::setSensorDebugMode(uint8_t modeArg) {
+    void* self = this;
+    (void)self;
+    uint32_t mode = (uint32_t)modeArg;
     using Fn = int (*)(void*, uint32_t);
-    return vslot<Fn>(self, 0xd8)(self, mode);
+    return excalibur::asCamera(self)->onSetSensorDebugMode(mode);
 }
 
 // ---- CammwCameraBayerBase::getIqParameterDebugData(DebugData*)（0x3352c）：尾呼叫 vtable+0x118。
-extern "C" int cammwBayerGetIqParameterDebugDataTail(void* self, void* data)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase23getIqParameterDebugDataEPNS_15CammwCameraBase9DebugDataE");
-extern "C" int cammwBayerGetIqParameterDebugDataTail(void* self, void* data) {
+int excalibur::CammwCameraBayerBase::getIqParameterDebugData(CammwCameraBase::DebugData* dataArg) {
+    void* self = this;
+    (void)self;
+    void* data = (void*)dataArg;
     using Fn = int (*)(void*, void*);
-    return vslot<Fn>(self, 0x118)(self, data);
+    return excalibur::asBayerCamera(self)->onGetIqParameterDebugData(data);
 }
 
 // ---- CammwCameraBase::updateIqModeForHdr()（0x2b4d4）：純記憶體判斷，結果寫入 this+0x9e4；原廠為 void。
-extern "C" void cammwCameraUpdateIqModeForHdr(void* self)
-    __asm__("_ZN9excalibur15CammwCameraBase18updateIqModeForHdrEv");
-extern "C" void cammwCameraUpdateIqModeForHdr(void* self) {
+void excalibur::CammwCameraBase::updateIqModeForHdr() {
+    void* self = this;
+    (void)self;
     void* p = FB(self)->pendingSlots[1].data;
     if (FB(self)->mode == 1) {
         uint32_t v = at<uint32_t>(p, 4);
@@ -381,30 +391,31 @@ extern "C" uint32_t platformOnSetSensorGainDbForDebug(void* self, uint32_t type,
 // ---- CammwCameraBayerPlatform::onGetThresholdGainDb(SensorIqMode, unsigned*, unsigned*, unsigned*, unsigned*)（0x43430）----
 // 依序寫入 *p1 = [this+0xde64]<<16、*p2 = [this+0xde68]<<16、*p3 = [this+4*mode+0xde6c]<<16、*p4 = [this+4*mode+0xde78]<<16；回傳 0。
 // p3、p4 為堆疊參數（第 5、6 個參數）。
-extern "C" uint32_t platformOnGetThresholdGainDb(void* self, uint32_t mode, uint32_t* p1, uint32_t* p2,
-                                                 uint32_t* p3, uint32_t* p4)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform20onGetThresholdGainDbENS_12SensorIqModeEPjS2_S2_S2_");
-extern "C" uint32_t platformOnGetThresholdGainDb(void* self, uint32_t mode, uint32_t* p1, uint32_t* p2,
-                                                 uint32_t* p3, uint32_t* p4) {
+uint32_t excalibur::CammwCameraBayerPlatform::onGetThresholdGainDb(SensorIqMode modeArg, uint32_t* p1, uint32_t* p2, uint32_t* p3, uint32_t* p4) {
+    void* self = this;
+    (void)self;
+    uint32_t mode = (uint32_t)modeArg;
     *p1 = FY(self)->ispParamData.f_de64 << 16;
     *p2 = FY(self)->ispParamData.f_de68 << 16;
-    void* base = static_cast<uint8_t*>(self) + (mode << 2);
-    *p3 = at<uint32_t>(base, 0xde6c) << 16;
-    *p4 = at<uint32_t>(base, 0xde78) << 16;
+    *p3 = FY(self)->ispParamData.thresholdGainDbC[mode] << 16;
+    *p4 = FY(self)->ispParamData.thresholdGainDbD[mode] << 16;
     return 0;
 }
 
 // ---- CammwCameraBayerPlatform::onGetSensorSettingMode(DualSensorType, SensorIqMode, CamSensorSettingMode*)（0x43688）----
 // this+0x36a8 為 0 回傳 -101；v = [*(this+0x36b0) + sensor*0x1dc + 4]。
 // iqmode == 2 → (v==1)?5:4；iqmode == 1 → (v==1)?3:2；其他非零 → 0；iqmode == 0 → (v==1)?1:0。寫入 *out 後回傳 0。
-extern "C" int platformOnGetSensorSettingMode(void* self, uint32_t sensor, uint32_t iqmode, uint32_t* out)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform22onGetSensorSettingModeENS_14DualSensorTypeENS_12SensorIqModeEPNS_20CamSensorSettingModeE");
-extern "C" int platformOnGetSensorSettingMode(void* self, uint32_t sensor, uint32_t iqmode, uint32_t* out) {
+int excalibur::CammwCameraBayerPlatform::onGetSensorSettingMode(DualSensorType sensorArg, SensorIqMode iqmodeArg, CamSensorSettingMode* outArg) {
+    void* self = this;
+    (void)self;
+    uint32_t sensor = (uint32_t)sensorArg;
+    uint32_t iqmode = (uint32_t)iqmodeArg;
+    uint32_t* out = (uint32_t*)outArg;
     if (FY(self)->f_36a8 == 0) {
         return static_cast<int>(~0x64u);
     }
     uint8_t* table = FY(self)->f_36b0 + sensor * 0x1dc;
-    uint32_t v = at<uint32_t>(table, 4);
+    uint32_t v = excalibur_param::asSensorIqEntry(table)->type;
     uint32_t r;
     if (iqmode == 2) {
         r = (v == 1) ? 5 : 4;
@@ -442,7 +453,7 @@ extern "C" int cammwFlashSetFlashCtrlData(void* self, uint32_t w0, uint32_t w1, 
     PAL_MemCopy(FF(self)->currentGroup.slots[0].data, data, 12);
     if (static_cast<uint32_t>((lo & hi) + 1) != 0 && FF(self)->reqIdActive != 0) {
         int64_t x = static_cast<int64_t>((static_cast<uint64_t>(hi) << 32) | lo);
-        return flashAppendConfigToPool(self, 0, data, x);
+        return static_cast<excalibur::CammwFlash*>(self)->appendConfigToPool(0, static_cast<void*>(data), x);
     }
     return flashOnSetFlashCtrlData(self, w0, w1, w2);
 }
@@ -460,7 +471,7 @@ extern "C" int cammwFlashSetTorchCtrlData(void* self, uint32_t w0, uint32_t w1, 
     PAL_MemCopy(FF(self)->currentGroup.slots[1].data, data, 8);
     if (static_cast<uint32_t>((lo & hi) + 1) != 0 && FF(self)->reqIdActive != 0) {
         int64_t x = static_cast<int64_t>((static_cast<uint64_t>(hi) << 32) | lo);
-        return flashAppendConfigToPool(self, 1, data, x);
+        return static_cast<excalibur::CammwFlash*>(self)->appendConfigToPool(1, static_cast<void*>(data), x);
     }
     return flashOnSetTorchCtrlData(self, w0, w1);
 }
@@ -468,9 +479,10 @@ extern "C" int cammwFlashSetTorchCtrlData(void* self, uint32_t w0, uint32_t w1, 
 // ---- CammwCameraBase::setBlackLevel(unsigned char, long long)（0x2ae00）----
 // x 寫入 this+0x36d0（低）/ 0x36d4（高），旗標 this+0x36d8 = 1，以 PAL_MemCopy 複製 1 位元組到 *(this+0x36e0)。
 // this+0x4f48 非零：呼叫 vtable+0x98 (this, 3, &v, x)；否則呼叫 vtable+0xb4 (this, v)。
-extern "C" int cammwCameraSetBlackLevelX(void* self, uint32_t level, int64_t x)
-    __asm__("_ZN9excalibur15CammwCameraBase13setBlackLevelEhx");
-extern "C" int cammwCameraSetBlackLevelX(void* self, uint32_t level, int64_t x) {
+int excalibur::CammwCameraBase::setBlackLevel(uint8_t levelArg, int64_t x) {
+    void* self = this;
+    (void)self;
+    uint32_t level = (uint32_t)levelArg;
     uint8_t v = static_cast<uint8_t>(level);
     uint32_t lo = static_cast<uint32_t>(static_cast<uint64_t>(x));
     uint32_t hi = static_cast<uint32_t>(static_cast<uint64_t>(x) >> 32);

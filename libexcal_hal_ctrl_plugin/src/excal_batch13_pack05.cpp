@@ -3,6 +3,9 @@
 
 #include "../include/cammw_camera_base_layout.h"
 #include "excal_batch13_reqlist.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
+#include "../include/excal_param_b.h"
 
 extern "C" void PAL_LogPrint(const char*, int, int, int, const char*, ...);
 extern "C" void* PAL_MemAllocEx(uint32_t, uint32_t, const char*, uint32_t, uint32_t);
@@ -27,11 +30,12 @@ Fn vslot(void* object, uint32_t offset) {
 
 }  // namespace
 
-extern "C" int setReqId(void*, uint32_t, int64_t, uint32_t)
-    __asm__("_ZN9excalibur15CammwCameraBase8setReqIdExNS_9ReqIdAttrE");
-extern "C" int setReqId(void* self, uint32_t, int64_t id, uint32_t attr) {
+int excalibur::CammwCameraBase::setReqId(int64_t id, ReqIdAttr attrArg) {
+    void* self = this;
+    (void)self;
+    uint32_t attr = (uint32_t)attrArg;
     auto* config = F(self)->deviceInfo;
-    if (!at<uint8_t>(config, 0xf8db)) {
+    if (!excalibur_param::asDevInfo(config)->configRequestEnabled) {
         return 0;
     }
     auto* const list = reinterpret_cast<uint8_t*>(&F(self)->requestList);
@@ -46,25 +50,25 @@ extern "C" int setReqId(void* self, uint32_t, int64_t id, uint32_t attr) {
     auto* const item = static_cast<uint32_t*>(PAL_MemAllocEx(0, 0x10, kFile, 0x50c, 0));
     if (item == nullptr) {
         using GetLogger = void* (*)(void*);
-        auto logger = vslot<GetLogger>(self, 0x1c)(self);
+        auto logger = excalibur::asObject(self)->getLogger();
         if (logger == nullptr) {
             PAL_LogPrint(kFile, 0x513, 0x200, 1, "Memory allocation fail.");
             return -102;
         }
-        logger = vslot<GetLogger>(self, 0x1c)(self);
+        logger = excalibur::asObject(self)->getLogger();
         using Query = uint32_t (*)(void*, uint32_t, uint32_t);
-        if (vslot<Query>(logger, 8)(logger, 1, 0) == 0) {
+        if (excalibur::asLogger(logger)->isLogEnabled(1, 0) == 0) {
             return -102;
         }
-        logger = vslot<GetLogger>(self, 0x1c)(self);
+        logger = excalibur::asObject(self)->getLogger();
         using Get0 = uint32_t (*)(void*, uint32_t);
-        const uint32_t a = vslot<Get0>(logger, 0x14)(logger, 0);
-        logger = vslot<GetLogger>(self, 0x1c)(self);
+        const uint32_t a = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(excalibur::asLogger(logger)->getModuleName(0)));
+        logger = excalibur::asObject(self)->getLogger();
         using Get1 = uint32_t (*)(void*);
-        const uint32_t b = vslot<Get1>(logger, 0xc)(logger);
-        logger = vslot<GetLogger>(self, 0x1c)(self);
+        const uint32_t b = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(excalibur::asLogger(logger)->getLogName()));
+        logger = excalibur::asObject(self)->getLogger();
         using Get2 = uint32_t (*)(void*);
-        const uint32_t c = vslot<Get2>(logger, 0x10)(logger);
+        const uint32_t c = excalibur::asLogger(logger)->getInstanceId();
         PAL_LogPrint(kFile, 0x513, 0x200, 1,
                      "[%-4.4s] [%-15.15s %03u] Memory allocation fail.", a, b, c);
         return -102;

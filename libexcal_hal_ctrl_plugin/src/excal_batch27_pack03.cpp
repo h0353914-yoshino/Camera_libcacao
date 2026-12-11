@@ -4,6 +4,10 @@
 
 #include "../include/cammw_camera_base_layout.h"
 #include "excal_batch9_locklist.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
+#include "../include/excal_param_a.h"
+
 
 extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
@@ -12,25 +16,17 @@ uint32_t b27p3PortOpen(uint32_t, const void*) __asm__("cammw_camera_port_open");
 void b27p3QueueBuf(uint32_t, uint32_t, void*) __asm__("cammw_camera_port_queue_buf");
 void* b27p3MemAlloc(uint32_t, uint32_t, const char*, int, int) __asm__("PAL_MemAllocEx");
 void b27p3MemFree(void*, uint32_t) __asm__("PAL_MemFreeEx");
-int b27p3GetSystemInfo(void*) __asm__("_ZN9excalibur6System13getSystemInfoEPNS_10SystemInfoE");
-void b27p3FrameStatusInit(void*, uint32_t) __asm__("_ZN9excalibur14FrameStatusMgr4initEj");
 int b27p3StartStreaming(uint32_t, uint32_t, uint32_t) __asm__("cammw_camera_isp_start_streaming");
-int b27p3Convert(int) __asm__("_ZN9excalibur9CammwUtil7convertE11cammw_err_t");
 void b27p3ReceiveMetadata(void*, void*) __asm__("_ZN9excalibur15CammwCameraBase15receiveMetadataEP17cammw_image_buf_tPv");
 void b27p3ReceiveShading(void*, void*)
     __asm__("_ZN9excalibur15CammwCameraBase24receiveStatsShadingFrameEP17cammw_image_buf_tPv");
 extern const uint8_t b27p3DbItemVtable[] __asm__("_ZTVN9excalibur10DBItemBaseE");
 extern const uint8_t b27p3IqItemVtable[] __asm__("_ZTVN9excalibur21CommonIqConditionItemE");
 void b27p3ObjectBaseCtor(void*) __asm__("_ZN9excalibur10ObjectBaseC2Ev");
-void b27p3RegisterClass(void*) __asm__("_ZN9excalibur10ObjectBase13registerClassEv");
 void b27p3ObjectBaseDtor(void*) __asm__("_ZN9excalibur10ObjectBaseD2Ev");
 void b27p3MemSet(void*, int, uint32_t) __asm__("PAL_MemSet");
 void b27p3MemCopy4(void*, const void*, uint32_t) __asm__("__aeabi_memcpy4");
 double b27p3Pow(double, double) __asm__("PAL_MathPow") __attribute__((pcs("aapcs")));
-void b27p3UpdateIqModeForHdr(void*) __asm__("_ZN9excalibur15CammwCameraBase18updateIqModeForHdrEv");
-void b27p3GetStreamingIqCondition(uint32_t, const void*, const void*, const void*, const void*, const void*,
-                                  const void*, const void*, const void*, void*)
-    __asm__("_ZN9excalibur9ParamUtil32getStreamingIqConditionWithoutDBEjPKNS_16DetectionSettingEPKNS_19ImageQualitySettingEPKNS_16StreamingSettingEPKNS_6SrInfoEPKNS_10AwbSettingEPKNS_6CcInfoEPKNS_6EcInfoEPKNS_17BaseStreamSettingEPNS_11IqConditionE");
 }
 
 namespace {
@@ -54,20 +50,25 @@ inline Fn vslot(void* object, uint32_t offset) {
 // 原廠 0x2b53c：CommonIqConditionItem 建構子。
 __attribute__((noinline)) void constructIqItem(uint8_t* item) {
     b27p3ObjectBaseCtor(item);
-    at<const uint8_t*>(item, 0) = b27p3DbItemVtable + 8;
-    b27p3RegisterClass(item);
-    at<const uint8_t*>(item, 0) = b27p3IqItemVtable + 8;
-    b27p3MemSet(item + 0xa4, 0, 0x50);
+    excalibur_layout::asDbItem(item)->vptr = b27p3DbItemVtable + 8;
+    reinterpret_cast<excalibur::ObjectBase*>(item)->registerClass();
+    excalibur_layout::asDbItem(item)->vptr = b27p3IqItemVtable + 8;
+    b27p3MemSet(excalibur_layout::asDbIqConditionItem(item)->iqCondition, 0, 0x50);
 }
 
 // 依序向資料庫取回十個 IQ 設定項目（資料庫 vtable+0xb0）。
 template <typename RequestId>
 inline void loadIqItems(uint8_t* self, RequestId requestId) {
-    static const uint16_t kItems[] = {0x0a68, 0x0b68, 0x12e0, 0x1768, 0x24e8,
-                                      0x241c, 0x2b0c, 0x27f8, 0x29e8, 0x2cc0};
+    using excalibur_layout::CammwCameraBaseFields;
+    static const uint16_t kItems[] = {
+        offsetof(CammwCameraBaseFields, iqSettingItem), offsetof(CammwCameraBaseFields, ecInfoItem),
+        offsetof(CammwCameraBaseFields, ccInfoItem),    offsetof(CammwCameraBaseFields, gammaInfoItem),
+        offsetof(CammwCameraBaseFields, srInfoItem),    offsetof(CammwCameraBaseFields, detectionItem),
+        offsetof(CammwCameraBaseFields, streamingItem), offsetof(CammwCameraBaseFields, autoExposureItem),
+        offsetof(CammwCameraBaseFields, autoColorItem), offsetof(CammwCameraBaseFields, baseStreamItem)};
     for (uint16_t offset : kItems) {
         void* database = F(self)->database;
-        vslot<void (*)(void*, void*, long long)>(database, 0xb0)(database, self + offset, requestId());
+        excalibur::asDB(database)->getDBItem(self + offset, requestId());
     }
 }
 
@@ -77,28 +78,26 @@ inline int queryIqCondition(uint8_t* self, RequestId requestId) {
     const uint32_t* isoSource;
     if (F(self)->mode == 1) {
         b27p3MemCopy4(F(self)->iqCondition, F(self)->snapshotIqCondition, 0x50);
-        isoSource = &at<uint32_t>(self, 0xc44);
+        isoSource = &excalibur_layout::asDbEcInfoItem(F(self)->ecInfoItem)->unk_dc;
     } else {
-        b27p3GetStreamingIqCondition(F(self)->cameraIndex, self + 0x24c0, self + 0xb0c, self + 0x2bb0,
-                                     self + 0x2590, self + 0x2a8c, self + 0x1384, self + 0xc0c, self + 0x2d64,
-                                     F(self)->iqCondition);
-        isoSource = &at<uint32_t>(self, 0xc20);
+        excalibur::ParamUtil::getStreamingIqConditionWithoutDB(F(self)->cameraIndex, reinterpret_cast<excalibur::DetectionSetting const*>(reinterpret_cast<uint8_t*>(&F(self)->detectionItem[164])), reinterpret_cast<excalibur::ImageQualitySetting const*>(reinterpret_cast<uint8_t*>(&F(self)->iqSettingItem[164])), reinterpret_cast<excalibur::StreamingSetting const*>(reinterpret_cast<uint8_t*>(&F(self)->streamingItem[164])), reinterpret_cast<excalibur::SrInfo const*>(reinterpret_cast<uint8_t*>(&F(self)->srInfoItem[168])), reinterpret_cast<excalibur::AwbSetting const*>(reinterpret_cast<uint8_t*>(&F(self)->autoColorItem[164])), reinterpret_cast<excalibur::CcInfo const*>(reinterpret_cast<uint8_t*>(&F(self)->ccInfoItem[164])), reinterpret_cast<excalibur::EcInfo const*>(reinterpret_cast<uint8_t*>(&F(self)->ecInfoItem[164])), reinterpret_cast<excalibur::BaseStreamSetting const*>(reinterpret_cast<uint8_t*>(&F(self)->baseStreamItem[164])), reinterpret_cast<excalibur::IqCondition*>(F(self)->iqCondition));
+        isoSource = &excalibur_layout::asDbEcInfoItem(F(self)->ecInfoItem)->unk_b8;
     }
     const uint32_t exposure = *isoSource;
     const double scale = b27p3Pow(2.0, 16.0);
-    b27p3UpdateIqModeForHdr(self);
+    reinterpret_cast<excalibur::CammwCameraBase*>(self)->updateIqModeForHdr();
     const double ratio = b27p3Pow(2.0, static_cast<double>(exposure) / scale / 6.0);
     const uint8_t* table = static_cast<uint8_t*>(F(self)->deviceInfo) + F(self)->usecase * 0x7f8 +
                            F(self)->aspect * 0x198 + 0x2a08;
     const uint32_t base = *reinterpret_cast<const uint32_t*>(table);
-    at<uint32_t>(self, 0xb5c) = static_cast<uint32_t>(0.5 + ratio * static_cast<double>(base));
-    b27p3MemCopy4(self + 0x4c44, self + 0x9c4, 0x50);
+    F(self)->lastUpdateTimeWords[1] = static_cast<uint32_t>(0.5 + ratio * static_cast<double>(base));
+    b27p3MemCopy4(reinterpret_cast<uint8_t*>(&F(self)->metadataSnapshot[52]), reinterpret_cast<uint8_t*>(&F(self)->iqCondition), 0x50);
 
     alignas(8) uint8_t item[0xf4];
     constructIqItem(item);
-    b27p3MemCopy4(item + 0xa4, F(self)->iqCondition, 0x50);
+    b27p3MemCopy4(excalibur_layout::asDbIqConditionItem(item)->iqCondition, F(self)->iqCondition, 0x50);
     void* database = F(self)->database;
-    const int result = vslot<int (*)(void*, void*, long long)>(database, 0xac)(database, item, requestId());
+    const int result = excalibur::asDB(database)->setDBItem(item, requestId());
     b27p3ObjectBaseDtor(item);
     return result;
 }
@@ -117,12 +116,13 @@ struct B27p3OpenInfo {
 };
 
 // 原廠 0x28908：CommonAutoExposureSettingItem 建構子（配置失敗時原廠仍先呼叫）。
+// （optnone：vptr 寫入改成結構成員會使機器碼改變，所以 vptr 保留偏移寫法。）
 __attribute__((noinline, optnone)) void constructAutoExposureItem(uint8_t* item) {
     b27p3ObjectBaseCtor(item);
     at<const uint8_t*>(item, 0) = b27p3DbItemVtable + 8;
-    b27p3RegisterClass(item);
+    reinterpret_cast<excalibur::ObjectBase*>(item)->registerClass();
     at<const uint8_t*>(item, 0) = b27p3AutoExposureVtable + 8;
-    b27p3MemSet(item + 0xa4, 0, 0x14c);
+    b27p3MemSet(excalibur_layout::asDbAutoExposureItem(item)->payload, 0, 0x14c);
 }
 
 // 以第一個緩衝區描述的內容填寫埠開啟資訊。
@@ -133,7 +133,7 @@ inline void fillOpenInfo(B27p3OpenInfo* info, uint8_t* self, uint32_t source) {
 }
 
 inline void* getLogger(void* self) {
-    return vslot<void* (*)(void*)>(self, 0x1c)(self);
+    return excalibur::asObject(self)->getLogger();
 }
 
 // 帶類別名稱的紀錄；沒有 logger 時改用簡短格式。
@@ -144,15 +144,15 @@ inline void logError(uint8_t* self, int line, const char* plain, const char* tag
         return;
     }
     void* logger = getLogger(self);
-    if (vslot<int (*)(void*, int, int)>(logger, 8)(logger, 1, 0) == 0) {
+    if (excalibur::asLogger(logger)->isLogEnabled(1, 0) == 0) {
         return;
     }
     logger = getLogger(self);
-    const uint32_t category = vslot<uint32_t (*)(void*, int)>(logger, 0x14)(logger, 0);
+    const uint32_t category = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(excalibur::asLogger(logger)->getModuleName(0)));
     logger = getLogger(self);
-    const uint32_t name = vslot<uint32_t (*)(void*)>(logger, 0xc)(logger);
+    const uint32_t name = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(excalibur::asLogger(logger)->getLogName()));
     logger = getLogger(self);
-    const uint32_t id = vslot<uint32_t (*)(void*)>(logger, 0x10)(logger);
+    const uint32_t id = excalibur::asLogger(logger)->getInstanceId();
     PAL_LogPrint(kFile, line, 0x200, 1, tagged, category, name, id, args()...);
 }
 
@@ -161,7 +161,7 @@ inline int estimateDepth(uint8_t* self, uint32_t* depth) {
     auto* const system = static_cast<uint8_t*>(b27p3MemAlloc(0, 0x5f34, kFile, 0x44a, 0));
     int result = -102;
     if (system != nullptr) {
-        result = b27p3GetSystemInfo(system);
+        result = excalibur::System::getSystemInfo(reinterpret_cast<excalibur::SystemInfo*>(system));
         if (result >= 0) {
             auto* const item = static_cast<uint8_t*>(b27p3MemAlloc(0, 0x1f0, kCoreFile, 0x339, 0));
             constructAutoExposureItem(item);
@@ -169,16 +169,17 @@ inline int estimateDepth(uint8_t* self, uint32_t* depth) {
                 result = -102;
             } else {
                 void* database = F(self)->database;
-                result = vslot<int (*)(void*, void*, long long)>(database, 0xb0)(database, item, -1);
+                result = excalibur::asDB(database)->getDBItem(item, -1);
                 if (result >= 0) {
-                    const uint8_t* info = system + F(self)->cameraIndex * 0x2f7c;
-                    const uint32_t count = *reinterpret_cast<const uint32_t*>(info + 0x18c0);
-                    const uint32_t rate = at<uint32_t>(item, 0x1e8) / 100;
+                    const auto* const info = reinterpret_cast<const excalibur_layout::SystemCameraInfoFields*>(
+                        system + F(self)->cameraIndex * 0x2f7c);  // = &SystemInfoFields::camera[cameraIndex]
+                    const uint32_t count = info->modeCount;
+                    const uint32_t rate = excalibur_layout::asDbAutoExposureItem(item)->unk_1e8 / 100;
                     uint32_t selected = 0;
                     for (uint32_t index = 0; index < count; ++index) {
-                        const uint8_t* mode = info + 0x18e4 + index * 0x2c;
-                        if (*reinterpret_cast<const float*>(mode) > 0.0f) {
-                            selected = *reinterpret_cast<const uint32_t*>(mode + 4);
+                        const auto* const mode = &info->modes[index];
+                        if (mode->unk_0 > 0.0f) {
+                            selected = mode->unk_4;
                         }
                     }
                     const float period = 120.0f / static_cast<float>(rate);
@@ -187,7 +188,7 @@ inline int estimateDepth(uint8_t* self, uint32_t* depth) {
                     F(self)->maxPoolItems = rounded + 4;
                     *depth = rounded + 2;
                 }
-                vslot<void (*)(void*)>(item, 0xc)(item);
+                excalibur::asObject(item)->destroyDeleting_();
             }
         }
     }
@@ -198,14 +199,17 @@ inline int estimateDepth(uint8_t* self, uint32_t* depth) {
 }  // namespace
 
 // ---- CammwCameraBase::resetIqParameters(Mode, ImageSize)（0x2b23c）----
-extern "C" int b27p3ResetIqParameters(uint8_t*, uint32_t, uint32_t, uint32_t)
-    __asm__("_ZN9excalibur15CammwCameraBase17resetIqParametersENS0_4ModeENS_9ImageSizeE");
-extern "C" int b27p3ResetIqParameters(uint8_t* self, uint32_t mode, uint32_t width, uint32_t height) {
-    at<int32_t>(self, 0x4f44) = -1;  // currentRequestIdWords[1]
-    at<int32_t>(self, 0x4f40) = -1;  // currentRequestIdWords[0]
-    at<double>(self, 0xb48) = 1.0;  // f_b48
-    at<uint32_t>(self, 0xb50) = 0;  // f_b50Words[0]
-    at<uint32_t>(self, 0xb54) = 0;  // f_b50Words[1]
+int excalibur::CammwCameraBase::resetIqParameters(CammwCameraBase::Mode modeArg, ImageSize widthArg) {
+    uint8_t* self = reinterpret_cast<uint8_t*>(this);
+    (void)self;
+    uint32_t mode = (uint32_t)modeArg;
+    uint32_t width = widthArg.width;
+    uint32_t height = widthArg.height;
+    F(self)->currentRequestIdWords[1] = -1;  // currentRequestIdWords[1]
+    F(self)->currentRequestIdWords[0] = -1;  // currentRequestIdWords[0]
+    F(self)->f_b48 = 1.0;  // f_b48
+    F(self)->f_b50Words[0] = 0;  // f_b50Words[0]
+    F(self)->f_b50Words[1] = 0;  // f_b50Words[1]
     F(self)->imageWidth = width;
     F(self)->imageHeight = height;
     F(self)->mode = mode;
@@ -216,9 +220,9 @@ extern "C" int b27p3ResetIqParameters(uint8_t* self, uint32_t mode, uint32_t wid
 }
 
 // ---- CammwCameraBase::updateIqParameters(unsigned char)（0x2b578）----
-extern "C" int b27p3UpdateIqParameters(uint8_t*, uint8_t)
-    __asm__("_ZN9excalibur15CammwCameraBase18updateIqParametersEh");
-extern "C" int b27p3UpdateIqParameters(uint8_t* self, uint8_t enable) {
+int excalibur::CammwCameraBase::updateIqParameters(uint8_t enable) {
+    uint8_t* self = reinterpret_cast<uint8_t*>(this);
+    (void)self;
     if (enable == 0) {
         return 0;
     }
@@ -228,9 +232,9 @@ extern "C" int b27p3UpdateIqParameters(uint8_t* self, uint8_t enable) {
 }
 
 // ---- CammwCameraBase::startStreaming(unsigned char)（0x2a194）----
-extern "C" int b27p3CameraStartStreaming(uint8_t*, uint8_t)
-    __asm__("_ZN9excalibur15CammwCameraBase14startStreamingEh");
-extern "C" int b27p3CameraStartStreaming(uint8_t* self, uint8_t skipShading) {
+int excalibur::CammwCameraBase::startStreaming(uint8_t skipShading) {
+    uint8_t* self = reinterpret_cast<uint8_t*>(this);
+    (void)self;
     if (F(self)->state != 1) {
         logError(self, 0x40a, "State Error %d", "[%-4.4s] [%-15.15s %03u] State Error %d",
                  [self] { return F(self)->state; });
@@ -241,7 +245,7 @@ extern "C" int b27p3CameraStartStreaming(uint8_t* self, uint8_t skipShading) {
         b27p3MemSet(&info, 0, 0x34);
         info.format = 0xf;
         info.type = 0x1a;
-        fillOpenInfo(&info, self, 0x3768);
+        fillOpenInfo(&info, self, offsetof(BaseFields, metadataBufs) + offsetof(excalibur_layout::CammwImageBufFields, bufferDesc));
         info.callback = b27p3ReceiveMetadata;
         info.context = self;
         const uint32_t port = b27p3PortOpen(camHandle(self), &info);
@@ -261,7 +265,7 @@ extern "C" int b27p3CameraStartStreaming(uint8_t* self, uint8_t skipShading) {
         b27p3MemSet(&info, 0, 0x34);
         info.type = 3;
         info.format = 3;
-        fillOpenInfo(&info, self, 0x3d80);
+        fillOpenInfo(&info, self, offsetof(BaseFields, shadingBufs) + offsetof(excalibur_layout::CammwImageBufFields, bufferDesc));
         info.callback = b27p3ReceiveShading;
         info.context = self;
         clearLockedList(reinterpret_cast<uint8_t*>(&F(self)->imageBufList));
@@ -284,8 +288,8 @@ extern "C" int b27p3CameraStartStreaming(uint8_t* self, uint8_t skipShading) {
             return status;
         }
     }
-    b27p3FrameStatusInit(F(self)->frameStatusMgr, depth);
-    const int result = b27p3Convert(b27p3StartStreaming(camHandle(self), skipShading, 0));
+    reinterpret_cast<excalibur::FrameStatusMgr*>(F(self)->frameStatusMgr)->init(depth);
+    const int result = excalibur::CammwUtil::convert(static_cast<cammw_err_t>(b27p3StartStreaming(camHandle(self), skipShading, 0)));
     if (result >= 0) {
         F(self)->skipShading = skipShading;
         F(self)->state = 2;

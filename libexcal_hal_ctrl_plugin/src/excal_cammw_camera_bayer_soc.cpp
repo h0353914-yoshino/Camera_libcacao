@@ -1,16 +1,13 @@
 #include <stdint.h>
+#include "../include/excal_classes.h"
 
 // 原廠類別的完整布局與 vtable 由後續階段重建；此處只使用已確認的 ABI。
 extern "C" void* cammwCameraBaseConstructor(void*)
     __asm__("_ZN9excalibur15CammwCameraBaseC2Ev");
 extern "C" void* cammwCameraBaseDestructor(void*)
     __asm__("_ZN9excalibur15CammwCameraBaseD2Ev");
-extern "C" int cammwCameraBaseInit(void*, unsigned, const char*, const char*, void*, void*, void*)
-    __asm__("_ZN9excalibur15CammwCameraBase4initEjPKcS2_PNS_20CommonCamDevInfoItemEPNS_26ICBCammwCameraPortListenerEPNS_27ICBCammwCameraEventListenerE");
 extern "C" int cammwCameraBaseDeinit(void*)
     __asm__("_ZN9excalibur15CammwCameraBase6deinitEv");
-extern "C" void cammwCameraBaseDump(void*, unsigned)
-    __asm__("_ZN9excalibur15CammwCameraBase4dumpEj");
 extern "C" void PAL_MemFreeEx(void*, uint32_t);
 extern "C" const uintptr_t cammwCameraBayerSocVtable[]
     __asm__("_ZTVN9excalibur19CammwCameraBayerSocE");
@@ -44,24 +41,25 @@ extern "C" void cammwCameraBayerSocDeletingDestructor(void* self) {
     PAL_MemFreeEx(result, 0);
 }
 
-extern "C" int cammwCameraBayerSocInit(void*, unsigned, const char*, const char*, void*, void*, void*)
-    __asm__("_ZN9excalibur19CammwCameraBayerSoc4initEjPKcS2_PNS_20CommonCamDevInfoItemEPNS_26ICBCammwCameraPortListenerEPNS_27ICBCammwCameraEventListenerE");
-extern "C" int cammwCameraBayerSocInit(void* self, unsigned id, const char* name,
-                                       const char* path, void* deviceInfo,
-                                       void* portListener, void* eventListener) {
-    return cammwCameraBaseInit(self, id, name, path, deviceInfo, portListener, eventListener);
+int excalibur::CammwCameraBayerSoc::init(uint32_t id, const char* name, const char* path, CommonCamDevInfoItem* deviceInfoArg, ICBCammwCameraPortListener* portListenerArg, ICBCammwCameraEventListener* eventListenerArg) {
+    void* self = this;
+    (void)self;
+    void* deviceInfo = (void*)deviceInfoArg;
+    void* portListener = (void*)portListenerArg;
+    void* eventListener = (void*)eventListenerArg;
+    return static_cast<excalibur::CammwCameraBase*>(self)->init(id, static_cast<char const*>(name), static_cast<char const*>(path), static_cast<excalibur::CommonCamDevInfoItem*>(deviceInfo), static_cast<excalibur::ICBCammwCameraPortListener*>(portListener), static_cast<excalibur::ICBCammwCameraEventListener*>(eventListener));
 }
 
-extern "C" int cammwCameraBayerSocDeinit(void*)
-    __asm__("_ZN9excalibur19CammwCameraBayerSoc6deinitEv");
-extern "C" int cammwCameraBayerSocDeinit(void* self) {
+int excalibur::CammwCameraBayerSoc::deinit() {
+    void* self = this;
+    (void)self;
     return cammwCameraBaseDeinit(self);
 }
 
-extern "C" void cammwCameraBayerSocDump(void*, unsigned)
-    __asm__("_ZN9excalibur19CammwCameraBayerSoc4dumpEj");
-extern "C" void cammwCameraBayerSocDump(void* self, unsigned flags) {
-    cammwCameraBaseDump(self, flags);
+void excalibur::CammwCameraBayerSoc::dump(uint32_t flags) {
+    void* self = this;
+    (void)self;
+    static_cast<excalibur::CammwCameraBase*>(self)->dump(flags);
 }
 
 static const char* cammwCameraBayerSocClassName(const void*) {

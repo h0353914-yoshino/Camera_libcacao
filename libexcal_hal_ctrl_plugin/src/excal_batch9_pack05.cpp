@@ -3,9 +3,10 @@
 
 #include "../include/cammw_camera_base_layout.h"
 #include "excal_batch9_locklist.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
 
 extern "C" {
-void* frameStatusMgrGet(void*, uint32_t) __asm__("_ZN9excalibur14FrameStatusMgr3getEj");
 }
 
 namespace {
@@ -21,14 +22,15 @@ inline Fn vslot(void* object, uint32_t offset) {
 }
 }
 
-extern "C" int32_t cammwCheckValidFrame(void* self, uint32_t port, uint32_t frame)
-    __asm__("_ZN9excalibur15CammwCameraBase15checkValidFrameENS_18CammwCamera_PortIdEj");
-extern "C" int32_t cammwCheckValidFrame(void* self, uint32_t port, uint32_t frame) {
+int32_t excalibur::CammwCameraBase::checkValidFrame(CammwCamera_PortId portArg, uint32_t frame) {
+    void* self = this;
+    (void)self;
+    uint32_t port = (uint32_t)portArg;
     uint8_t active[2] = {0, 0};
     uint8_t present[2] = {0, 0};
-    void* status = frameStatusMgrGet(F(self)->frameStatusMgr, frame);
+    void* status = reinterpret_cast<excalibur::FrameStatusMgr*>(F(self)->frameStatusMgr)->get(frame);
     if (status != nullptr) {
-        void* snapshot = vslot<void* (*)(void*)>(status, 0x2c)(status);
+        void* snapshot = excalibur::asSharedData(status)->getAddress();
         for (uint32_t i = 0; i < 2; ++i) {
             active[i] = at<uint8_t>(snapshot, 0xb04 + i * 0x1c);
             present[i] = at<uint8_t>(snapshot, 0x909 + i * 0x1dc);
@@ -55,8 +57,9 @@ extern "C" int32_t cammwCheckValidFrame(void* self, uint32_t port, uint32_t fram
 }
 
 // 原廠 0x2c61c，依序清除兩個鎖定清單。
-extern "C" int cameraDeleteList(uint8_t*) __asm__("_ZN9excalibur15CammwCameraBase10deleteListEv");
-extern "C" int cameraDeleteList(uint8_t* self) {
+int excalibur::CammwCameraBase::deleteList() {
+    uint8_t* self = reinterpret_cast<uint8_t*>(this);
+    (void)self;
     clearLockedList(reinterpret_cast<uint8_t*>(&F(self)->settingList));
     clearLockedList(reinterpret_cast<uint8_t*>(&F(self)->requestList));
     return 0;

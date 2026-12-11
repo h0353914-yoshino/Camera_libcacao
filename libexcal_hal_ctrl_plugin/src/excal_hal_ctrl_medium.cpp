@@ -9,6 +9,8 @@
 #include <stdint.h>
 
 #include "../include/hal_ctrl_layout.h"
+#include "../include/excal_vtbl.h"
+#include "../include/excal_param_a.h"
 
 namespace {
 inline ::excalibur_layout::HalCtrlFields* F(void* p) {
@@ -19,22 +21,12 @@ inline ::excalibur_layout::HalCtrlFields* F(void* p) {
 extern "C" {
 void msgBaseConstruct(void*) __asm__("_ZN9excalibur7MsgBaseC2Ev");
 void msgBaseDestruct(void*) __asm__("_ZN9excalibur7MsgBaseD2Ev");
-void msgBaseSetInstanceId(void*, uint32_t) __asm__("_ZN9excalibur7MsgBase13setInstanceIdEj");
-void objectBaseRegisterClass(void*) __asm__("_ZN9excalibur10ObjectBase13registerClassEv");
-void compBaseSendEvent(void*, void*) __asm__("_ZN9excalibur8CompBase9sendEventEPNS_11CompEvtBaseE");
-void compBaseNotifyEvent(void*, void*) __asm__("_ZN9excalibur8CompBase11notifyEventEPNS_11CompEvtBaseE");
-void* compBaseGetPort(void*, uint32_t) __asm__("_ZN9excalibur8CompBase7getPortEj");
-void compPortBaseClose(void*) __asm__("_ZN9excalibur12CompPortBase5closeEv");
-void paramUtilGetStreamingInfo(uint32_t, void*, int64_t)
-    __asm__("_ZN9excalibur9ParamUtil16getStreamingInfoEjPNS_13StreamingInfoEx");
 void aeabiMemcpy4(void*, const void*, uint32_t) __asm__("__aeabi_memcpy4");
 
 int cammwFlashSetFlashCtrlData(void*, uint32_t, uint32_t, uint32_t, int64_t)
     __asm__("_ZN9excalibur10CammwFlash16setFlashCtrlDataENS_13FlashCtrlDataEx");
 int cammwFlashSetTorchCtrlData(void*, uint32_t, uint32_t, uint32_t, int64_t)
     __asm__("_ZN9excalibur10CammwFlash16setTorchCtrlDataENS_13TorchCtrlDataEx");
-int cammwCameraSetReqIdEx(void*, uint32_t, int64_t, uint32_t)
-    __asm__("_ZN9excalibur15CammwCameraBase8setReqIdExNS_9ReqIdAttrE");
 
 // 原廠 HalCtrl 內的同檔函式（本檔實作）。
 void halCtrlNotifyConfigRequestEvt(void*, int64_t) __asm__("_ZN9excalibur7HalCtrl22notifyConfigRequestEvtEx");
@@ -62,7 +54,17 @@ extern uint8_t tableHalCtrlPrivateSuperSlowDoneEvt[] __asm__("_ZTVN9excalibur30H
 extern uint8_t tableHalCtrlConfigRequestEvt[] __asm__("_ZTVN9excalibur23HalCtrlConfigRequestEvtE");
 }
 
+#include "../include/hal_ctrl_class.h"
+#include "../include/excal_classes.h"
+
+namespace xl = ::excalibur_layout;
+
 namespace {
+
+template <typename S>
+inline S& CFG(void* p) {
+    return *static_cast<S*>(p);
+}
 
 template <typename T>
 inline T& at(void* base, uint32_t offset) {
@@ -94,97 +96,95 @@ using BlobFn = int (*)(void*, ...);
 }  // namespace
 
 // ---- setExposureCtrlConfig（0x179b8）----
-extern "C" int halCtrlSetExposureCtrlConfig(void* self, void* cfg)
-    __asm__("_ZN9excalibur7HalCtrl21setExposureCtrlConfigEPNS_14CompConfigBaseE");
-extern "C" int halCtrlSetExposureCtrlConfig(void* self, void* cfg) {
+int excalibur::HalCtrl::setExposureCtrlConfig(excalibur::CompConfigBase* cfgBase) {
+    void* self = this;
+    void* cfg = cfgBase;
     void* camera = F(self)->camera;
-    void* buf = static_cast<uint8_t*>(cfg) + 0xa4;
-    int sb = vslot<ExposureFn>(camera, 0x4c)(
-        camera, buf, 0, pair64(at<uint32_t>(cfg, 0x460), at<uint32_t>(cfg, 0x464)));
+    void* buf = &CFG<xl::HalCtrlExposureCtrlConfigFields>(cfg).block[0];
+    int sb = excalibur::asCamera(camera)->setExposureCtrlData(buf, 0, pair64(CFG<xl::HalCtrlExposureCtrlConfigFields>(cfg).f_460, CFG<xl::HalCtrlExposureCtrlConfigFields>(cfg).f_464));
     if (cfg != nullptr && sb >= 0) {
         for (uint32_t i = 0; i < 2; ++i) {
-            aeabiMemcpy4(static_cast<uint8_t*>(self) + 0xb04 + i * 0x1dc,
-                         static_cast<uint8_t*>(buf) + i * 0x1dc, 0x1dc);
+            aeabiMemcpy4(&F(self)->exposureCtrlConfig.block[i],
+                         &CFG<xl::HalCtrlExposureCtrlConfigFields>(cfg).block[i], 0x1dc);
         }
-        at<uint32_t>(self, 0xec0) = at<uint32_t>(cfg, 0x460);
-        at<uint32_t>(self, 0xec4) = at<uint32_t>(cfg, 0x464);
+        F(self)->exposureCtrlConfig.f_460 = CFG<xl::HalCtrlExposureCtrlConfigFields>(cfg).f_460;
+        F(self)->exposureCtrlConfig.f_464 = CFG<xl::HalCtrlExposureCtrlConfigFields>(cfg).f_464;
     }
     return sb;
 }
 
 // ---- validateExposureCtrlConfig（0x17a24）----
-extern "C" uint8_t halCtrlValidateExposureCtrlConfig(void* self, void* cfg)
-    __asm__("_ZN9excalibur7HalCtrl26validateExposureCtrlConfigEPNS_14CompConfigBaseE");
-extern "C" uint8_t halCtrlValidateExposureCtrlConfig(void* self, void* cfg) {
+uint8_t excalibur::HalCtrl::validateExposureCtrlConfig(excalibur::CompConfigBase* cfgBase) {
+    void* self = this;
+    void* cfg = cfgBase;
     (void)self;
     uint32_t ok = 1;
-    for (uint32_t off = 0x278; off < 0x278 + 2 * 0x1dc; off += 0x1dc) {
-        if (at<uint32_t>(cfg, off) < at<uint32_t>(cfg, off - 4)) ok = 0;
-        if (static_cast<int32_t>(at<uint32_t>(cfg, off - 0x1ac)) > 1) ok = 0;
-        if (static_cast<int32_t>(at<uint32_t>(cfg, off - 0x1cc)) > 4) ok = 0;
-        if (static_cast<int32_t>(at<uint32_t>(cfg, off - 0x1d0)) > 2) ok = 0;
+    for (uint32_t i = 0; i < 2; ++i) {
+        xl::HalCtrlExposureCtrlBlockFields& b = CFG<xl::HalCtrlExposureCtrlConfigFields>(cfg).block[i];
+        if (b.f_1d4 < b.f_1d0) ok = 0;
+        if (static_cast<int32_t>(b.f_28) > 1) ok = 0;
+        if (static_cast<int32_t>(b.f_8) > 4) ok = 0;
+        if (static_cast<int32_t>(b.f_4) > 2) ok = 0;
     }
     return static_cast<uint8_t>(ok);
 }
 
 // ---- setFlashCtrlConfig（0x17ab0）----
-extern "C" int halCtrlSetFlashCtrlConfig(void* self, void* cfg)
-    __asm__("_ZN9excalibur7HalCtrl18setFlashCtrlConfigEPNS_14CompConfigBaseE");
-extern "C" int halCtrlSetFlashCtrlConfig(void* self, void* cfg) {
+// 試作：成員函式 HalCtrl::setFlashCtrlConfig（mangled 名稱與原 __asm__ 相同）。
+int excalibur::HalCtrl::setFlashCtrlConfig(excalibur::CompConfigBase* cfgBase) {
+    void* self = this;
+    void* cfg = cfgBase;
     void* camera = F(self)->camera;
-    int r = vslot<FlashFn>(camera, 0x2c)(camera, at<uint32_t>(cfg, 0xa4), at<uint32_t>(cfg, 0xa8),
-                                         at<uint32_t>(cfg, 0xac),
-                                         pair64(at<uint32_t>(cfg, 0xb0), at<uint32_t>(cfg, 0xb4)));
+    int r = excalibur::asCamera(camera)->setFlashCtrlData(CFG<xl::HalCtrlFlashCtrlConfigFields>(cfg).f_a4, CFG<xl::HalCtrlFlashCtrlConfigFields>(cfg).f_a8, CFG<xl::HalCtrlFlashCtrlConfigFields>(cfg).f_ac, pair64(CFG<xl::HalCtrlFlashCtrlConfigFields>(cfg).reqIdLow, CFG<xl::HalCtrlFlashCtrlConfigFields>(cfg).reqIdHigh));
     if (r >= 0) {
-        r = cammwFlashSetFlashCtrlData(F(self)->flash, at<uint32_t>(cfg, 0xa4),
-                                       at<uint32_t>(cfg, 0xa8), at<uint32_t>(cfg, 0xac),
-                                       pair64(at<uint32_t>(cfg, 0xb0), at<uint32_t>(cfg, 0xb4)));
+        r = cammwFlashSetFlashCtrlData(F(self)->flash, CFG<xl::HalCtrlFlashCtrlConfigFields>(cfg).f_a4,
+                                       CFG<xl::HalCtrlFlashCtrlConfigFields>(cfg).f_a8, CFG<xl::HalCtrlFlashCtrlConfigFields>(cfg).f_ac,
+                                       pair64(CFG<xl::HalCtrlFlashCtrlConfigFields>(cfg).reqIdLow, CFG<xl::HalCtrlFlashCtrlConfigFields>(cfg).reqIdHigh));
         if (r >= 0) {
-            F(self)->flashCtrlConfig.f_ac = at<uint32_t>(cfg, 0xac);
-            F(self)->flashCtrlConfig.f_a4 = at<uint32_t>(cfg, 0xa4);
-            F(self)->flashCtrlConfig.f_a8 = at<uint32_t>(cfg, 0xa8);
-            F(self)->flashCtrlConfig.reqIdLow = at<uint32_t>(cfg, 0xb0);
-            F(self)->flashCtrlConfig.reqIdHigh = at<uint32_t>(cfg, 0xb4);
+            F(self)->flashCtrlConfig.f_ac = CFG<xl::HalCtrlFlashCtrlConfigFields>(cfg).f_ac;
+            F(self)->flashCtrlConfig.f_a4 = CFG<xl::HalCtrlFlashCtrlConfigFields>(cfg).f_a4;
+            F(self)->flashCtrlConfig.f_a8 = CFG<xl::HalCtrlFlashCtrlConfigFields>(cfg).f_a8;
+            F(self)->flashCtrlConfig.reqIdLow = CFG<xl::HalCtrlFlashCtrlConfigFields>(cfg).reqIdLow;
+            F(self)->flashCtrlConfig.reqIdHigh = CFG<xl::HalCtrlFlashCtrlConfigFields>(cfg).reqIdHigh;
         }
     }
     return r;
 }
 
 // ---- setTorchCtrlConfig（0x17b3e）----
-extern "C" int halCtrlSetTorchCtrlConfig(void* self, void* cfg)
-    __asm__("_ZN9excalibur7HalCtrl18setTorchCtrlConfigEPNS_14CompConfigBaseE");
-extern "C" int halCtrlSetTorchCtrlConfig(void* self, void* cfg) {
+int excalibur::HalCtrl::setTorchCtrlConfig(excalibur::CompConfigBase* cfgBase) {
+    void* self = this;
+    void* cfg = cfgBase;
     // 原廠 r3 亦載入 cfg+0xb0（同時作為堆疊上 long long 的低位），此處保留同一暫存器佈局。
-    int r = cammwFlashSetTorchCtrlData(F(self)->flash, at<uint32_t>(cfg, 0xa4),
-                                       at<uint32_t>(cfg, 0xa8), at<uint32_t>(cfg, 0xb0),
-                                       pair64(at<uint32_t>(cfg, 0xb0), at<uint32_t>(cfg, 0xb4)));
+    int r = cammwFlashSetTorchCtrlData(F(self)->flash, CFG<xl::HalCtrlTorchCtrlConfigFields>(cfg).f_a4,
+                                       CFG<xl::HalCtrlTorchCtrlConfigFields>(cfg).f_a8, CFG<xl::HalCtrlTorchCtrlConfigFields>(cfg).reqIdLow,
+                                       pair64(CFG<xl::HalCtrlTorchCtrlConfigFields>(cfg).reqIdLow, CFG<xl::HalCtrlTorchCtrlConfigFields>(cfg).reqIdHigh));
     if (cfg != nullptr && r >= 0) {
-        F(self)->torchCtrlConfig.f_a4 = at<uint32_t>(cfg, 0xa4);
-        F(self)->torchCtrlConfig.f_a8 = at<uint32_t>(cfg, 0xa8);
-        F(self)->torchCtrlConfig.reqIdLow = at<uint32_t>(cfg, 0xb0);
-        F(self)->torchCtrlConfig.reqIdHigh = at<uint32_t>(cfg, 0xb4);
+        F(self)->torchCtrlConfig.f_a4 = CFG<xl::HalCtrlTorchCtrlConfigFields>(cfg).f_a4;
+        F(self)->torchCtrlConfig.f_a8 = CFG<xl::HalCtrlTorchCtrlConfigFields>(cfg).f_a8;
+        F(self)->torchCtrlConfig.reqIdLow = CFG<xl::HalCtrlTorchCtrlConfigFields>(cfg).reqIdLow;
+        F(self)->torchCtrlConfig.reqIdHigh = CFG<xl::HalCtrlTorchCtrlConfigFields>(cfg).reqIdHigh;
     }
     return r;
 }
 
 // ---- setBlackLevelConfig（0x17c10）----
-extern "C" int halCtrlSetBlackLevelConfig(void* self, void* cfg)
-    __asm__("_ZN9excalibur7HalCtrl19setBlackLevelConfigEPNS_14CompConfigBaseE");
-extern "C" int halCtrlSetBlackLevelConfig(void* self, void* cfg) {
-    void* camera = at<void*>(self, 0x21f0);
-    int r = vslot<BlackLevelFn>(camera, 0x3c)(camera, at<uint8_t>(cfg, 0xa4),
-                                              pair64(at<uint32_t>(cfg, 0xa8), at<uint32_t>(cfg, 0xac)));
+int excalibur::HalCtrl::setBlackLevelConfig(excalibur::CompConfigBase* cfgBase) {
+    void* self = this;
+    void* cfg = cfgBase;
+    void* camera = F(self)->camera;
+    int r = excalibur::asCamera(camera)->setBlackLevel(CFG<xl::HalCtrlBlackLevelConfigFields>(cfg).f_a4, pair64(CFG<xl::HalCtrlBlackLevelConfigFields>(cfg).reqIdLow, CFG<xl::HalCtrlBlackLevelConfigFields>(cfg).reqIdHigh));
     if (cfg != nullptr && r >= 0) {
-        at<uint8_t>(self, 0x119c) = at<uint8_t>(cfg, 0xa4);
-        at<uint32_t>(self, 0x11a0) = at<uint32_t>(cfg, 0xa8);
-        at<uint32_t>(self, 0x11a4) = at<uint32_t>(cfg, 0xac);
+        F(self)->blackLevelConfig.f_a4 = CFG<xl::HalCtrlBlackLevelConfigFields>(cfg).f_a4;
+        F(self)->blackLevelConfig.reqIdLow = CFG<xl::HalCtrlBlackLevelConfigFields>(cfg).reqIdLow;
+        F(self)->blackLevelConfig.reqIdHigh = CFG<xl::HalCtrlBlackLevelConfigFields>(cfg).reqIdHigh;
     }
     return r;
 }
 
 // ---- setFocusStatsConfig（0x17c6e）----
 // 原廠：info->byte_0x164 == 0 時不呼叫虛擬函式，r6 = 0，之後只在 cfg 非空時複製。
-#define HALCTRL_BLOB_WORD(c, k) at<uint32_t>(c, 0xb0 + 4 * (k))
+#define HALCTRL_BLOB_WORD(c, k) CFG<BlobStruct>(c).f_b0[k]
 #define HALCTRL_BLOB_138(c)  \
     HALCTRL_BLOB_WORD(c, 0), HALCTRL_BLOB_WORD(c, 1), HALCTRL_BLOB_WORD(c, 2), HALCTRL_BLOB_WORD(c, 3), HALCTRL_BLOB_WORD(c, 4), HALCTRL_BLOB_WORD(c, 5), \
     HALCTRL_BLOB_WORD(c, 6), HALCTRL_BLOB_WORD(c, 7), HALCTRL_BLOB_WORD(c, 8), HALCTRL_BLOB_WORD(c, 9), HALCTRL_BLOB_WORD(c, 10), HALCTRL_BLOB_WORD(c, 11), \
@@ -209,156 +209,145 @@ extern "C" int halCtrlSetBlackLevelConfig(void* self, void* cfg) {
     HALCTRL_BLOB_WORD(c, 120), HALCTRL_BLOB_WORD(c, 121), HALCTRL_BLOB_WORD(c, 122), HALCTRL_BLOB_WORD(c, 123), HALCTRL_BLOB_WORD(c, 124), HALCTRL_BLOB_WORD(c, 125), \
     HALCTRL_BLOB_WORD(c, 126), HALCTRL_BLOB_WORD(c, 127), HALCTRL_BLOB_WORD(c, 128), HALCTRL_BLOB_WORD(c, 129), HALCTRL_BLOB_WORD(c, 130), HALCTRL_BLOB_WORD(c, 131), \
     HALCTRL_BLOB_WORD(c, 132), HALCTRL_BLOB_WORD(c, 133), HALCTRL_BLOB_WORD(c, 134), HALCTRL_BLOB_WORD(c, 135), HALCTRL_BLOB_WORD(c, 136), HALCTRL_BLOB_WORD(c, 137)
-extern "C" int halCtrlSetFocusStatsConfig(void* self, void* cfg)
-    __asm__("_ZN9excalibur7HalCtrl19setFocusStatsConfigEPNS_14CompConfigBaseE");
-extern "C" int halCtrlSetFocusStatsConfig(void* self, void* cfg) {
+int excalibur::HalCtrl::setFocusStatsConfig(excalibur::CompConfigBase* cfgBase) {
+    void* self = this;
+    void* cfg = cfgBase;
+    using BlobStruct = xl::HalCtrlFocusStatsConfigFields;
     int r = 0;
-    if (at<uint8_t>(F(self)->devInfo, 0x164) != 0) {
+    if (excalibur_layout::asCamDevInfo(F(self)->devInfo)->type[1].unk_10 != 0) {
         void* camera = F(self)->camera;
-        r = vslot<BlobFn>(camera, 0x50)(camera, at<uint32_t>(cfg, 0xa4), at<uint32_t>(cfg, 0xa8),
-                                        at<uint32_t>(cfg, 0xac), HALCTRL_BLOB_138(cfg),
-                                        pair64(at<uint32_t>(cfg, 0x2d8), at<uint32_t>(cfg, 0x2dc)));
+        r = vslot<BlobFn>(camera, 0x50)(camera, CFG<xl::HalCtrlFocusStatsConfigFields>(cfg).f_a4, CFG<xl::HalCtrlFocusStatsConfigFields>(cfg).f_a8,
+                                        CFG<xl::HalCtrlFocusStatsConfigFields>(cfg).f_ac, HALCTRL_BLOB_138(cfg),
+                                        pair64(CFG<xl::HalCtrlFocusStatsConfigFields>(cfg).reqIdLow, CFG<xl::HalCtrlFocusStatsConfigFields>(cfg).reqIdHigh));
     }
     if (cfg != nullptr && r >= 0) {
-        aeabiMemcpy4(static_cast<uint8_t*>(self) + 0x124c, static_cast<uint8_t*>(cfg) + 0xa4, 0x234);
-        F(self)->focusStatsConfig.reqIdLow = at<uint32_t>(cfg, 0x2d8);
-        F(self)->focusStatsConfig.reqIdHigh = at<uint32_t>(cfg, 0x2dc);
+        aeabiMemcpy4(&F(self)->focusStatsConfig.f_a4, &CFG<xl::HalCtrlFocusStatsConfigFields>(cfg).f_a4, 0x234);
+        F(self)->focusStatsConfig.reqIdLow = CFG<xl::HalCtrlFocusStatsConfigFields>(cfg).reqIdLow;
+        F(self)->focusStatsConfig.reqIdHigh = CFG<xl::HalCtrlFocusStatsConfigFields>(cfg).reqIdHigh;
     }
     return r;
 }
 
 // ---- setSensorPdStatsConfig（0x17ea6）----
-extern "C" int halCtrlSetSensorPdStatsConfig(void* self, void* cfg)
-    __asm__("_ZN9excalibur7HalCtrl22setSensorPdStatsConfigEPNS_14CompConfigBaseE");
-extern "C" int halCtrlSetSensorPdStatsConfig(void* self, void* cfg) {
+int excalibur::HalCtrl::setSensorPdStatsConfig(excalibur::CompConfigBase* cfgBase) {
+    void* self = this;
+    void* cfg = cfgBase;
+    using BlobStruct = xl::HalCtrlSensorPdStatsConfigFields;
     void* camera = F(self)->camera;
-    int r = vslot<BlobFn>(camera, 0x48)(camera, at<uint32_t>(cfg, 0xa4), at<uint32_t>(cfg, 0xa8),
-                                        at<uint32_t>(cfg, 0xac), HALCTRL_BLOB_138(cfg));
+    int r = vslot<BlobFn>(camera, 0x48)(camera, CFG<xl::HalCtrlSensorPdStatsConfigFields>(cfg).f_a4, CFG<xl::HalCtrlSensorPdStatsConfigFields>(cfg).f_a8,
+                                        CFG<xl::HalCtrlSensorPdStatsConfigFields>(cfg).f_ac, HALCTRL_BLOB_138(cfg));
     if (cfg != nullptr && r >= 0) {
-        aeabiMemcpy4(static_cast<uint8_t*>(self) + 0x179c, static_cast<uint8_t*>(cfg) + 0xa4, 0x234);
-        F(self)->sensorPdStatsConfig.reqIdLow = at<uint32_t>(cfg, 0x2d8);
-        F(self)->sensorPdStatsConfig.reqIdHigh = at<uint32_t>(cfg, 0x2dc);
+        aeabiMemcpy4(&F(self)->sensorPdStatsConfig.f_a4, &CFG<xl::HalCtrlSensorPdStatsConfigFields>(cfg).f_a4, 0x234);
+        F(self)->sensorPdStatsConfig.reqIdLow = CFG<xl::HalCtrlSensorPdStatsConfigFields>(cfg).reqIdLow;
+        F(self)->sensorPdStatsConfig.reqIdHigh = CFG<xl::HalCtrlSensorPdStatsConfigFields>(cfg).reqIdHigh;
     }
     return r;
 }
 
 // ---- setMotionStatsConfig（0x17f30）----
-extern "C" int halCtrlSetMotionStatsConfig(void* self, void* cfg)
-    __asm__("_ZN9excalibur7HalCtrl20setMotionStatsConfigEPNS_14CompConfigBaseE");
-extern "C" int halCtrlSetMotionStatsConfig(void* self, void* cfg) {
+int excalibur::HalCtrl::setMotionStatsConfig(excalibur::CompConfigBase* cfgBase) {
+    void* self = this;
+    void* cfg = cfgBase;
     void* camera = F(self)->camera;
-    int r = vslot<MotionFn>(camera, 0x5c)(
-        camera, at<uint32_t>(cfg, 0xa4), at<uint32_t>(cfg, 0xa8), at<uint32_t>(cfg, 0xac),
-        at<uint32_t>(cfg, 0xb0), at<uint32_t>(cfg, 0xb4), at<uint32_t>(cfg, 0xb8),
-        at<uint32_t>(cfg, 0xbc), at<uint32_t>(cfg, 0xc0));
+    int r = excalibur::asCamera(camera)->setIspMotionStatsData(CFG<xl::HalCtrlMotionStatsConfigFields>(cfg).f_a4[0], CFG<xl::HalCtrlMotionStatsConfigFields>(cfg).f_a4[1], CFG<xl::HalCtrlMotionStatsConfigFields>(cfg).f_a4[2], CFG<xl::HalCtrlMotionStatsConfigFields>(cfg).f_a4[3], CFG<xl::HalCtrlMotionStatsConfigFields>(cfg).f_a4[4], CFG<xl::HalCtrlMotionStatsConfigFields>(cfg).f_a4[5], CFG<xl::HalCtrlMotionStatsConfigFields>(cfg).f_a4[6], CFG<xl::HalCtrlMotionStatsConfigFields>(cfg).f_a4[7]);
     if (cfg != nullptr && r >= 0) {
         for (uint32_t k = 0; k < 8; ++k) {
-            at<uint32_t>(self, 0x1a7c + 4 * k) = at<uint32_t>(cfg, 0xa4 + 4 * k);
+            F(self)->motionStatsConfig.f_a4[k] = CFG<xl::HalCtrlMotionStatsConfigFields>(cfg).f_a4[k];
         }
-        F(self)->motionStatsConfig.reqIdLow = at<uint32_t>(cfg, 0xc8);
-        F(self)->motionStatsConfig.reqIdHigh = at<uint32_t>(cfg, 0xcc);
+        F(self)->motionStatsConfig.reqIdLow = CFG<xl::HalCtrlMotionStatsConfigFields>(cfg).reqIdLow;
+        F(self)->motionStatsConfig.reqIdHigh = CFG<xl::HalCtrlMotionStatsConfigFields>(cfg).reqIdHigh;
     }
     return r;
 }
 
 // ---- setReqIdConfig（0x18042）----
-extern "C" int halCtrlSetReqIdConfig(void* self, void* cfg)
-    __asm__("_ZN9excalibur7HalCtrl14setReqIdConfigEPNS_14CompConfigBaseE");
-extern "C" int halCtrlSetReqIdConfig(void* self, void* cfg) {
-    if (at<uint32_t>(cfg, 0xb0) == 2) {
-        at<uint8_t>(self, 0x25dc) = 1;
-        halCtrlNotifyConfigRequestEvt(self, pair64(at<uint32_t>(cfg, 0xa8), at<uint32_t>(cfg, 0xac)));
+int excalibur::HalCtrl::setReqIdConfig(excalibur::CompConfigBase* cfgBase) {
+    void* self = this;
+    void* cfg = cfgBase;
+    if (CFG<xl::HalCtrlReqIdConfigFields>(cfg).reqIdAttr == 2) {
+        F(self)->f_25dc = 1;
+        static_cast<excalibur::HalCtrl*>(self)->notifyConfigRequestEvt(pair64(CFG<xl::HalCtrlReqIdConfigFields>(cfg).reqIdLow, CFG<xl::HalCtrlReqIdConfigFields>(cfg).reqIdHigh));
     }
-    void* camera = at<void*>(self, 0x21f0);
-    int r = cammwCameraSetReqIdEx(camera, at<uint32_t>(cfg, 0xb0),
-                                  pair64(at<uint32_t>(cfg, 0xa8), at<uint32_t>(cfg, 0xac)),
-                                  at<uint32_t>(cfg, 0xb0));
+    void* camera = F(self)->camera;
+    int r = static_cast<excalibur::CammwCameraBase*>(camera)->setReqId(pair64(CFG<xl::HalCtrlReqIdConfigFields>(cfg).reqIdLow, CFG<xl::HalCtrlReqIdConfigFields>(cfg).reqIdHigh), static_cast<excalibur::ReqIdAttr>(CFG<xl::HalCtrlReqIdConfigFields>(cfg).reqIdAttr));
     if (r >= 0) {
-        at<uint32_t>(self, 0x1ccc) = at<uint32_t>(cfg, 0xac);
-        at<uint32_t>(self, 0x1cc8) = at<uint32_t>(cfg, 0xa8);
-        at<uint32_t>(self, 0x1cd0) = at<uint32_t>(cfg, 0xb0);
+        F(self)->reqIdConfig.reqIdHigh = CFG<xl::HalCtrlReqIdConfigFields>(cfg).reqIdHigh;
+        F(self)->reqIdConfig.reqIdLow = CFG<xl::HalCtrlReqIdConfigFields>(cfg).reqIdLow;
+        F(self)->reqIdConfig.reqIdAttr = CFG<xl::HalCtrlReqIdConfigFields>(cfg).reqIdAttr;
     }
     return r;
 }
 
 // ---- setSensorFusionConfig（0x180fe）----
-extern "C" int halCtrlSetSensorFusionConfig(void* self, void* cfg)
-    __asm__("_ZN9excalibur7HalCtrl21setSensorFusionConfigEPNS_14CompConfigBaseE");
-extern "C" int halCtrlSetSensorFusionConfig(void* self, void* cfg) {
+int excalibur::HalCtrl::setSensorFusionConfig(excalibur::CompConfigBase* cfgBase) {
+    void* self = this;
+    void* cfg = cfgBase;
     void* camera = F(self)->camera;
-    int r = vslot<SensorTripleFn>(camera, 0x64)(camera, at<uint32_t>(cfg, 0xa4), at<uint32_t>(cfg, 0xa8),
-                                                at<uint32_t>(cfg, 0xac),
-                                                pair64(at<uint32_t>(cfg, 0xb0), at<uint32_t>(cfg, 0xb4)));
+    int r = excalibur::asCamera(camera)->setSensorFusion(CFG<xl::HalCtrlSensorFusionConfigFields>(cfg).f_a4, CFG<xl::HalCtrlSensorFusionConfigFields>(cfg).f_a8, CFG<xl::HalCtrlSensorFusionConfigFields>(cfg).f_ac, pair64(CFG<xl::HalCtrlSensorFusionConfigFields>(cfg).reqIdLow, CFG<xl::HalCtrlSensorFusionConfigFields>(cfg).reqIdHigh));
     if (cfg != nullptr && r >= 0) {
-        F(self)->sensorFusionConfig.f_a4 = at<uint32_t>(cfg, 0xa4);
-        F(self)->sensorFusionConfig.f_a8 = at<uint32_t>(cfg, 0xa8);
-        F(self)->sensorFusionConfig.f_ac = at<uint32_t>(cfg, 0xac);
-        F(self)->sensorFusionConfig.reqIdLow = at<uint32_t>(cfg, 0xb0);
-        F(self)->sensorFusionConfig.reqIdHigh = at<uint32_t>(cfg, 0xb4);
+        F(self)->sensorFusionConfig.f_a4 = CFG<xl::HalCtrlSensorFusionConfigFields>(cfg).f_a4;
+        F(self)->sensorFusionConfig.f_a8 = CFG<xl::HalCtrlSensorFusionConfigFields>(cfg).f_a8;
+        F(self)->sensorFusionConfig.f_ac = CFG<xl::HalCtrlSensorFusionConfigFields>(cfg).f_ac;
+        F(self)->sensorFusionConfig.reqIdLow = CFG<xl::HalCtrlSensorFusionConfigFields>(cfg).reqIdLow;
+        F(self)->sensorFusionConfig.reqIdHigh = CFG<xl::HalCtrlSensorFusionConfigFields>(cfg).reqIdHigh;
     }
     return r;
 }
 
 // ---- setSensorSubStreamConfig（0x18182）----
-extern "C" int halCtrlSetSensorSubStreamConfig(void* self, void* cfg)
-    __asm__("_ZN9excalibur7HalCtrl24setSensorSubStreamConfigEPNS_14CompConfigBaseE");
-extern "C" int halCtrlSetSensorSubStreamConfig(void* self, void* cfg) {
+int excalibur::HalCtrl::setSensorSubStreamConfig(excalibur::CompConfigBase* cfgBase) {
+    void* self = this;
+    void* cfg = cfgBase;
     void* camera = F(self)->camera;
-    int r = vslot<SensorTripleFn>(camera, 0x68)(camera, at<uint32_t>(cfg, 0xa4), at<uint32_t>(cfg, 0xa8),
-                                                at<uint32_t>(cfg, 0xac),
-                                                pair64(at<uint32_t>(cfg, 0xb0), at<uint32_t>(cfg, 0xb4)));
+    int r = excalibur::asCamera(camera)->setSensorSubStream(CFG<xl::HalCtrlSensorSubStreamConfigFields>(cfg).f_a4, CFG<xl::HalCtrlSensorSubStreamConfigFields>(cfg).f_a8, CFG<xl::HalCtrlSensorSubStreamConfigFields>(cfg).f_ac, pair64(CFG<xl::HalCtrlSensorSubStreamConfigFields>(cfg).reqIdLow, CFG<xl::HalCtrlSensorSubStreamConfigFields>(cfg).reqIdHigh));
     if (cfg != nullptr && r >= 0) {
-        F(self)->sensorSubStreamConfig.f_a4 = at<uint32_t>(cfg, 0xa4);
-        F(self)->sensorSubStreamConfig.f_a8 = at<uint32_t>(cfg, 0xa8);
-        F(self)->sensorSubStreamConfig.f_ac = at<uint32_t>(cfg, 0xac);
-        F(self)->sensorSubStreamConfig.reqIdLow = at<uint32_t>(cfg, 0xb0);
-        F(self)->sensorSubStreamConfig.reqIdHigh = at<uint32_t>(cfg, 0xb4);
+        F(self)->sensorSubStreamConfig.f_a4 = CFG<xl::HalCtrlSensorSubStreamConfigFields>(cfg).f_a4;
+        F(self)->sensorSubStreamConfig.f_a8 = CFG<xl::HalCtrlSensorSubStreamConfigFields>(cfg).f_a8;
+        F(self)->sensorSubStreamConfig.f_ac = CFG<xl::HalCtrlSensorSubStreamConfigFields>(cfg).f_ac;
+        F(self)->sensorSubStreamConfig.reqIdLow = CFG<xl::HalCtrlSensorSubStreamConfigFields>(cfg).reqIdLow;
+        F(self)->sensorSubStreamConfig.reqIdHigh = CFG<xl::HalCtrlSensorSubStreamConfigFields>(cfg).reqIdHigh;
     }
     return r;
 }
 
 // ---- setSensorIqParametersConfig（0x18206）----
-extern "C" int halCtrlSetSensorIqParametersConfig(void* self, void* cfg)
-    __asm__("_ZN9excalibur7HalCtrl27setSensorIqParametersConfigEPNS_14CompConfigBaseE");
-extern "C" int halCtrlSetSensorIqParametersConfig(void* self, void* cfg) {
+int excalibur::HalCtrl::setSensorIqParametersConfig(excalibur::CompConfigBase* cfgBase) {
+    void* self = this;
+    void* cfg = cfgBase;
     void* camera = F(self)->camera;
-    int r = vslot<IqFn>(camera, 0x6c)(camera, at<uint32_t>(cfg, 0xa4), at<uint32_t>(cfg, 0xa8),
-                                      at<uint32_t>(cfg, 0xac), at<uint32_t>(cfg, 0xb0),
-                                      pair64(at<uint32_t>(cfg, 0xb8), at<uint32_t>(cfg, 0xbc)));
+    int r = excalibur::asCamera(camera)->setSensorIqParameters(CFG<xl::HalCtrlSensorIqParametersConfigFields>(cfg).f_a4[0], CFG<xl::HalCtrlSensorIqParametersConfigFields>(cfg).f_a4[1], CFG<xl::HalCtrlSensorIqParametersConfigFields>(cfg).f_a4[2], CFG<xl::HalCtrlSensorIqParametersConfigFields>(cfg).f_a4[3], pair64(CFG<xl::HalCtrlSensorIqParametersConfigFields>(cfg).reqIdLow, CFG<xl::HalCtrlSensorIqParametersConfigFields>(cfg).reqIdHigh));
     if (cfg != nullptr && r >= 0) {
         for (uint32_t k = 0; k < 4; ++k) {
-            at<uint32_t>(self, 0x2064 + 4 * k) = at<uint32_t>(cfg, 0xa4 + 4 * k);
+            F(self)->sensorIqParametersConfig.f_a4[k] = CFG<xl::HalCtrlSensorIqParametersConfigFields>(cfg).f_a4[k];
         }
-        F(self)->sensorIqParametersConfig.reqIdLow = at<uint32_t>(cfg, 0xb8);
-        F(self)->sensorIqParametersConfig.reqIdHigh = at<uint32_t>(cfg, 0xbc);
+        F(self)->sensorIqParametersConfig.reqIdLow = CFG<xl::HalCtrlSensorIqParametersConfigFields>(cfg).reqIdLow;
+        F(self)->sensorIqParametersConfig.reqIdHigh = CFG<xl::HalCtrlSensorIqParametersConfigFields>(cfg).reqIdHigh;
     }
     return r;
 }
 
 // ---- setSensorZoomConfig（0x18282）----
-extern "C" int halCtrlSetSensorZoomConfig(void* self, void* cfg)
-    __asm__("_ZN9excalibur7HalCtrl19setSensorZoomConfigEPNS_14CompConfigBaseE");
-extern "C" int halCtrlSetSensorZoomConfig(void* self, void* cfg) {
+int excalibur::HalCtrl::setSensorZoomConfig(excalibur::CompConfigBase* cfgBase) {
+    void* self = this;
+    void* cfg = cfgBase;
     void* camera = F(self)->camera;
-    int r = vslot<ZoomFn>(camera, 0x70)(camera, at<uint32_t>(cfg, 0xa4), at<uint32_t>(cfg, 0xa8),
-                                        at<uint32_t>(cfg, 0xac), at<uint32_t>(cfg, 0xb0),
-                                        at<uint32_t>(cfg, 0xb4), at<uint32_t>(cfg, 0xb8),
-                                        pair64(at<uint32_t>(cfg, 0xc0), at<uint32_t>(cfg, 0xc4)));
+    int r = excalibur::asCamera(camera)->setSensorZoom(CFG<xl::HalCtrlSensorZoomConfigFields>(cfg).f_a4[0], CFG<xl::HalCtrlSensorZoomConfigFields>(cfg).f_a4[1], CFG<xl::HalCtrlSensorZoomConfigFields>(cfg).f_a4[2], CFG<xl::HalCtrlSensorZoomConfigFields>(cfg).f_a4[3], CFG<xl::HalCtrlSensorZoomConfigFields>(cfg).f_a4[4], CFG<xl::HalCtrlSensorZoomConfigFields>(cfg).f_a4[5], pair64(CFG<xl::HalCtrlSensorZoomConfigFields>(cfg).reqIdLow, CFG<xl::HalCtrlSensorZoomConfigFields>(cfg).reqIdHigh));
     if (cfg != nullptr && r >= 0) {
         for (uint32_t k = 0; k < 6; ++k) {
-            at<uint32_t>(self, 0x2124 + 4 * k) = at<uint32_t>(cfg, 0xa4 + 4 * k);
+            F(self)->sensorZoomConfig.f_a4[k] = CFG<xl::HalCtrlSensorZoomConfigFields>(cfg).f_a4[k];
         }
-        F(self)->sensorZoomConfig.reqIdLow = at<uint32_t>(cfg, 0xc0);
-        F(self)->sensorZoomConfig.reqIdHigh = at<uint32_t>(cfg, 0xc4);
+        F(self)->sensorZoomConfig.reqIdLow = CFG<xl::HalCtrlSensorZoomConfigFields>(cfg).reqIdLow;
+        F(self)->sensorZoomConfig.reqIdHigh = CFG<xl::HalCtrlSensorZoomConfigFields>(cfg).reqIdHigh;
     }
     return r;
 }
 
 // ---- doSnapshot（0x1c390）----
-extern "C" int halCtrlDoSnapshot(void* self, void* msg)
-    __asm__("_ZN9excalibur7HalCtrl10doSnapshotEPNS_7MsgBaseE");
-extern "C" int halCtrlDoSnapshot(void* self, void* msg) {
-    uint32_t v = at<uint32_t>(msg, 0xb0);
+int excalibur::HalCtrl::doSnapshot(MsgBase* msgArg) {
+    void* self = this;
+    (void)self;
+    void* msg = (void*)msgArg;
+    uint32_t v = xl::asHalCtrlEvt(msg)->captureCount;
     if (v != 0) {
         F(self)->captureCount = v;
         return 0;
@@ -367,9 +356,10 @@ extern "C" int halCtrlDoSnapshot(void* self, void* msg) {
 }
 
 // ---- 表格建立函式（0x23104 起）----
-extern "C" int halCtrlOnCreateConfigFuncTable(void* self, void** a1, uint32_t* a2, uint32_t* a3)
-    __asm__("_ZN9excalibur7HalCtrl23onCreateConfigFuncTableEPPNS_8CompBase14ConfigFuncItemEPjS5_");
-extern "C" int halCtrlOnCreateConfigFuncTable(void* self, void** a1, uint32_t* a2, uint32_t* a3) {
+int excalibur::HalCtrl::onCreateConfigFuncTable(CompBase::ConfigFuncItem** a1Arg, uint32_t* a2, uint32_t* a3) {
+    void* self = this;
+    (void)self;
+    void** a1 = (void**)a1Arg;
     (void)self;
     *a1 = halCtrlConfigFuncItems;
     *a2 = 0x18;
@@ -377,9 +367,10 @@ extern "C" int halCtrlOnCreateConfigFuncTable(void* self, void** a1, uint32_t* a
     return 0;
 }
 
-extern "C" int halCtrlOnCreatePortFuncTable(void* self, void** a1, uint32_t* a2, uint32_t* a3)
-    __asm__("_ZN9excalibur7HalCtrl21onCreatePortFuncTableEPPNS_8CompBase12PortFuncItemEPjS5_");
-extern "C" int halCtrlOnCreatePortFuncTable(void* self, void** a1, uint32_t* a2, uint32_t* a3) {
+int excalibur::HalCtrl::onCreatePortFuncTable(CompBase::PortFuncItem** a1Arg, uint32_t* a2, uint32_t* a3) {
+    void* self = this;
+    (void)self;
+    void** a1 = (void**)a1Arg;
     (void)self;
     *a1 = halCtrlPortFuncItems;
     *a2 = 0x98;
@@ -402,18 +393,21 @@ extern "C" int halCtrlOnCreateMsgFuncTable(void* self, void** a1, void** a2, voi
     return 0;
 }
 
-extern "C" int halCtrlOnCreateCompTable(void* self, uint32_t* a1, void** a2)
-    __asm__("_ZN9excalibur7HalCtrl17onCreateCompTableEPjPPNS_8CtrlBase8CompItemE");
-extern "C" int halCtrlOnCreateCompTable(void* self, uint32_t* a1, void** a2) {
+int excalibur::HalCtrl::onCreateCompTable(uint32_t* a1, CtrlBase::CompItem** a2Arg) {
+    void* self = this;
+    (void)self;
+    void** a2 = (void**)a2Arg;
     (void)self;
     *a1 = 2;
     *a2 = halCtrlCompItems;
     return 0;
 }
 
-extern "C" int halCtrlOnCreateBindPortTable(void* self, uint32_t* a1, void** a2, uint32_t* a3, void** a4)
-    __asm__("_ZN9excalibur7HalCtrl21onCreateBindPortTableEPjPS1_S1_PPNS_8CtrlBase12BindPortItemE");
-extern "C" int halCtrlOnCreateBindPortTable(void* self, uint32_t* a1, void** a2, uint32_t* a3, void** a4) {
+int excalibur::HalCtrl::onCreateBindPortTable(uint32_t* a1, uint32_t** a2Arg, uint32_t* a3, CtrlBase::BindPortItem** a4Arg) {
+    void* self = this;
+    (void)self;
+    void** a2 = (void**)a2Arg;
+    void** a4 = (void**)a4Arg;
     (void)self;
     *a1 = 4;
     *a2 = halCtrlNumOfBindPortItemInfo;
@@ -422,9 +416,10 @@ extern "C" int halCtrlOnCreateBindPortTable(void* self, uint32_t* a1, void** a2,
     return 0;
 }
 
-extern "C" int halCtrlOnCreateDBEvtTable(void* self, uint32_t* a1, void** a2)
-    __asm__("_ZN9excalibur7HalCtrl18onCreateDBEvtTableEPjPS1_");
-extern "C" int halCtrlOnCreateDBEvtTable(void* self, uint32_t* a1, void** a2) {
+int excalibur::HalCtrl::onCreateDBEvtTable(uint32_t* a1, uint32_t** a2Arg) {
+    void* self = this;
+    (void)self;
+    void** a2 = (void**)a2Arg;
     (void)self;
     *a1 = 0;
     *a2 = halCtrlDbChangeEventItems;
@@ -432,14 +427,16 @@ extern "C" int halCtrlOnCreateDBEvtTable(void* self, uint32_t* a1, void** a2) {
 }
 
 // ---- receiveFrame（0x231c4）：尾呼叫 vtable+0x54（與 getCammwPortId 結果、buf 一起傳入）----
-extern "C" void halCtrlReceiveFrame(void* self, int port, void* buf)
-    __asm__("_ZN9excalibur7HalCtrl12receiveFrameENS_18CammwCamera_PortIdEPNS_8ImageBufE");
-extern "C" void halCtrlReceiveFrame(void* self, int port, void* buf) {
+void excalibur::HalCtrl::receiveFrame(CammwCamera_PortId portArg, ImageBuf* bufArg) {
+    void* self = this;
+    (void)self;
+    int port = (int)portArg;
+    void* buf = (void*)bufArg;
     if (port > 0x15) return;
     if (buf == nullptr) return;
     using Fn = void (*)(void*, uint32_t, void*);
     Fn fn = vslot<Fn>(self, 0x54);
-    uint32_t id = halCtrlGetCammwPortId(self, static_cast<uint32_t>(port));
+    uint32_t id = static_cast<excalibur::HalCtrl*>(self)->getCammwPortId(static_cast<excalibur::CammwCamera_PortId>(static_cast<uint32_t>(port)));
     fn(self, id, buf);
 }
 
@@ -470,61 +467,62 @@ extern "C" [[gnu::noinline]] uint32_t halCtrlGetCammwPortId(void* self, uint32_t
 }
 
 // ---- 事件通知（0x22.. 起）：MsgBase 建構、設 vptr、（可選）setInstanceId、送出、解構 ----
-extern "C" void halCtrlNotifyPrivateStreamingReadyEvt(void* self)
-    __asm__("_ZN9excalibur7HalCtrl30notifyPrivateStreamingReadyEvtEv");
-extern "C" void halCtrlNotifyPrivateStreamingReadyEvt(void* self) {
+void excalibur::HalCtrl::notifyPrivateStreamingReadyEvt() {
+    void* self = this;
+    (void)self;
     alignas(8) uint8_t evt[0xb8];
     msgBaseConstruct(evt);
-    at<uint32_t>(evt, 0xb0) = 0;
-    at<const uint8_t*>(evt, 0) = tableCompEvtBase + 8;
-    objectBaseRegisterClass(evt);
-    at<const uint8_t*>(evt, 0) = tableHalCtrlPrivateStreamingReadyEvt + 8;
-    msgBaseSetInstanceId(evt, F(self)->instanceId);
-    compBaseSendEvent(self, evt);
+    xl::asHalCtrlEvt(evt)->captureCount = 0;
+    xl::asHalCtrlEvt(evt)->vptr = tableCompEvtBase + 8;
+    reinterpret_cast<excalibur::ObjectBase*>(evt)->registerClass();
+    xl::asHalCtrlEvt(evt)->vptr = tableHalCtrlPrivateStreamingReadyEvt + 8;
+    reinterpret_cast<excalibur::MsgBase*>(evt)->setInstanceId(F(self)->instanceId);
+    reinterpret_cast<excalibur::CompBase*>(self)->sendEvent(reinterpret_cast<excalibur::CompEvtBase*>(evt));
     msgBaseDestruct(evt);
 }
 
-extern "C" void halCtrlNotifyPrivateSnapshotReadyEvt(void* self)
-    __asm__("_ZN9excalibur7HalCtrl29notifyPrivateSnapshotReadyEvtEv");
-extern "C" void halCtrlNotifyPrivateSnapshotReadyEvt(void* self) {
+void excalibur::HalCtrl::notifyPrivateSnapshotReadyEvt() {
+    void* self = this;
+    (void)self;
     alignas(8) uint8_t evt[0xb8];
     msgBaseConstruct(evt);
-    at<uint32_t>(evt, 0xb0) = 0;
-    at<const uint8_t*>(evt, 0) = tableCompEvtBase + 8;
-    objectBaseRegisterClass(evt);
-    at<const uint8_t*>(evt, 0) = tableHalCtrlPrivateSnapshotReadyEvt + 8;
-    msgBaseSetInstanceId(evt, F(self)->instanceId);
-    compBaseSendEvent(self, evt);
+    xl::asHalCtrlEvt(evt)->captureCount = 0;
+    xl::asHalCtrlEvt(evt)->vptr = tableCompEvtBase + 8;
+    reinterpret_cast<excalibur::ObjectBase*>(evt)->registerClass();
+    xl::asHalCtrlEvt(evt)->vptr = tableHalCtrlPrivateSnapshotReadyEvt + 8;
+    reinterpret_cast<excalibur::MsgBase*>(evt)->setInstanceId(F(self)->instanceId);
+    reinterpret_cast<excalibur::CompBase*>(self)->sendEvent(reinterpret_cast<excalibur::CompEvtBase*>(evt));
     msgBaseDestruct(evt);
 }
 
-extern "C" void halCtrlNotifyPrivateErrorEvt(void* self, int err)
-    __asm__("_ZN9excalibur7HalCtrl21notifyPrivateErrorEvtE9PAL_Err_t");
-extern "C" void halCtrlNotifyPrivateErrorEvt(void* self, int err) {
+void excalibur::HalCtrl::notifyPrivateErrorEvt(PAL_Err_t errArg) {
+    void* self = this;
+    (void)self;
+    int err = (int)errArg;
     alignas(8) uint8_t evt[0xb8];
     msgBaseConstruct(evt);
-    at<uint32_t>(evt, 0xb0) = 0;
-    at<const uint8_t*>(evt, 0) = tableCompEvtBase + 8;
-    objectBaseRegisterClass(evt);
-    at<uint32_t>(evt, 0xb4) = 0;
-    at<const uint8_t*>(evt, 0) = tableHalCtrlPrivateErrorEvt + 8;
-    msgBaseSetInstanceId(evt, F(self)->instanceId);
-    at<uint32_t>(evt, 0xb4) = static_cast<uint32_t>(err);
-    compBaseSendEvent(self, evt);
+    xl::asHalCtrlEvt(evt)->captureCount = 0;
+    xl::asHalCtrlEvt(evt)->vptr = tableCompEvtBase + 8;
+    reinterpret_cast<excalibur::ObjectBase*>(evt)->registerClass();
+    xl::asHalCtrlEvt(evt)->err = 0;
+    xl::asHalCtrlEvt(evt)->vptr = tableHalCtrlPrivateErrorEvt + 8;
+    reinterpret_cast<excalibur::MsgBase*>(evt)->setInstanceId(F(self)->instanceId);
+    xl::asHalCtrlEvt(evt)->err = static_cast<uint32_t>(err);
+    reinterpret_cast<excalibur::CompBase*>(self)->sendEvent(reinterpret_cast<excalibur::CompEvtBase*>(evt));
     msgBaseDestruct(evt);
 }
 
-extern "C" void halCtrlNotifyPrivateSuperSlowDoneEvt(void* self)
-    __asm__("_ZN9excalibur7HalCtrl29notifyPrivateSuperSlowDoneEvtEv");
-extern "C" void halCtrlNotifyPrivateSuperSlowDoneEvt(void* self) {
+void excalibur::HalCtrl::notifyPrivateSuperSlowDoneEvt() {
+    void* self = this;
+    (void)self;
     alignas(8) uint8_t evt[0xb8];
     msgBaseConstruct(evt);
-    at<uint32_t>(evt, 0xb0) = 0;
-    at<const uint8_t*>(evt, 0) = tableCompEvtBase + 8;
-    objectBaseRegisterClass(evt);
-    at<const uint8_t*>(evt, 0) = tableHalCtrlPrivateSuperSlowDoneEvt + 8;
-    msgBaseSetInstanceId(evt, F(self)->instanceId);
-    compBaseSendEvent(self, evt);
+    xl::asHalCtrlEvt(evt)->captureCount = 0;
+    xl::asHalCtrlEvt(evt)->vptr = tableCompEvtBase + 8;
+    reinterpret_cast<excalibur::ObjectBase*>(evt)->registerClass();
+    xl::asHalCtrlEvt(evt)->vptr = tableHalCtrlPrivateSuperSlowDoneEvt + 8;
+    reinterpret_cast<excalibur::MsgBase*>(evt)->setInstanceId(F(self)->instanceId);
+    reinterpret_cast<excalibur::CompBase*>(self)->sendEvent(reinterpret_cast<excalibur::CompEvtBase*>(evt));
     msgBaseDestruct(evt);
 }
 
@@ -533,12 +531,12 @@ extern "C" void halCtrlNotifyConfigRequestEvt(void* self, int64_t value)
 extern "C" [[gnu::noinline]] void halCtrlNotifyConfigRequestEvt(void* self, int64_t value) {
     alignas(8) uint8_t evt[0xc0];
     msgBaseConstruct(evt);
-    at<uint32_t>(evt, 0xb0) = 0;
-    at<const uint8_t*>(evt, 0) = tableCompEvtBase + 8;
-    objectBaseRegisterClass(evt);
-    at<int64_t>(evt, 0xb8) = value;
-    at<const uint8_t*>(evt, 0) = tableHalCtrlConfigRequestEvt + 8;
-    compBaseNotifyEvent(self, evt);
+    xl::asHalCtrlEvt(evt)->captureCount = 0;
+    xl::asHalCtrlEvt(evt)->vptr = tableCompEvtBase + 8;
+    reinterpret_cast<excalibur::ObjectBase*>(evt)->registerClass();
+    xl::asHalCtrlEvt(evt)->value = value;
+    xl::asHalCtrlEvt(evt)->vptr = tableHalCtrlConfigRequestEvt + 8;
+    reinterpret_cast<excalibur::CompBase*>(self)->notifyEvent(reinterpret_cast<excalibur::CompEvtBase*>(evt));
     msgBaseDestruct(evt);
 }
 
@@ -562,17 +560,18 @@ extern "C" const char* halCtrlGetStreamingName(uint32_t index) {
 }
 
 // ---- notifyReadyEvt（0x244b0）----
-extern "C" void halCtrlNotifyReadyEvt(void* self, int err)
-    __asm__("_ZN9excalibur7HalCtrl14notifyReadyEvtE9PAL_Err_t");
-extern "C" void halCtrlNotifyReadyEvt(void* self, int err) {
+void excalibur::HalCtrl::notifyReadyEvt(PAL_Err_t errArg) {
+    void* self = this;
+    (void)self;
+    int err = (int)errArg;
     alignas(8) uint8_t evt[0xb8];
     msgBaseConstruct(evt);
-    at<uint32_t>(evt, 0xb0) = 0;
-    at<const uint8_t*>(evt, 0) = tableCompEvtBase + 8;
-    objectBaseRegisterClass(evt);
-    at<uint32_t>(evt, 0xb4) = static_cast<uint32_t>(err);
-    at<const uint8_t*>(evt, 0) = tableCompReadyEvt + 8;
-    compBaseNotifyEvent(self, evt);
+    xl::asHalCtrlEvt(evt)->captureCount = 0;
+    xl::asHalCtrlEvt(evt)->vptr = tableCompEvtBase + 8;
+    reinterpret_cast<excalibur::ObjectBase*>(evt)->registerClass();
+    xl::asHalCtrlEvt(evt)->err = static_cast<uint32_t>(err);
+    xl::asHalCtrlEvt(evt)->vptr = tableCompReadyEvt + 8;
+    reinterpret_cast<excalibur::CompBase*>(self)->notifyEvent(reinterpret_cast<excalibur::CompEvtBase*>(evt));
     msgBaseDestruct(evt);
 }
 
@@ -585,11 +584,11 @@ extern "C" StreamingModeWords halCtrlGetStreamingMode(void* self, uint32_t mode)
     __asm__("_ZN9excalibur7HalCtrl16getStreamingModeENS0_4ModeE");
 extern "C" StreamingModeWords halCtrlGetStreamingMode(void* self, uint32_t mode) {
     StreamingModeWords result;
-    for (uint32_t k = 0; k < 4; ++k) result.w[k] = at<uint32_t>(self, 0x1e24 + 4 * k);
+    for (uint32_t k = 0; k < 4; ++k) result.w[k] = F(self)->sensorModeConfig.f_a4[k];
     if (mode == 0) {
         alignas(8) uint8_t info[0xd0];
-        paramUtilGetStreamingInfo(F(self)->cameraId, info, -1);
-        for (uint32_t k = 0; k < 4; ++k) at<uint32_t>(self, 0x25cc + 4 * k) = at<uint32_t>(info, 0x68 + 4 * k);
+        excalibur::ParamUtil::getStreamingInfo(F(self)->cameraId, reinterpret_cast<excalibur::StreamingInfo*>(info), -1);
+        for (uint32_t k = 0; k < 4; ++k) F(self)->f_25cc[k] = xl::asStreamingInfo(info)->unk_68[k];
     }
     return result;
 }
@@ -604,12 +603,13 @@ extern "C" [[gnu::noinline]] uint32_t halCtrlFindOutPortId(uint32_t index) {
 }
 
 // ---- closeInPorts（0x24bc8）----
-extern "C" int halCtrlCloseInPorts(void* self) __asm__("_ZN9excalibur7HalCtrl12closeInPortsEv");
-extern "C" int halCtrlCloseInPorts(void* self) {
+int excalibur::HalCtrl::closeInPorts() {
+    void* self = this;
+    (void)self;
     for (uint32_t i = 0; i != 0x26; ++i) {
-        if (halCtrlFindOutPortId(i) <= 0x25) {
-            if (at<uint8_t>(compBaseGetPort(self, i), 0xa8) != 0) {
-                compPortBaseClose(compBaseGetPort(self, i));
+        if (excalibur::HalCtrl::findOutPortId(i) <= 0x25) {
+            if (xl::asCompPortState(static_cast<excalibur::CompBase*>(self)->getPort(i))->opened != 0) {
+                static_cast<excalibur::CompPortBase*>(static_cast<excalibur::CompBase*>(self)->getPort(i))->close();
             }
         }
     }

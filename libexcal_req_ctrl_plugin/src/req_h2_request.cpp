@@ -1,5 +1,7 @@
 // ReqCtrl::queueRequest：將請求放入 PtrLockList<ReqBase>（+0x515c），並觸發待處理與快照。
 #include "req_h2_common.h"
+#include "req_ctrl_layout.h"
+using excalibur::rcf;
 
 namespace {
 // Node 與 PtrList 的版面（同 req_p1_templates.cpp）
@@ -50,7 +52,7 @@ extern "C" const uint8_t REQ_H2_VT_REQBASE_NODE[] __asm__("_ZTVN9excal_pal7PtrLi
 void reqPtrLockListPushLast(void* self, void* item) {
     uint32_t lock[2];
     req_h2_AutoLockCtor(lock, ptr(self, 4));
-    reqPtrListPushLast(reinterpret_cast<H2List*>(ptr(self, 0x8c)), item, REQ_H2_VT_REQBASE_NODE);
+    reqPtrListPushLast(reinterpret_cast<H2List*>(&rcf(self)->ownPtrList), item, REQ_H2_VT_REQBASE_NODE);
     req_h2_AutoLockDtor(lock);
 }
 }  // namespace
@@ -59,11 +61,12 @@ extern "C" {
 
 __attribute__((visibility("default"))) int32_t ReqCtrl_queueRequest(void* self, void* msg)
     __asm__("_ZN9excalibur7ReqCtrl12queueRequestEPNS_7MsgBaseE");
-int32_t ReqCtrl_queueRequest(void* self, void* msg) {
+__attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::queueRequest(excalibur::MsgBase* msg) {
+    void* self = this;
     void* req = at<void*>(msg, 0xb0);
     if (req == nullptr) return -103;
-    vcall<void>(req, 0x24, 1);
-    reqPtrLockListPushLast(ptr(self, 0x515c), req);
+    excalibur::asReq(req)->setState(1);
+    reqPtrLockListPushLast(&rcf(self)->pendingReqList, req);
     ReqCtrl_handlePendingCaptureRequest(self);
     ReqCtrl_trySnapshot(self);
     return 0;

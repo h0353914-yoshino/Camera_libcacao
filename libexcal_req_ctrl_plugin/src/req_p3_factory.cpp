@@ -1,5 +1,7 @@
 // ReqCtrlFactory。vtable 由共用骨架提供。
 #include "req_p3_objects.h"
+#include "req_ctrl_layout.h"
+using excalibur::rcf;
 
 using namespace excalibur;
 

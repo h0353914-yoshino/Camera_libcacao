@@ -1,6 +1,7 @@
 // camerahal::ReqClient3 及其內部類別。
 // 注意：ReqClient3 本體（updateResult 等大型函式）尚未重建，這裡只宣告已重建的成員。
 #pragma once
+#include <stddef.h>
 #include "camera_metadata.h"
 #include "excal_decl.h"
 
@@ -55,6 +56,7 @@ public:
         void* getUserData();
 
     private:
+        friend class ReqClient3;
         Stream* mStream;                 // 0x04
         excalibur::ImageBuf* mImageBuf;  // 0x08
         BufStatus mStatus;               // 0x0c
@@ -112,9 +114,28 @@ public:
         uint32_t getControlMode();
         uint32_t getSceneMode();
         CameraMetadata* getStaticMetadata();
+
+        // 佈局：ObjectBase 佔 0x00 ~ 0xa3
+        uint32_t mFrameNum;                   // 0xa4
+        uint8_t mSettingUpdated;              // 0xa8
+        CameraMetadata* mMetadata;            // 0xac
+        uint8_t mInputBufs[0x14c - 0xb0];     // 0xb0：輸入 buffer 區（getInputBufs 回傳此位址）
+        uint8_t mOutputBufs[0x1e8 - 0x14c];   // 0x14c：輸出 buffer 區（getOutputBufs 回傳此位址）
+        void* mReq;                           // 0x1e8
+        uint32_t mAfTrigger;                  // 0x1ec：1 = 需要觸發 AF，2 = 取消 AF 觸發
+        uint32_t mAeTrigger;                  // 0x1f0：1 = 需要觸發 AE，2 = 取消 AE 觸發
+        uint8_t mNormalSnapshot;              // 0x1f4
+        uint8_t mResultNotified;              // 0x1f5
+        uint8_t pad_1f6[0x1f8 - 0x1f6];       // 0x1f6 ~ 0x1f7：尚未還原
+        uint32_t mFinalAeMode;                // 0x1f8
+        uint32_t mFinalAfMode;                // 0x1fc
+        uint32_t mFinalAwbMode;               // 0x200
+        uint32_t mControlMode;                // 0x204
+        uint32_t mSceneMode;                  // 0x208
+        CameraMetadata* mStaticMetadata;      // 0x20c
     };
 
-    class ResultMsg : public excalibur::ObjectBase {
+    class __attribute__((packed)) ResultMsg : public excalibur::ObjectBase {
     public:
         ResultMsg(CapReq* req, excal_pal::PtrLockListDel<StreamBuf>* outputs, long long timestamp);
         ~ResultMsg();
@@ -126,6 +147,17 @@ public:
         void* getInputBufList();
         void* getOutputBufList();
         uint8_t hasOnlyOutputBufs();
+        // 欄位（偏移與基準一致）；timestamp 以 8 bytes 陣列表示，避免 long long 的 8 對齊假設。
+        // class 以 packed 維持 1 位元組對齊（memset 與成員存取的對齊與基準相同）。
+        uint32_t mFrameNum;               // 0xa4
+        uint8_t mFlag;                    // 0xa8
+        uint8_t mHasOnlyOutputBufs;       // 0xa9
+        uint8_t pad_aa[6];                // 0xaa
+        uint8_t mTimestamp[8];            // 0xb0
+        CameraMetadata* mMetadata;        // 0xb8
+        void* mInputBufList;              // 0xbc
+        // 0xc0 的 outputBufList 以位移存取：宣告成員會使類別大小變為 0xc4，改變 isValid 的最佳化結果（基準為 0xc0）。
+        // 欄位：0xa4 frameNum、0xa8 旗標、0xa9 hasOnlyOutputBufs、0xb0 timestamp、0xb8 metadata、0xbc inputBufList、0xc0 outputBufList
     };
 
     class Debug : public excalibur::CompBase::DebugBase {
@@ -157,6 +189,37 @@ public:
     static excalibur::CompBase::CmdFuncItem CMD_FUNC_ITEMS[];
     static excalibur::CompBase::PortFuncItem PORT_FUNC_ITEMS[];
     static excalibur::CompBase::ConfigFuncItem CONFIG_FUNC_ITEMS[];
+
+    // 佈局（大小未還原）。偏移皆取自原廠反組譯。
+    uint8_t pad_0000[0x764];
+    uint32_t* unk_0764;                       // 0x764：指向 uint32，onInit 會讀取其值存入 unk_7c60
+    uint8_t pad_0768[0x810 - 0x768];          // 0x768 ~ 0x80f：尚未還原
+    uint8_t mRequestMutexStorage[0x88];       // 0x810：excal_pal::Mutex（getRequestCount 以其上鎖）
+    uint8_t pad_0898[0xacc - 0x898];          // 0x898 ~ 0xacb：尚未還原
+    uint32_t mPendingQSize;                   // 0xacc：待處理請求佇列大小
+    uint8_t pad_0ad0[0xb68 - 0xad0];          // 0xad0 ~ 0xb67：尚未還原
+    uint32_t mProgressQSize;                  // 0xb68：處理中請求佇列大小
+    uint8_t pad_0b6c[0x7c48 - 0xb6c];         // 0xb6c ~ 0x7c47：尚未還原
+    void* mCleanupObjs[6];                    // 0x7c48：onDeinit 逐一以 vslot 4 釋放後清空
+    uint32_t unk_7c60;                        // 0x7c60：onInit 寫入，用途未還原
 };
+
+static_assert(offsetof(ReqClient3::CapReq, mFrameNum) == 0xa4, "CapReq::mFrameNum");
+static_assert(offsetof(ReqClient3::CapReq, mMetadata) == 0xac, "CapReq::mMetadata");
+static_assert(offsetof(ReqClient3::CapReq, mInputBufs) == 0xb0, "CapReq::mInputBufs");
+static_assert(offsetof(ReqClient3::CapReq, mOutputBufs) == 0x14c, "CapReq::mOutputBufs");
+static_assert(offsetof(ReqClient3::CapReq, mReq) == 0x1e8, "CapReq::mReq");
+static_assert(offsetof(ReqClient3::CapReq, mAfTrigger) == 0x1ec, "CapReq::mAfTrigger");
+static_assert(offsetof(ReqClient3::CapReq, mAeTrigger) == 0x1f0, "CapReq::mAeTrigger");
+static_assert(offsetof(ReqClient3::CapReq, mNormalSnapshot) == 0x1f4, "CapReq::mNormalSnapshot");
+static_assert(offsetof(ReqClient3::CapReq, mResultNotified) == 0x1f5, "CapReq::mResultNotified");
+static_assert(offsetof(ReqClient3::CapReq, mFinalAeMode) == 0x1f8, "CapReq::mFinalAeMode");
+static_assert(offsetof(ReqClient3::CapReq, mStaticMetadata) == 0x20c, "CapReq::mStaticMetadata");
+static_assert(offsetof(ReqClient3, unk_0764) == 0x764, "ReqClient3::unk_0764");
+static_assert(offsetof(ReqClient3, mRequestMutexStorage) == 0x810, "ReqClient3::mRequestMutexStorage");
+static_assert(offsetof(ReqClient3, mPendingQSize) == 0xacc, "ReqClient3::mPendingQSize");
+static_assert(offsetof(ReqClient3, mProgressQSize) == 0xb68, "ReqClient3::mProgressQSize");
+static_assert(offsetof(ReqClient3, mCleanupObjs) == 0x7c48, "ReqClient3::mCleanupObjs");
+static_assert(offsetof(ReqClient3, unk_7c60) == 0x7c60, "ReqClient3::unk_7c60");
 
 }  // namespace camerahal

@@ -3,6 +3,8 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
 
 namespace {
 
@@ -26,7 +28,7 @@ inline T vslot(void* object, uint32_t offset) {
 }
 
 inline void* loggerOf(void* self) {
-    return vslot<void* (*)(void*)>(self, 0x1c)(self);
+    return excalibur::asObject(self)->getLogger();
 }
 
 // 依 ImageSize 與模式選出解析度門檻表索引，再向基底類別取得內插比例。
@@ -42,12 +44,8 @@ extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
 void PAL_MemSet(void*, int, uint32_t);
 void PAL_MemCopy(void*, const void*, uint32_t);
-float bayerBaseGetWeightOffset(void* self, uint32_t width, uint32_t height, uint32_t type)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase15getWeightOffsetENS_9ImageSizeENS_26HalCtrl_PlatformWeightTypeE");
 ResoInterp bayerBaseGetResoInterpRatio(uint32_t iq0, uint32_t iq1, uint32_t value, const void* table, uint32_t scale)
     __asm__("_ZN9excalibur20CammwCameraBayerBase18getResoInterpRatioENS0_11IqOperationEjPKNS_35HalCtrl_PlatformNreeResoTableThreshEj");
-float bayerBaseInterpolateResoValue(float lower, float upper, float ratio)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase20interpolateResoValueEfff");
 }
 
 namespace {
@@ -72,26 +70,28 @@ inline void logInvalidMode(void* self, uint32_t modeOffset, int line, const char
         return;
     }
     void* enabled = loggerOf(self);
-    if (vslot<int (*)(void*, uint32_t, uint32_t)>(enabled, 8)(enabled, 1, 0) == 0) {
+    if (excalibur::asLogger(enabled)->isLogEnabled(1, 0) == 0) {
         return;
     }
     void* first = loggerOf(self);
-    void* a = vslot<void* (*)(void*, uint32_t)>(first, 0x14)(first, 0);
+    const char* a = excalibur::asLogger(first)->getModuleName(0);
     void* second = loggerOf(self);
-    void* b = vslot<void* (*)(void*)>(second, 0xc)(second);
+    const char* b = excalibur::asLogger(second)->getLogName();
     void* third = loggerOf(self);
-    const uint32_t c = vslot<uint32_t (*)(void*)>(third, 0x10)(third);
+    const uint32_t c = excalibur::asLogger(third)->getInstanceId();
     PAL_LogPrint(kFile, line, 0x200, 1, prefixed, a, b, c, at<uint32_t>(self, modeOffset));
 }
 
 }  // namespace
 
 // ---- CammwCameraBayerPlatform::updateTemporalNoiseReduction(IqOperation, ImageSize)（0x49874）----
-extern "C" void bayerPlatformUpdateTemporalNoiseReduction(void* self, uint32_t iq0, uint32_t iq1, uint32_t width,
-                                                          uint32_t height)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform28updateTemporalNoiseReductionENS_20CammwCameraBayerBase11IqOperationENS_9ImageSizeE");
-extern "C" void bayerPlatformUpdateTemporalNoiseReduction(void* self, uint32_t iq0, uint32_t iq1, uint32_t width,
-                                                          uint32_t height) {
+void excalibur::CammwCameraBayerPlatform::updateTemporalNoiseReduction(CammwCameraBayerBase::IqOperation iq0Arg, ImageSize widthArg) {
+    void* self = this;
+    (void)self;
+    uint32_t iq0 = iq0Arg.word0;
+    uint32_t iq1 = iq0Arg.word1;
+    uint32_t width = widthArg.width;
+    uint32_t height = widthArg.height;
     if ((iq0 & 0xff) != 0) {
         const ResoInterp r = resoRatio(self, iq0, iq1, width, height);
         F(self)->temporalNoiseReductionReso.resolution = F(self)->f_b5c;
@@ -101,11 +101,11 @@ extern "C" void bayerPlatformUpdateTemporalNoiseReduction(void* self, uint32_t i
         const uint32_t lo = 0xf2750 + r.lower * 0xd0;
         const uint32_t hi = 0xf2750 + r.upper * 0xd0;
         const auto blend = [&](uint32_t offset) {
-            return bayerBaseInterpolateResoValue(at<float>(self, lo + offset), at<float>(self, hi + offset), r.ratio);
+            return excalibur::CammwCameraBayerBase::interpolateResoValue(at<float>(self, lo + offset), at<float>(self, hi + offset), r.ratio);
         };
         F(self)->pprocCfg.tnrTable[0] = blend(0);
         for (uint32_t i = 1; i != 0x18; ++i) {
-            at<float>(self, 0x105580 + i * 4) = blend(i * 4);
+            F(self)->pprocCfg.tnrTable[i] = blend(i * 4);
         }
         for (uint32_t i = 0; i != 4; ++i) {
             for (uint32_t k = 0; k != 6; ++k) {
@@ -114,7 +114,7 @@ extern "C" void bayerPlatformUpdateTemporalNoiseReduction(void* self, uint32_t i
             }
         }
         for (uint32_t o = 0xc0; o != 0xd0; o += 4) {
-            at<float>(self, 0x105580 + o) = blend(o);
+            F(self)->pprocCfg.tnrTable[o / 4] = blend(o);
         }
     }
     F(self)->pprocCfg.temporalNoiseReductionUpdated = 1;
@@ -124,6 +124,7 @@ extern "C" void bayerPlatformUpdateTemporalNoiseReduction(void* self, uint32_t i
 }
 
 // ---- CammwCameraBayerPlatform::updatePostNoiseReduction(IqOperation, ImageSize)（0x48770）----
+// 改成成員函式後，Soong 旗標（含 -g）下暫存器配置不同，保留自由函式寫法
 extern "C" void bayerPlatformUpdatePostNoiseReduction(void* self, uint32_t iq0, uint32_t iq1, uint32_t width,
                                                       uint32_t height)
     __asm__("_ZN9excalibur24CammwCameraBayerPlatform24updatePostNoiseReductionENS_20CammwCameraBayerBase11IqOperationENS_9ImageSizeE");
@@ -139,12 +140,11 @@ extern "C" void bayerPlatformUpdatePostNoiseReduction(void* self, uint32_t iq0, 
             const uint32_t lo = 0x94e74 + r.lower * 0x270;
             const uint32_t hi = 0x94e74 + r.upper * 0x270;
             for (uint32_t i = 0; i != 4; ++i) {
-                at<uint8_t>(self, 0x10530c + i) = at<uint8_t>(self, lo - 4 + i);
-                at<uint8_t>(self, 0x105310 + i) = at<uint8_t>(self, lo + i);
+                F(self)->pprocCfg.pnrBytesA[i] = at<uint8_t>(self, lo - 4 + i);
+                F(self)->pprocCfg.pnrBytesB[i] = at<uint8_t>(self, lo + i);
             }
             const auto blend = [&](uint32_t offset) {
-                return bayerBaseInterpolateResoValue(at<float>(self, lo + offset), at<float>(self, hi + offset),
-                                                     r.ratio);
+                return excalibur::CammwCameraBayerBase::interpolateResoValue(at<float>(self, lo + offset), at<float>(self, hi + offset), r.ratio);
             };
             for (uint32_t i = 0; i != 6; ++i) {
                 static constexpr uint32_t kRows[7] = {0x00, 0x18, 0x30, 0x48, 0x60, 0x98, 0xb0};
@@ -159,7 +159,7 @@ extern "C" void bayerPlatformUpdatePostNoiseReduction(void* self, uint32_t iq0, 
                 at<uint32_t>(self, 0x1053dc + i * 4) = at<uint32_t>(self, lo + 0xcc + i * 4);
                 at<uint32_t>(self, 0x1053ec + i * 4) = at<uint32_t>(self, lo + 0xdc + i * 4);
                 at<uint8_t>(self, 0x1053fc + i) = at<uint8_t>(self, lo + 0xec + i);
-                at<uint8_t>(self, 0x105400 + i) = at<uint8_t>(self, lo + 0xf0 + i);
+                F(self)->pprocCfg.pnrBytesD[i] = at<uint8_t>(self, lo + 0xf0 + i);
             }
             for (uint32_t i = 0; i != 0x21; ++i) {
                 at<float>(self, 0x105404 + i * 4) = blend(0xf4 + i * 4);
@@ -168,12 +168,12 @@ extern "C" void bayerPlatformUpdatePostNoiseReduction(void* self, uint32_t iq0, 
             for (uint32_t i = 0; i != 4; ++i) {
                 at<float>(self, 0x10550c + i * 4) = blend(0x1fc + i * 4);
                 at<float>(self, 0x10551c + i * 4) = blend(0x20c + i * 4);
-                at<float>(self, 0x10552c + i * 4) = blend(0x21c + i * 4);
-                at<float>(self, 0x10553c + i * 4) = blend(0x22c + i * 4);
+                F(self)->pprocCfg.pnrTable7[i] = blend(0x21c + i * 4);
+                F(self)->pprocCfg.pnrTable8[i] = blend(0x22c + i * 4);
             }
             for (uint32_t i = 0; i != 4; ++i) {
-                at<uint32_t>(self, 0x10554c + i * 4) = at<uint32_t>(self, lo + 0x23c + i * 4);
-                at<uint32_t>(self, 0x10555c + i * 4) = at<uint32_t>(self, lo + 0x24c + i * 4);
+                F(self)->pprocCfg.pnrWordsC[i] = at<uint32_t>(self, lo + 0x23c + i * 4);
+                F(self)->pprocCfg.pnrWordsD[i] = at<uint32_t>(self, lo + 0x24c + i * 4);
                 at<float>(self, 0x10556c + i * 4) = blend(0x25c + i * 4);
             }
         } else if (F(self)->nrMode == 0) {
@@ -215,15 +215,17 @@ extern "C" void bayerPlatformUpdatePostNoiseReduction(void* self, uint32_t iq0, 
 }
 
 // ---- CammwCameraBayerPlatform::updateEdgeEnhancement(IqOperation, ImageSize)（0x48dac）----
-extern "C" void bayerPlatformUpdateEdgeEnhancement(void* self, uint32_t iq0, uint32_t iq1, uint32_t width,
-                                                   uint32_t height)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform21updateEdgeEnhancementENS_20CammwCameraBayerBase11IqOperationENS_9ImageSizeE");
-extern "C" void bayerPlatformUpdateEdgeEnhancement(void* self, uint32_t iq0, uint32_t iq1, uint32_t width,
-                                                   uint32_t height) {
+void excalibur::CammwCameraBayerPlatform::updateEdgeEnhancement(CammwCameraBayerBase::IqOperation iq0Arg, ImageSize widthArg) {
+    void* self = this;
+    (void)self;
+    uint32_t iq0 = iq0Arg.word0;
+    uint32_t iq1 = iq0Arg.word1;
+    uint32_t width = widthArg.width;
+    uint32_t height = widthArg.height;
     if ((iq0 & 0xff) != 0) {
         if (F(self)->eeMode - 1 < 2) {
-            const float weight0 = bayerBaseGetWeightOffset(self, width, height, 0);
-            const float weight1 = bayerBaseGetWeightOffset(self, width, height, 1);
+            const float weight0 = static_cast<excalibur::CammwCameraBayerBase*>(self)->getWeightOffset(excalibur::ImageSize{width, height}, static_cast<excalibur::HalCtrl_PlatformWeightType>(0));
+            const float weight1 = static_cast<excalibur::CammwCameraBayerBase*>(self)->getWeightOffset(excalibur::ImageSize{width, height}, static_cast<excalibur::HalCtrl_PlatformWeightType>(1));
             const ResoInterp r = resoRatio(self, iq0, iq1, width, height);
             F(self)->edgeEnhancementReso.resolution = F(self)->f_b5c;
             F(self)->edgeEnhancementReso.lower = r.lower;
@@ -232,17 +234,13 @@ extern "C" void bayerPlatformUpdateEdgeEnhancement(void* self, uint32_t iq0, uin
             const uint32_t lo = 0xa4230 + r.lower * 0xae4;
             const uint32_t hi = 0xa4230 + r.upper * 0xae4;
             const auto blend = [&](uint32_t o) {
-                return bayerBaseInterpolateResoValue(at<float>(self, lo + o), at<float>(self, hi + o), r.ratio);
+                return excalibur::CammwCameraBayerBase::interpolateResoValue(at<float>(self, lo + o), at<float>(self, hi + o), r.ratio);
             };
             const auto blendS = [&](uint32_t o) {
-                return static_cast<int32_t>(bayerBaseInterpolateResoValue(
-                    static_cast<float>(at<int32_t>(self, lo + o)), static_cast<float>(at<int32_t>(self, hi + o)),
-                    r.ratio));
+                return static_cast<int32_t>(excalibur::CammwCameraBayerBase::interpolateResoValue(static_cast<float>(at<int32_t>(self, lo + o)), static_cast<float>(at<int32_t>(self, hi + o)), r.ratio));
             };
             const auto blendU = [&](uint32_t o) {
-                return static_cast<uint32_t>(bayerBaseInterpolateResoValue(
-                    static_cast<float>(at<uint32_t>(self, lo + o)), static_cast<float>(at<uint32_t>(self, hi + o)),
-                    r.ratio));
+                return static_cast<uint32_t>(excalibur::CammwCameraBayerBase::interpolateResoValue(static_cast<float>(at<uint32_t>(self, lo + o)), static_cast<float>(at<uint32_t>(self, hi + o)), r.ratio));
             };
             F(self)->pprocCfg.eeF08 = at<uint32_t>(self, lo);
             F(self)->pprocCfg.eeF0c = at<uint32_t>(self, lo + 4);
@@ -265,7 +263,7 @@ extern "C" void bayerPlatformUpdateEdgeEnhancement(void* self, uint32_t iq0, uin
                 at<float>(self, 0x104a8c + i * 4) = blend(0x268 + i * 4);
                 at<uint32_t>(self, 0x104b8c + i * 4) = blendU(0x368 + i * 4);
                 at<float>(self, 0x104c8c + i * 4) = weight0 * blend(0x468 + i * 4);
-                at<float>(self, 0x1051cc + i * 4) = weight1 * blend(0x9a8 + i * 4);
+                F(self)->pprocCfg.eeTableF[i] = weight1 * blend(0x9a8 + i * 4);
             }
             for (uint32_t i = 0; i != 0x100; ++i) {
                 at<float>(self, 0x104d8c + i * 4) = blend(0x568 + i * 4);
@@ -283,12 +281,12 @@ extern "C" void bayerPlatformUpdateEdgeEnhancement(void* self, uint32_t iq0, uin
             F(self)->pprocCfg.eeF0x1051b4 = blendU(0x990);
             F(self)->pprocCfg.eeF0x1051b8 = blend(0x994);
             F(self)->pprocCfg.eeF0x1051bc = blendU(0x998);
-            at<uint8_t>(self, 0x1051c0) = at<uint8_t>(self, lo + 0x99c);
+            F(self)->pprocCfg.eeF0x1051c0 = at<uint8_t>(self, lo + 0x99c);
             F(self)->pprocCfg.eeF0x1051c4 = blend(0x9a0);
             F(self)->pprocCfg.eeF0x1051c8 = blend(0x9a4);
             for (uint32_t i = 0; i != 4; ++i) {
                 at<float>(self, 0x1052cc + i * 4) = blend(0xaa8 + i * 4);
-                at<float>(self, 0x1052dc + i * 4) = blend(0xab8 + i * 4);
+                F(self)->pprocCfg.eeTableH[i] = blend(0xab8 + i * 4);
                 at<float>(self, 0x1052ec + i * 4) = blend(0xac8 + i * 4);
             }
             F(self)->pprocCfg.eeF0x1052fc = at<uint32_t>(self, lo + 0xad8);

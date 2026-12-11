@@ -3,10 +3,11 @@
 #include <stdint.h>
 
 #include "../include/cammw_camera_base_layout.h"
+#include "../include/excal_vtbl.h"
+#include "../include/excal_param_a.h"
 
 // 外部函式（本檔只宣告）。
 extern "C" int cammw_camera_set_config(void*, void*);
-extern "C" int cammwUtilConvertErr(int) __asm__("_ZN9excalibur9CammwUtil7convertE11cammw_err_t");
 
 namespace {
 
@@ -48,36 +49,33 @@ extern "C" int cammwCameraOnSetSensorPdStatsCtrlData(void* self, uint32_t w0, ui
         S[i] = stk[i - 3];
     }
 
-    uint8_t cfg[0x238];
-    at<uint32_t>(cfg, 0x00) = 7;
-    at<uint32_t>(cfg, 0x04) = F(self)->devConfigSeqWords[0];
-    at<uint32_t>(cfg, 0x08) = S[1];
-    at<uint32_t>(cfg, 0x0c) = S[2];
-    at<uint32_t>(cfg, 0x10) = S[3];
-    at<uint32_t>(cfg, 0x14) = S[4];
-    at<uint32_t>(cfg, 0x18) = S[5];
-    at<uint32_t>(cfg, 0x1c) = (S[6] == 1) ? 1 : 0;
-    at<uint32_t>(cfg, 0x20) = S[7];
-    at<uint32_t>(cfg, 0x24) = S[8];
-    at<uint32_t>(cfg, 0x28) = S[9];
-    // 陣列：筆數 S[9]，每筆 16 位元組，來源自 S[40]，目的 cfg+0x2c 起。
-    for (uint32_t i = 0; i < S[9]; ++i) {
-        uint32_t src = 10 + 4 * i;
-        uint32_t dst = 0x2c + 16 * i;
-        at<uint32_t>(cfg, dst + 0) = S[src + 0];
-        at<uint32_t>(cfg, dst + 4) = S[src + 1];
-        at<uint32_t>(cfg, dst + 8) = S[src + 2];
-        at<uint32_t>(cfg, dst + 12) = S[src + 3];
+    excalibur_layout::CammwSetConfigFocusStatsFields cfg;
+    const auto* const data = reinterpret_cast<const excalibur_layout::HwFocusStatsCtrlDataFields*>(S);
+    cfg.code = 7;
+    cfg.seq = F(self)->devConfigSeqWords[0];
+    cfg.unk_8 = data->unk_4;
+    cfg.unk_c = data->unk_8;
+    cfg.unk_10 = data->unk_c;
+    cfg.unk_14 = data->unk_10;
+    cfg.unk_18 = data->unk_14;
+    cfg.modeIsOne = (data->mode == 1) ? 1 : 0;
+    cfg.unk_20 = data->unk_1c;
+    cfg.unk_24 = data->unk_20;
+    cfg.count = data->count;
+    for (uint32_t i = 0; i < data->count; ++i) {
+        cfg.regions[i].word[0] = data->regions[i].word[0];
+        cfg.regions[i].word[1] = data->regions[i].word[1];
+        cfg.regions[i].word[2] = data->regions[i].word[2];
+        cfg.regions[i].word[3] = data->regions[i].word[3];
     }
-    at<uint8_t>(cfg, 0x22c) = static_cast<uint8_t>(S[138]);
-    at<uint32_t>(cfg, 0x230) = S[139];
-    at<uint32_t>(cfg, 0x234) = S[140];
+    cfg.unk_22c = static_cast<uint8_t>(data->unk_228Word);
+    cfg.unk_230 = data->unk_22c;
+    cfg.unk_234 = data->unk_230;
 
-    int r = cammwUtilConvertErr(cammw_camera_set_config(F(self)->cammwCamera, cfg));
+    int r = excalibur::CammwUtil::convert(static_cast<cammw_err_t>(cammw_camera_set_config(F(self)->cammwCamera, &cfg)));
     if (r >= 0) {
         using Fn = int (*)(void*, void*, uint32_t, uint32_t, void*);
-        r = vslot<Fn>(self, 0xa4)(self, &F(self)->ctrlDataLists[2],
-                                  F(self)->devConfigSeqWords[0], 0x234, S);
+        r = excalibur::asCamera(self)->setConfigItem(&F(self)->ctrlDataLists[2], F(self)->devConfigSeqWords[0], 0x234, S);
     }
     return r;
 }

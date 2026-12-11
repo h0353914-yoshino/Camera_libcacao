@@ -1,5 +1,9 @@
 #include <stdint.h>
 #include <stddef.h>
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
+#include "../include/excal_param_a.h"
+#include "../include/hal_ctrl_layout.h"
 // HalCtrl 第 29 批第 3 包的 openCammwPorts 還原（原廠 poplar 版 libexcal_hal_ctrl_plugin.so，Thumb-2）。
 // 寫法同 excal_batch6_pack07.cpp：extern "C" + __asm__ 指定原廠 mangled 名稱，以位元組偏移直接存取，不宣告類別。
 extern "C" {
@@ -13,6 +17,11 @@ namespace {
 template <typename T>
 inline T& b29At(void* object, uint32_t offset) {
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(object) + offset);
+}
+
+// HalCtrl 物件的具名欄位（hal_ctrl_layout.h）。
+__attribute__((always_inline)) inline excalibur_layout::HalCtrlFields* hc(void* self) {
+    return static_cast<excalibur_layout::HalCtrlFields*>(self);
 }
 
 constexpr const char* kPalFile = "vendor/semc/system/caladbolg/excalibur/hal_ctrl/../../pal/pal_cpp.h";
@@ -78,9 +87,6 @@ struct B27p7BufInfo {
 extern "C" {
 extern void* const b27p7BufArrayVtable[] __asm__("_ZTVN9excal_pal5ArrayIPN9excalibur8ImageBufEEE");
 void b27p7GetCaps(void*) __asm__("cammw_camera_get_caps");
-uint8_t* b27p7GetPort(void*, uint32_t) __asm__("_ZN9excalibur8CompBase7getPortEj");
-int b27p7GetRegisteredBufs(void*, void*) __asm__("_ZN9excalibur12CompPortBase17getRegisteredBufsEPN9excal_pal5ArrayIPNS_8ImageBufEEE");
-uint32_t b27p7Convert(uint32_t) __asm__("_ZN9excalibur7HalCtrl7convertEj");
 int b27p7OpenPort(void*, uint32_t, uint32_t, B27p7BufInfo)
     __asm__("_ZN9excalibur15CammwCameraBase8openPortENS_18CammwCamera_PortIdEjNS0_7BufInfoE");
 uint32_t b27p7GetBufNum(void*, uint32_t) __asm__("_ZN9excalibur15CammwCameraBase9getBufNumENS_18CammwCamera_PortIdE");
@@ -113,31 +119,31 @@ inline bool wantsPort(uint8_t* self, uint32_t index, int mode) {
         case 0x23:
         case 0x24:
         case 0x25: {
-            uint8_t* const port = b27p7GetPort(self, index);
-            return mode == 0 && b29At<uint8_t>(port, 0xa8) != 0;
+            uint8_t* const port = reinterpret_cast<uint8_t*>(reinterpret_cast<excalibur::CompBase*>(self)->getPort(index));
+            return mode == 0 && excalibur_layout::asCompPortState(port)->opened != 0;
         }
         case 0x18:
         case 0x19:
         case 0x1c:
         case 0x1d: {
-            uint8_t* const port = b27p7GetPort(self, index);
-            return mode == 1 && b29At<uint8_t>(port, 0xa8) != 0;
+            uint8_t* const port = reinterpret_cast<uint8_t*>(reinterpret_cast<excalibur::CompBase*>(self)->getPort(index));
+            return mode == 1 && excalibur_layout::asCompPortState(port)->opened != 0;
         }
         case 0x1e:
         case 0x1f: {
-            uint8_t* port = b27p7GetPort(self, index);
-            if (mode == 1 && b29At<uint8_t>(port, 0xa8) != 0) {
+            uint8_t* port = reinterpret_cast<uint8_t*>(reinterpret_cast<excalibur::CompBase*>(self)->getPort(index));
+            if (mode == 1 && excalibur_layout::asCompPortState(port)->opened != 0) {
                 return true;
             }
-            port = b27p7GetPort(self, index);
-            return mode == 0 && b29At<uint8_t>(port, 0xa8) != 0;
+            port = reinterpret_cast<uint8_t*>(reinterpret_cast<excalibur::CompBase*>(self)->getPort(index));
+            return mode == 0 && excalibur_layout::asCompPortState(port)->opened != 0;
         }
         case 0x22: {
-            uint8_t* const port = b27p7GetPort(self, 0x22);
-            if (mode != 0 || b29At<uint8_t>(port, 0xa8) == 0) {
+            uint8_t* const port = reinterpret_cast<uint8_t*>(reinterpret_cast<excalibur::CompBase*>(self)->getPort(0x22));
+            if (mode != 0 || excalibur_layout::asCompPortState(port)->opened == 0) {
                 return false;
             }
-            return b29At<uint8_t>(b29At<uint8_t*>(self, 0x232c), 0x2999) != 0;
+            return excalibur_layout::asCamDevInfo(hc(self)->devInfo)->unk_2999 != 0;
         }
         default:
             return false;
@@ -149,20 +155,22 @@ inline void* firstBuf(B29Array* bufs) {
 }
 
 inline void* nextPortBuf(uint8_t* self, uint32_t index) {
-    uint8_t* const port = b27p7GetPort(self, index);
-    return vslot<void* (*)(void*, int)>(port, 0x24)(port, 1);
+    uint8_t* const port = reinterpret_cast<uint8_t*>(reinterpret_cast<excalibur::CompBase*>(self)->getPort(index));
+    return excalibur::asPort(port)->getBuffer(1);
 }
 
 inline uint32_t splitPort(uint8_t* self, B29Array* bufs) {
-    const uint32_t queued = b27p7GetBufNum(b29At<void*>(self, 0x21f0), 8);
+    const uint32_t queued = static_cast<excalibur::CammwCameraBase*>(hc(self)->camera)->getBufNum(static_cast<excalibur::CammwCamera_PortId>(8));
     return queued < (bufs->size >> 1) ? 8 : 0x13;
 }
 
 }  // namespace
 
 // ---- HalCtrl::openCammwPorts(HalCtrl::Mode)（0x24604）----
-extern "C" int b27p7OpenCammwPorts(uint8_t*, int) __asm__("_ZN9excalibur7HalCtrl14openCammwPortsENS0_4ModeE");
-extern "C" int b27p7OpenCammwPorts(uint8_t* self, int mode) {
+int excalibur::HalCtrl::openCammwPorts(HalCtrl::Mode modeArg) {
+    uint8_t* self = reinterpret_cast<uint8_t*>(this);
+    (void)self;
+    int mode = (int)modeArg;
     alignas(8) uint8_t caps[0x5354];  // cammw_camera_get_caps 寫入 0x5354 位元組
     int result = 0;
     for (uint32_t index = 0; index < 0x26; ++index) {
@@ -174,63 +182,63 @@ extern "C" int b27p7OpenCammwPorts(uint8_t* self, int mode) {
         B29Array bufs;
         constructArray(&bufs, b27p7BufArrayVtable);
         if (result >= 0) {
-            result = b27p7GetRegisteredBufs(b27p7GetPort(self, index), &bufs);
+            result = reinterpret_cast<excalibur::CompPortBase*>(reinterpret_cast<uint8_t*>(reinterpret_cast<excalibur::CompBase*>(self)->getPort(index)))->getRegisteredBufs(reinterpret_cast<excal_pal::Array<excalibur::ImageBuf*>*>(&bufs));
             if (result >= 0) {
                 B27p7BufInfo info;
                 void* buf = firstBuf(&bufs);
-                info.format = vslot<uint32_t (*)(void*)>(buf, 0x2c)(buf);
+                info.format = excalibur::asImageBuf(buf)->getImageFormat();
                 buf = firstBuf(&bufs);
-                const B27p7Pair size = vslot<B27p7Pair (*)(void*)>(buf, 0x24)(buf);
-                info.width = size.first;
-                info.height = size.second;
+                const excalibur::ImageSize size = excalibur::asImageBuf(buf)->getImageSize();
+                info.width = size.width;
+                info.height = size.height;
                 buf = firstBuf(&bufs);
-                info.extent[0] = vslot<B27p7Pair (*)(void*)>(buf, 0x28)(buf).first;
+                info.extent[0] = excalibur::asImageBuf(buf)->getAlignedImageSize().width;
                 buf = firstBuf(&bufs);
-                info.extent[1] = vslot<B27p7Pair (*)(void*)>(buf, 0x28)(buf).second;
+                info.extent[1] = excalibur::asImageBuf(buf)->getAlignedImageSize().height;
                 buf = firstBuf(&bufs);
                 for (uint32_t plane = 0; plane < 3; ++plane) {
-                    info.plane[plane] = vslot<uint32_t (*)(void*, uint32_t)>(buf, 0x60)(buf, plane);
+                    info.plane[plane] = excalibur::asImageBuf(buf)->getDataOffset(plane);
                     buf = firstBuf(&bufs);
                 }
-                info.dataSpace = vslot<uint32_t (*)(void*)>(buf, 0x68)(buf);
+                info.dataSpace = excalibur::asImageBuf(buf)->getDataSpace();
 
                 const uint32_t relative = (index + 0x7fffffe9U) & 0x7fffffff;
                 const bool fixed = relative < 8 && ((0x97U >> relative) & 1) != 0;
                 bool split = false;
                 const uint32_t count = fixed ? kBufferCounts[relative] : bufs.size;
                 if (!fixed && index == 0x23) {
-                    const bool dual = b29At<uint32_t>(caps, 0x10) > 1;
+                    const bool dual = excalibur_layout::asCammwCaps(caps)->camera[0].sensorCount > 1;
                     if (dual) {
-                        result = b27p7OpenPort(b29At<void*>(self, 0x21f0), 0x13, count, info);
+                        result = b27p7OpenPort(hc(self)->camera, 0x13, count, info);
                     }
                     if (!dual || result >= 0) {
-                        result = b27p7OpenPort(b29At<void*>(self, 0x21f0), 8, count, info);
+                        result = b27p7OpenPort(hc(self)->camera, 8, count, info);
                     }
                     split = true;
                 } else {
-                    void* const camera = b29At<void*>(self, 0x21f0);
-                    result = b27p7OpenPort(camera, b27p7Convert(index), count, info);
+                    void* const camera = hc(self)->camera;
+                    result = b27p7OpenPort(camera, excalibur::HalCtrl::convert(index), count, info);
                 }
                 if (result >= 0) {
-                    const uint32_t sensors = b29At<uint32_t>(caps, 0x10);
+                    const uint32_t sensors = excalibur_layout::asCammwCaps(caps)->camera[0].sensorCount;
                     void* queued = nextPortBuf(self, index);
                     if (sensors > 1 && split) {
                         while (queued != nullptr) {
                             const uint32_t id = splitPort(self, &bufs);
-                            b27p7QueueBuf(b29At<void*>(self, 0x21f0), id, queued);
+                            static_cast<excalibur::CammwCameraBase*>(hc(self)->camera)->queueBuf(static_cast<excalibur::CammwCamera_PortId>(id), static_cast<excalibur::ImageBuf*>(queued));
                             if (mode == 0) {
                                 const uint32_t again = splitPort(self, &bufs);
-                                b27p7RegisterBuf(b29At<void*>(self, 0x21f0), again, queued);
+                                static_cast<excalibur::CammwCameraBase*>(hc(self)->camera)->registerBuf(static_cast<excalibur::CammwCamera_PortId>(again), static_cast<excalibur::ImageBuf*>(queued));
                             }
                             queued = nextPortBuf(self, index);
                         }
                     } else {
                         while (queued != nullptr) {
-                            void* const camera = b29At<void*>(self, 0x21f0);
-                            const uint32_t id = b27p7Convert(index);
-                            b27p7QueueBuf(camera, id, queued);
+                            void* const camera = hc(self)->camera;
+                            const uint32_t id = excalibur::HalCtrl::convert(index);
+                            static_cast<excalibur::CammwCameraBase*>(camera)->queueBuf(static_cast<excalibur::CammwCamera_PortId>(id), static_cast<excalibur::ImageBuf*>(queued));
                             if (mode == 0) {
-                                b27p7RegisterBuf(b29At<void*>(self, 0x21f0), id, queued);
+                                static_cast<excalibur::CammwCameraBase*>(hc(self)->camera)->registerBuf(static_cast<excalibur::CammwCamera_PortId>(id), static_cast<excalibur::ImageBuf*>(queued));
                             }
                             queued = nextPortBuf(self, index);
                         }

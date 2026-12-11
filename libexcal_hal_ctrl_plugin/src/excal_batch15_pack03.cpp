@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
 
 extern "C" {
 void PAL_MemSet(void*, int, uint32_t);
@@ -23,14 +24,12 @@ inline T& at(void* base, uint32_t offset) {
 }  // namespace
 
 // ---- HalCtrl::Debug::onStop(void*)、~Debug 的 D1/D2（0x22298，bx lr）----
-extern "C" void halCtrlDebugOnStop(void*, void*)
-    __asm__("_ZN9excalibur7HalCtrl5Debug6onStopEPv");
 extern "C" void platformDebugDtorD1(void*)
     __asm__("_ZN9excalibur24CammwCameraBayerPlatform5DebugD1Ev");
 extern "C" void platformDebugDtorD2(void*)
     __asm__("_ZN9excalibur24CammwCameraBayerPlatform5DebugD2Ev");
 
-extern "C" void halCtrlDebugOnStop(void*, void*) {}
+void excalibur::HalCtrl::Debug::onStop(void*) {}
 
 extern "C" void platformDebugDtorD1(void*) {}
 extern "C" void platformDebugDtorD2(void*) {}
@@ -65,23 +64,24 @@ extern "C" void* platformDebugCtorC2(void* self, void* platform) {
 }
 
 // ---- setSuppressLevel1(float)（0x3532c）、setLscBlendRatio(float)（0x35330）----
-extern "C" void platformDebugSetSuppressLevel1(void* self, float v)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform5Debug17setSuppressLevel1Ef");
-extern "C" void platformDebugSetLscBlendRatio(void* self, float v)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform5Debug16setLscBlendRatioEf");
 
-extern "C" void platformDebugSetSuppressLevel1(void* self, float v) {
+void excalibur::CammwCameraBayerPlatform::Debug::setSuppressLevel1(float v) {
+    void* self = this;
+    (void)self;
     D(self)->suppressLevel1 = v;
 }
-extern "C" void platformDebugSetLscBlendRatio(void* self, float v) {
+void excalibur::CammwCameraBayerPlatform::Debug::setLscBlendRatio(float v) {
+    void* self = this;
+    (void)self;
     D(self)->lscBlendRatio = v;
 }
 
 // ---- setTintlessInput(const cammw_camera_vfe_lens_shading_correction_t*)（0x35334）----
-extern "C" void platformDebugSetTintlessInput(void* self, const void* src)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform5Debug16setTintlessInputEPK42cammw_camera_vfe_lens_shading_correction_t");
 
-extern "C" void platformDebugSetTintlessInput(void* self, const void* src) {
+void excalibur::CammwCameraBayerPlatform::Debug::setTintlessInput(const cammw_camera_vfe_lens_shading_correction_t* srcArg) {
+    void* self = this;
+    (void)self;
+    const void* src = (const void*)srcArg;
     if (src != nullptr) {
         aeabiMemcpy4(&D(self)->tintlessInput, src, 0xdd8);
     }

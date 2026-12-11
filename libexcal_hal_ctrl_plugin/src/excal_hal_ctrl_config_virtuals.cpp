@@ -1,4 +1,5 @@
 #include <stdint.h>
+#include "../include/excal_vtbl.h"
 
 namespace excalibur {
 
@@ -7,7 +8,6 @@ extern "C" void PAL_MemFreeEx(void*, uint32_t);
 extern "C" void PAL_MemCopy(void*, const void*, uint32_t);
 extern "C" void alignedCopy(void*, const void*, uint32_t) __asm__("__aeabi_memcpy4");
 extern "C" void* objectBaseDestroy(void*) __asm__("_ZN9excalibur10ObjectBaseD2Ev");
-extern "C" void objectBaseDump(void*, uint32_t) __asm__("_ZN9excalibur10ObjectBase4dumpEj");
 
 static void copyWords(uint8_t* destination, const uint8_t* source, uint32_t first, uint32_t last) {
     for (uint32_t offset = first; offset <= last; offset += 4) {
@@ -17,7 +17,6 @@ static void copyWords(uint8_t* destination, const uint8_t* source, uint32_t firs
 }
 
 using ConfigConstructor = void* (*)(uint8_t*);
-using ConfigCopy = void (*)(uint8_t*, const uint8_t*);
 
 static uint8_t* cloneConfig(const uint8_t* original, uint32_t size, ConfigConstructor construct) {
     static constexpr char kSource[] =
@@ -25,8 +24,7 @@ static uint8_t* cloneConfig(const uint8_t* original, uint32_t size, ConfigConstr
     auto* copy = static_cast<uint8_t*>(PAL_MemAllocEx(0, size, kSource, 0x339, 0));
     construct(copy);
     if (copy != nullptr) {
-        auto* table = *reinterpret_cast<const uintptr_t* const*>(copy);
-        reinterpret_cast<ConfigCopy>(table[10])(copy, original);
+        excalibur::asConfig(copy)->copy(const_cast<uint8_t*>(original));
     }
     return copy;
 }
@@ -145,7 +143,7 @@ extern "C" [[gnu::used, gnu::visibility("hidden")]] void configDelete(uint8_t* o
 }
 
 extern "C" [[gnu::used, gnu::visibility("hidden")]] void configDump(uint8_t* object, uint32_t flags) {
-    objectBaseDump(object, flags);
+    excalibur::asObject(object)->excalibur::ObjectBase::dump(flags);
 }
 
 extern "C" [[gnu::used, gnu::visibility("hidden")]] const char* configClassNameExposureCtrlConfig() {

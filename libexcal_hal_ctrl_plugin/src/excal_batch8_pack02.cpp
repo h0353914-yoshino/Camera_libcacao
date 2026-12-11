@@ -7,6 +7,9 @@
 #include <stdint.h>
 
 #include "../include/cammw_camera_base_layout.h"
+#include "../include/excal_param_b.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
 
 extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
@@ -15,8 +18,6 @@ void PAL_MemCopy(void*, const void*, uint32_t) __asm__("PAL_MemCopy");
 void PAL_MemFreeEx(void*, int) __asm__("PAL_MemFreeEx");
 void msgBaseConstruct(void*) __asm__("_ZN9excalibur7MsgBaseC2Ev");
 void msgBaseDestruct(void*) __asm__("_ZN9excalibur7MsgBaseD2Ev");
-void objectBaseRegisterClass(void*) __asm__("_ZN9excalibur10ObjectBase13registerClassEv");
-void compBaseNotifyEvent(void*, void*) __asm__("_ZN9excalibur8CompBase11notifyEventEPNS_11CompEvtBaseE");
 void autoLockCtor(void*, void*) __asm__("_ZN9excal_pal8AutoLockC1ERNS_5MutexE");
 void autoLockDtor(void*) __asm__("_ZN9excal_pal8AutoLockD1Ev");
 
@@ -46,8 +47,8 @@ inline excalibur_layout::CammwFlashFields* FF(void* p) {
     return static_cast<excalibur_layout::CammwFlashFields*>(p);
 }
 
-inline excalibur_layout::CammwLockListFields* LF(void* p) {
-    return static_cast<excalibur_layout::CammwLockListFields*>(p);
+inline excalibur_layout::PalLockListFields* LF(void* p) {
+    return static_cast<excalibur_layout::PalLockListFields*>(p);
 }
 
 inline excalibur_layout::CammwPtrArrayFields* AF(void* p) {
@@ -55,7 +56,7 @@ inline excalibur_layout::CammwPtrArrayFields* AF(void* p) {
 }
 
 inline void* halLogger(void* self) {
-    return vslot<void* (*)(void*)>(self, 0x1c)(self);
+    return excalibur::asObject(self)->getLogger();
 }
 
 // 進入／離開 log（取值順序同原廠：logger 空值檢查、tag 0x40 啟用檢查、vt14(0)、vt0c()、vt10()）。
@@ -66,24 +67,24 @@ void evtLog(void* self, uint32_t line, const char* plain, const char* prefixed) 
         return;
     }
     void* enabled = halLogger(self);
-    if (vslot<int (*)(void*, uint32_t, uint32_t)>(enabled, 8)(enabled, 0x40, 0) == 0) {
+    if (excalibur::asLogger(enabled)->isLogEnabled(0x40, 0) == 0) {
         return;
     }
     void* first = halLogger(self);
-    void* a = vslot<void* (*)(void*, uint32_t)>(first, 0x14)(first, 0);
+    const char* a = excalibur::asLogger(first)->getModuleName(0);
     void* second = halLogger(self);
-    void* b = vslot<void* (*)(void*)>(second, 0xc)(second);
+    const char* b = excalibur::asLogger(second)->getLogName();
     void* third = halLogger(self);
-    uint32_t c = vslot<uint32_t (*)(void*)>(third, 0x10)(third);
+    uint32_t c = excalibur::asLogger(third)->getInstanceId();
     PAL_LogPrint(kFile, line, 0x200, 0x40, prefixed, a, b, c);
 }
 
 // 事件建構（原廠順序）：MsgBase 建構、0xb0 清零、CompEvtBase vptr、registerClass。
 void evtOpen(void* ev) {
     msgBaseConstruct(ev);
-    at<uint32_t>(ev, 0xb0) = 0;
-    at<const uint8_t*>(ev, 0) = tableCompEvtBase + 8;
-    objectBaseRegisterClass(ev);
+    excalibur_param::asCompEvt(ev)->captureCount = 0;
+    excalibur_param::asCompEvt(ev)->base.vptr = tableCompEvtBase + 8;
+    static_cast<excalibur::ObjectBase*>(ev)->registerClass();
 }
 
 // ---- 無名內部函式 0x27530：Array<SettingPoolItem*>::operator[] 的索引與界外記錄 ----
@@ -96,7 +97,7 @@ void* poolArrayAt(void* arr, uint32_t index) {
         status = -0x66;
     }
     if (size != 0) {
-        void* data = at<void*>(arr, 8);
+        void* data = excalibur_param::asPtrArray(arr)->data;
         if (data != nullptr) {
             if (status < 0) return &AF(arr)->f_0c;
             return static_cast<uint8_t*>(data) + index * 4;
@@ -109,12 +110,12 @@ void* poolArrayAt(void* arr, uint32_t index) {
 // ---- 無名內部函式 0x27a18：PtrLockList 節點走訪（內層）----
 // out 為 Array<Node*>，count 為 0 時取 this+0x90；cb 為過濾函式（非 0 時回傳非 0 才收錄）。
 int32_t poolListWalk(void* self, uint32_t pos, void* cb, void* ud, uint32_t count, void* out) {
-    uint32_t cap = count == 0 ? LF(self)->count : count;
+    uint32_t cap = count == 0 ? LF(self)->list.count : count;
     if (out == nullptr) return -0x66;
-    vslot<void (*)(void*)>(out, 0xc)(out);
-    int32_t n = vslot<int32_t (*)(void*, uint32_t)>(out, 8)(out, cap);
+    excalibur::asPalArray(out)->free();
+    int32_t n = excalibur::asPalArray(out)->alloc(cap);
     if (n < 0) return n;
-    uint32_t total = LF(self)->count;
+    uint32_t total = LF(self)->list.count;
     if (total == 0) return 0;
 
     uint8_t* link = static_cast<uint8_t*>(self) + (pos == 0 ? 0x94 : 0x98);
@@ -124,7 +125,7 @@ int32_t poolListWalk(void* self, uint32_t pos, void* cb, void* ud, uint32_t coun
         bool take = true;
         if (cb != nullptr) {
             using CbFn = uint32_t (*)(void*, void*);
-            take = reinterpret_cast<CbFn>(cb)(at<void*>(node, 4), ud) != 0;
+            take = reinterpret_cast<CbFn>(cb)(excalibur_layout::asListNode(node)->value, ud) != 0;
         }
         if (take) {
             void* slot = poolArrayAt(out, stored);
@@ -157,22 +158,22 @@ int32_t poolListGet(void* self, uint32_t pos, void* cb, void* ud, uint32_t count
         } else if (n == 0) {
             ret = 0;
         } else {
-            vslot<void (*)(void*)>(out, 0xc)(out);
-            int32_t r8 = vslot<int32_t (*)(void*, uint32_t)>(out, 8)(out, static_cast<uint32_t>(n));
+            excalibur::asPalArray(out)->free();
+            int32_t r8 = excalibur::asPalArray(out)->alloc(static_cast<uint32_t>(n));
             if (r8 < 0) {
                 ret = r8;
             } else {
                 for (uint32_t i = 0; i < static_cast<uint32_t>(n); ++i) {
                     void* node = at<void*>(poolArrayAt(local, i), 0);
-                    at<void*>(poolArrayAt(out, i), 0) = at<void*>(node, 4);
+                    at<void*>(poolArrayAt(out, i), 0) = excalibur_layout::asListNode(node)->value;
                 }
                 ret = (r8 <= -1) ? r8 : n;
             }
         }
     }
     at<const uint8_t*>(local, 0) = tableSettingPoolArray + 8;
-    if (at<void*>(local, 8) != nullptr) {
-        PAL_MemFreeEx(at<void*>(local, 8), 0);
+    if (excalibur_param::asPtrArray(local)->data != nullptr) {
+        PAL_MemFreeEx(excalibur_param::asPtrArray(local)->data, 0);
         AF(local)->count = 0;
         at<uint32_t>(local, 8) = 0;
     }
@@ -184,16 +185,16 @@ int32_t poolListGet(void* self, uint32_t pos, void* cb, void* ud, uint32_t count
 
 // ---- notifyCaptureEndEvt(long long)（0x23fc0）----
 // long long 參數位於 r2:r3，寫入事件 0xb8。
-extern "C" void halCtrlNotifyCaptureEndEvt(void* self, int64_t value)
-    __asm__("_ZN9excalibur7HalCtrl19notifyCaptureEndEvtEx");
-extern "C" void halCtrlNotifyCaptureEndEvt(void* self, int64_t value) {
+void excalibur::HalCtrl::notifyCaptureEndEvt(int64_t value) {
+    void* self = this;
+    (void)self;
     evtLog(self, 0xf56, "+ HalCtrl::notifyCaptureEndEvt",
            "[%-4.4s] [%-15.15s %03u] + HalCtrl::notifyCaptureEndEvt");
     alignas(8) uint8_t ev[0xc0];
     evtOpen(ev);
-    at<int64_t>(ev, 0xb8) = value;
-    at<const uint8_t*>(ev, 0) = tableHalCtrlCaptureEndEvt + 8;
-    compBaseNotifyEvent(self, ev);
+    excalibur_param::asCompEvt(ev)->arg0.i64 = value;
+    excalibur_param::asCompEvt(ev)->base.vptr = tableHalCtrlCaptureEndEvt + 8;
+    reinterpret_cast<excalibur::CompBase*>(self)->notifyEvent(reinterpret_cast<excalibur::CompEvtBase*>(ev));
     evtLog(self, 0xf5a, "- HalCtrl::notifyCaptureEndEvt",
            "[%-4.4s] [%-15.15s %03u] - HalCtrl::notifyCaptureEndEvt");
     msgBaseDestruct(ev);
@@ -201,17 +202,19 @@ extern "C" void halCtrlNotifyCaptureEndEvt(void* self, int64_t value) {
 
 // ---- notifySuperSlowReadyEvt(PAL_Err_t, SuperSlowType)（0x2431c）----
 // r1 為錯誤碼（事件 0xb4），r2 為 SuperSlowType（事件 0xb8）。
-extern "C" void halCtrlNotifySuperSlowReadyEvt(void* self, uint32_t err, uint32_t type)
-    __asm__("_ZN9excalibur7HalCtrl23notifySuperSlowReadyEvtE9PAL_Err_tNS_13SuperSlowTypeE");
-extern "C" void halCtrlNotifySuperSlowReadyEvt(void* self, uint32_t err, uint32_t type) {
+void excalibur::HalCtrl::notifySuperSlowReadyEvt(PAL_Err_t errArg, SuperSlowType typeArg) {
+    void* self = this;
+    (void)self;
+    uint32_t err = (uint32_t)errArg;
+    uint32_t type = (uint32_t)typeArg;
     evtLog(self, 0xf74, "+ HalCtrl::notifySuperSlowReadyEvt",
            "[%-4.4s] [%-15.15s %03u] + HalCtrl::notifySuperSlowReadyEvt");
     alignas(8) uint8_t ev[0xc0];
     evtOpen(ev);
-    at<uint32_t>(ev, 0xb4) = err;
-    at<const uint8_t*>(ev, 0) = tableHalCtrlSuperSlowReadyEvt + 8;
-    at<uint32_t>(ev, 0xb8) = type;
-    compBaseNotifyEvent(self, ev);
+    excalibur_param::asCompEvt(ev)->code = err;
+    excalibur_param::asCompEvt(ev)->base.vptr = tableHalCtrlSuperSlowReadyEvt + 8;
+    excalibur_param::asCompEvt(ev)->arg0.u32[0] = type;
+    reinterpret_cast<excalibur::CompBase*>(self)->notifyEvent(reinterpret_cast<excalibur::CompEvtBase*>(ev));
     evtLog(self, 0xf79, "- HalCtrl::notifySuperSlowReadyEvt",
            "[%-4.4s] [%-15.15s %03u] - HalCtrl::notifySuperSlowReadyEvt");
     msgBaseDestruct(ev);
@@ -219,9 +222,9 @@ extern "C" void halCtrlNotifySuperSlowReadyEvt(void* self, uint32_t err, uint32_
 
 // ---- CammwFlash::appendConfigToPool(unsigned int, void*, long long)（0x26ef4）----
 // long long 參數以堆疊傳入（原廠自 sp+0x40 讀取）；回傳 0，或在 data 為空／未啟用時回傳 ~0x66。
-extern "C" int32_t halCtrlCammwFlashAppendConfigToPool(void* self, uint32_t id, void* data, int64_t v)
-    __asm__("_ZN9excalibur10CammwFlash18appendConfigToPoolEjPvx");
-extern "C" int32_t halCtrlCammwFlashAppendConfigToPool(void* self, uint32_t id, void* data, int64_t v) {
+int32_t excalibur::CammwFlash::appendConfigToPool(uint32_t id, void* data, int64_t v) {
+    void* self = this;
+    (void)self;
     if (data == nullptr || FF(self)->reqIdActive == 0) {
         return static_cast<int32_t>(~0x66u);
     }
@@ -261,8 +264,8 @@ extern "C" int32_t halCtrlCammwFlashAppendConfigToPool(void* self, uint32_t id, 
         }
     }
     at<const uint8_t*>(local, 0) = tableSettingPoolArray + 8;
-    if (at<void*>(local, 8) != nullptr) {
-        PAL_MemFreeEx(at<void*>(local, 8), 0);
+    if (excalibur_param::asPtrArray(local)->data != nullptr) {
+        PAL_MemFreeEx(excalibur_param::asPtrArray(local)->data, 0);
         AF(local)->count = 0;
         at<uint32_t>(local, 8) = 0;
     }

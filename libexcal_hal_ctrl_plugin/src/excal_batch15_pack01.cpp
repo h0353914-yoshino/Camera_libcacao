@@ -4,40 +4,45 @@
 #include <stdint.h>
 
 #include "excal_batch15_saveframe.h"
+#include "../include/excal_classes.h"
 
 using excal_batch15::modeName;
 using excal_batch15::saveFrame;
 using excal_batch15::SaveSpec;
 
 // ---- saveStreamingAFrame(ImageBuf*)（0x1d794）----
-extern "C" void halCtrlDebugSaveStreamingAFrame(void* self, void* img)
-    __asm__("_ZN9excalibur7HalCtrl5Debug19saveStreamingAFrameEPNS_8ImageBufE");
 
-extern "C" void halCtrlDebugSaveStreamingAFrame(void* self, void* img) {
+void excalibur::HalCtrl::Debug::saveStreamingAFrame(ImageBuf* imgArg) {
+    void* self = this;
+    (void)self;
+    void* img = (void*)imgArg;
     saveFrame(self, img, SaveSpec{0x22dc, 0x22e0, 0x22e8, 0xac, 0xb0, 0x22e4, 0xa8, "%s-%08d-strm-a-%d"});
 }
 
 // ---- saveStreamingBFrame(ImageBuf*)（0x1d8bc）----
-extern "C" void halCtrlDebugSaveStreamingBFrame(void* self, void* img)
-    __asm__("_ZN9excalibur7HalCtrl5Debug19saveStreamingBFrameEPNS_8ImageBufE");
 
-extern "C" void halCtrlDebugSaveStreamingBFrame(void* self, void* img) {
+void excalibur::HalCtrl::Debug::saveStreamingBFrame(ImageBuf* imgArg) {
+    void* self = this;
+    (void)self;
+    void* img = (void*)imgArg;
     saveFrame(self, img, SaveSpec{0x22ec, 0x22f0, 0x22f8, 0xb4, 0xb8, 0x22f4, 0xa8, "%s-%08d-strm-b-%d"});
 }
 
 // ---- saveSnapshotAFrame(ImageBuf*)（0x1d9cc）----
-extern "C" void halCtrlDebugSaveSnapshotAFrame(void* self, void* img)
-    __asm__("_ZN9excalibur7HalCtrl5Debug18saveSnapshotAFrameEPNS_8ImageBufE");
 
-extern "C" void halCtrlDebugSaveSnapshotAFrame(void* self, void* img) {
+void excalibur::HalCtrl::Debug::saveSnapshotAFrame(ImageBuf* imgArg) {
+    void* self = this;
+    (void)self;
+    void* img = (void*)imgArg;
     saveFrame(self, img, SaveSpec{0x22fc, 0x2300, 0x2304, 0xc0, 0, 0, 0xbc, "%s-%08d-snap-a-%d"});
 }
 
 // ---- saveSnapshotBFrame(ImageBuf*)（0x1dabc）----
-extern "C" void halCtrlDebugSaveSnapshotBFrame(void* self, void* img)
-    __asm__("_ZN9excalibur7HalCtrl5Debug18saveSnapshotBFrameEPNS_8ImageBufE");
 
-extern "C" void halCtrlDebugSaveSnapshotBFrame(void* self, void* img) {
+void excalibur::HalCtrl::Debug::saveSnapshotBFrame(ImageBuf* imgArg) {
+    void* self = this;
+    (void)self;
+    void* img = (void*)imgArg;
     saveFrame(self, img, SaveSpec{0x2308, 0x230c, 0x2310, 0xc4, 0, 0, 0xbc, "%s-%08d-snap-b-%d"});
 }
 

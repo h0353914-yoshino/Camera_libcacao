@@ -20,7 +20,12 @@ namespace excalibur {
 
 class ILogger;
 class Serial;
-struct CompInfo;
+// CompInfo 佈局（大小未還原）：portCount 位於 0xa4（CompInfoPrefix.portCount）。
+struct CompInfo {
+    uint8_t pad_0000[0xa4];  // 0x00 ~ 0xa3：尚未還原
+    uint32_t portCount;      // 0xa4
+};
+static_assert(offsetof(CompInfo, portCount) == 0xa4, "CompInfo::portCount");
 
 // 原廠 ObjectBase 沒有標頭：此處只保留 vtable 布局與 mLogger 位置，實作在原廠函式庫內（匯入符號）。
 class ObjectBase {

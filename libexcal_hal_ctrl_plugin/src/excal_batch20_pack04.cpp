@@ -2,20 +2,20 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
 
 extern "C" {
 struct ResolutionInterpolation { uint32_t lower; uint32_t upper; float ratio; };
 ResolutionInterpolation* getResolutionInterpolation(ResolutionInterpolation*, uint32_t, uint32_t,
                                                      uint32_t, const uint32_t*, uint32_t)
     __asm__("_ZN9excalibur20CammwCameraBayerBase18getResoInterpRatioENS0_11IqOperationEjPKNS_35HalCtrl_PlatformNreeResoTableThreshEj");
-float interpolateResoValue(float, float, float)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase20interpolateResoValueEfff");
 void aeabiMemcpy(void*, const void*, uint32_t) __asm__("__aeabi_memcpy");
 int32_t PAL_MemCmp(const void*, const void*, uint32_t);
 }
 
 namespace {
 using excalibur_layout::CammwCameraBayerPlatformFields;
+using excalibur_layout::IspBlackLevelCorrectionRecord;
 inline CammwCameraBayerPlatformFields* F(void* p) { return static_cast<CammwCameraBayerPlatformFields*>(p); }
 template <typename T>
 inline T& at(void* base, uint32_t offset) {
@@ -36,11 +36,11 @@ extern "C" void bayerPlatformUpdateBlackLevelCorrection(void* self, uint32_t ope
                                                       uint32_t width, uint32_t height) {
     const uint32_t area = width * height;
     for (uint32_t j = 0; j < 2; ++j) {
-        auto* current = static_cast<uint8_t*>(self) + offsetof(CammwCameraBayerPlatformFields, ispBank) + j * 0x382c;
-        alignas(4) uint8_t result[0x8a];
+        auto* current = reinterpret_cast<IspBlackLevelCorrectionRecord*>(static_cast<uint8_t*>(self) + offsetof(CammwCameraBayerPlatformFields, ispBank) + j * 0x382c);
+        alignas(4) IspBlackLevelCorrectionRecord result;
         if ((operation & 0xff) != 0) {
-            at<uint8_t>(current, 1) = 0;
-            aeabiMemcpy(result, current, sizeof(result));
+            current->updated = 0;
+            aeabiMemcpy(&result, current, sizeof(result));
 
             const uint32_t mode = F(self)->iqCondition.useCase;
             const uint32_t thresholdIndex = F(self)->iqCondition.thresholdIndex;
@@ -49,7 +49,7 @@ extern "C" void bayerPlatformUpdateBlackLevelCorrection(void* self, uint32_t ope
             const uint32_t heightThreshold = at<uint32_t>(self, modeOffset + 4);
             const uint32_t selectedTable = area < widthThreshold * heightThreshold ? 1 : 0;
             const uint32_t selectorOffset = mode * 0x1d + thresholdIndex + selectedTable * 0xe8
-                                          + offsetof(CammwCameraBayerPlatformFields, ispParamData.resoSelector);
+                                          + offsetof(excalibur_layout::CammwCameraBayerPlatformFields, ispParamData.resoSelector);
             uint32_t tableSelector = at<uint8_t>(self, selectorOffset);
             if (tableSelector > 0x10) tableSelector = 0;
             const auto* thresholdTable = reinterpret_cast<const uint32_t*>(
@@ -70,11 +70,11 @@ extern "C" void bayerPlatformUpdateBlackLevelCorrection(void* self, uint32_t ope
                 const uint32_t offset = k * 2;
                 const float lowerValue = static_cast<float>(at<uint16_t>(lowerRow, offset));
                 const float upperValue = static_cast<float>(at<uint16_t>(upperRow, offset));
-                const uint16_t value = floatToU16(interpolateResoValue(lowerValue, upperValue, ratio.ratio));
-                at<uint16_t>(result, offset + 0x02) = value;
-                at<uint16_t>(result, offset + 0x24) = value;
-                at<uint16_t>(result, offset + 0x46) = value;
-                at<uint16_t>(result, offset + 0x68) = value;
+                const uint16_t value = floatToU16(excalibur::CammwCameraBayerBase::interpolateResoValue(lowerValue, upperValue, ratio.ratio));
+                result.channel[0][k] = value;
+                result.channel[1][k] = value;
+                result.channel[2][k] = value;
+                result.channel[3][k] = value;
             }
 
             lowerRow = reinterpret_cast<uint8_t*>(&F(self)->ispParamDataPlatform.blackLevelTable[0]) + 0x10 + ratio.lower * 34;
@@ -83,19 +83,19 @@ extern "C" void bayerPlatformUpdateBlackLevelCorrection(void* self, uint32_t ope
                 const uint32_t offset = i * 2;
                 const float lowerValue = static_cast<float>(at<uint16_t>(lowerRow, offset));
                 const float upperValue = static_cast<float>(at<uint16_t>(upperRow, offset));
-                const uint16_t value = floatToU16(interpolateResoValue(lowerValue, upperValue, ratio.ratio));
-                at<uint16_t>(result, 0x78 + offset) = value;
-                at<uint16_t>(result, 0x12 + offset) = value;
-                at<uint16_t>(result, 0x34 + offset) = value;
-                at<uint16_t>(result, 0x56 + offset) = value;
+                const uint16_t value = floatToU16(excalibur::CammwCameraBayerBase::interpolateResoValue(lowerValue, upperValue, ratio.ratio));
+                result.channel[3][8 + i] = value;
+                result.channel[0][8 + i] = value;
+                result.channel[1][8 + i] = value;
+                result.channel[2][8 + i] = value;
             }
 
-            if (PAL_MemCmp(result, current, sizeof(result)) != 0) {
-                result[1] = 1;
-                aeabiMemcpy(current, result, sizeof(result));
+            if (PAL_MemCmp(&result, current, sizeof(result)) != 0) {
+                result.updated = 1;
+                aeabiMemcpy(current, &result, sizeof(result));
             }
         }
-        at<uint8_t>(current, 0) = static_cast<uint8_t>(operation);
+        current->operation = static_cast<uint8_t>(operation);
     }
     F(self)->blackLevelCorrectionOperationDebug = static_cast<uint8_t>(operation);
 }

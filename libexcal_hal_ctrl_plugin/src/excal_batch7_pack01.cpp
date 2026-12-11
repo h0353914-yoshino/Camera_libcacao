@@ -4,6 +4,8 @@
 #include <stdint.h>
 
 #include "../include/hal_ctrl_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
 
 namespace {
 inline ::excalibur_layout::HalCtrlFields* F(void* p) {
@@ -13,12 +15,6 @@ inline ::excalibur_layout::HalCtrlFields* F(void* p) {
 
 extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
-void* compBaseGetPort(void*, uint32_t) __asm__("_ZN9excalibur8CompBase7getPortEj");
-uint32_t halCtrlConvertU32(uint32_t) __asm__("_ZN9excalibur7HalCtrl7convertEj");
-void cammwCameraQueueBuf(void*, uint32_t, void*)
-    __asm__("_ZN9excalibur15CammwCameraBase8queueBufENS_18CammwCamera_PortIdEPNS_8ImageBufE");
-void cammwCameraUnregisterBuf(void*, uint32_t, void*)
-    __asm__("_ZN9excalibur15CammwCameraBase13unregisterBufENS_18CammwCamera_PortIdEPNS_8ImageBufE");
 }
 
 namespace {
@@ -36,7 +32,7 @@ inline Fn vslot(void* object, uint32_t offset) {
 }
 
 inline void* halLogger(void* self) {
-    return vslot<void* (*)(void*)>(self, 0x1c)(self);
+    return excalibur::asObject(self)->getLogger();
 }
 
 // 失敗路徑的 log（三段前綴取值順序同原廠：vt14(0)、vt0c()、vt10()）。
@@ -48,64 +44,64 @@ int32_t bufFail(void* self, uint32_t id, uint32_t line) {
         return -0x66;
     }
     void* enabled = halLogger(self);
-    if (vslot<int (*)(void*, uint32_t, uint32_t)>(enabled, 8)(enabled, 1, 0) == 0) {
+    if (excalibur::asLogger(enabled)->isLogEnabled(1, 0) == 0) {
         return -0x66;
     }
     void* first = halLogger(self);
-    void* a = vslot<void* (*)(void*, uint32_t)>(first, 0x14)(first, 0);
+    const char* a = excalibur::asLogger(first)->getModuleName(0);
     void* second = halLogger(self);
-    void* b = vslot<void* (*)(void*)>(second, 0xc)(second);
+    const char* b = excalibur::asLogger(second)->getLogName();
     void* third = halLogger(self);
-    uint32_t c = vslot<uint32_t (*)(void*)>(third, 0x10)(third);
+    uint32_t c = excalibur::asLogger(third)->getInstanceId();
     PAL_LogPrint(kFile, line, 0x200, 1, "[%-4.4s] [%-15.15s %03u] get buffer fail %d", a, b, c, id);
     return -0x66;
 }
 
 // 統計類 processXxxStats 共用流程：成功時以固定埠 port 釋放 buffer（unregisterBuf）。
 int32_t processStatsBuf(void* self, uint32_t id, uint32_t port, uint32_t line) {
-    void* src = compBaseGetPort(self, id);
-    void* buf = vslot<void* (*)(void*, uint32_t)>(src, 0x24)(src, 1);
+    void* src = static_cast<excalibur::CompBase*>(self)->getPort(id);
+    void* buf = excalibur::asPort(src)->getBuffer(1);
     if (buf == nullptr) {
         return bufFail(self, id, line);
     }
     void* camera = F(self)->camera;
-    uint32_t cid = halCtrlConvertU32(id);
-    int32_t r = vslot<int32_t (*)(void*, uint32_t, void*)>(camera, 0x8c)(camera, cid, buf);
+    uint32_t cid = excalibur::HalCtrl::convert(id);
+    int32_t r = excalibur::asCamera(camera)->updateMetadata(cid, buf);
     if (r < 0) {
-        void* p = compBaseGetPort(self, id);
-        vslot<void (*)(void*, void*)>(p, 0x30)(p, buf);
+        void* p = static_cast<excalibur::CompBase*>(self)->getPort(id);
+        excalibur::asPort(p)->returnBuffer(buf);
         return r;
     }
-    void* p = compBaseGetPort(self, port);
-    vslot<void (*)(void*, void*)>(p, 0x30)(p, buf);
-    cammwCameraUnregisterBuf(F(self)->camera, cid, buf);
+    void* p = static_cast<excalibur::CompBase*>(self)->getPort(port);
+    excalibur::asPort(p)->returnBuffer(buf);
+    static_cast<excalibur::CammwCameraBase*>(F(self)->camera)->unregisterBuf(static_cast<excalibur::CammwCamera_PortId>(cid), static_cast<excalibur::ImageBuf*>(buf));
     return r;
 }
 
 // processRawStreaming／processSubRawStreaming 共用流程：依 self+0x2204 決定 queue 或 unregister。
 int32_t processRawBuf(void* self, uint32_t id, uint32_t port, uint32_t line) {
-    void* src = compBaseGetPort(self, id);
-    void* buf = vslot<void* (*)(void*, uint32_t)>(src, 0x24)(src, 1);
+    void* src = static_cast<excalibur::CompBase*>(self)->getPort(id);
+    void* buf = excalibur::asPort(src)->getBuffer(1);
     if (buf == nullptr) {
         return bufFail(self, id, line);
     }
     void* camera = F(self)->camera;
-    uint32_t cid = halCtrlConvertU32(id);
-    int32_t r = vslot<int32_t (*)(void*, uint32_t, void*)>(camera, 0x8c)(camera, cid, buf);
+    uint32_t cid = excalibur::HalCtrl::convert(id);
+    int32_t r = excalibur::asCamera(camera)->updateMetadata(cid, buf);
     if (r < 0) {
-        void* p = compBaseGetPort(self, id);
-        vslot<void (*)(void*, void*)>(p, 0x30)(p, buf);
+        void* p = static_cast<excalibur::CompBase*>(self)->getPort(id);
+        excalibur::asPort(p)->returnBuffer(buf);
         return r;
     }
     if (F(self)->f_2204 == 0) {
-        void* p = compBaseGetPort(self, port);
-        vslot<void (*)(void*, void*)>(p, 0x30)(p, buf);
-        cammwCameraUnregisterBuf(F(self)->camera, cid, buf);
+        void* p = static_cast<excalibur::CompBase*>(self)->getPort(port);
+        excalibur::asPort(p)->returnBuffer(buf);
+        static_cast<excalibur::CammwCameraBase*>(F(self)->camera)->unregisterBuf(static_cast<excalibur::CammwCamera_PortId>(cid), static_cast<excalibur::ImageBuf*>(buf));
         return r;
     }
-    void* p = compBaseGetPort(self, id);
-    vslot<void (*)(void*, void*)>(p, 0x30)(p, buf);
-    cammwCameraQueueBuf(F(self)->camera, cid, buf);
+    void* p = static_cast<excalibur::CompBase*>(self)->getPort(id);
+    excalibur::asPort(p)->returnBuffer(buf);
+    static_cast<excalibur::CammwCameraBase*>(F(self)->camera)->queueBuf(static_cast<excalibur::CammwCamera_PortId>(cid), static_cast<excalibur::ImageBuf*>(buf));
     F(self)->f_2204 -= 1;
     return r;
 }
@@ -113,43 +109,43 @@ int32_t processRawBuf(void* self, uint32_t id, uint32_t port, uint32_t line) {
 }  // namespace
 
 // ---- processRawStreaming(unsigned int)（0x19418）----
-extern "C" int32_t halCtrlProcessRawStreaming(void* self, uint32_t id)
-    __asm__("_ZN9excalibur7HalCtrl19processRawStreamingEj");
-extern "C" int32_t halCtrlProcessRawStreaming(void* self, uint32_t id) {
+int32_t excalibur::HalCtrl::processRawStreaming(uint32_t id) {
+    void* self = this;
+    (void)self;
     return processRawBuf(self, id, 0x1e, 0x79e);
 }
 
 // ---- processSubRawStreaming(unsigned int)（0x19558）----
-extern "C" int32_t halCtrlProcessSubRawStreaming(void* self, uint32_t id)
-    __asm__("_ZN9excalibur7HalCtrl22processSubRawStreamingEj");
-extern "C" int32_t halCtrlProcessSubRawStreaming(void* self, uint32_t id) {
+int32_t excalibur::HalCtrl::processSubRawStreaming(uint32_t id) {
+    void* self = this;
+    (void)self;
     return processRawBuf(self, id, 0x1f, 0x7ec);
 }
 
 // ---- processFocusStats(unsigned int)（0x19698）----
-extern "C" int32_t halCtrlProcessFocusStats(void* self, uint32_t id)
-    __asm__("_ZN9excalibur7HalCtrl17processFocusStatsEj");
-extern "C" int32_t halCtrlProcessFocusStats(void* self, uint32_t id) {
+int32_t excalibur::HalCtrl::processFocusStats(uint32_t id) {
+    void* self = this;
+    (void)self;
     return processStatsBuf(self, id, 0x20, 0x83a);
 }
 
 // ---- processSubFocusStats(unsigned int)（0x197a4）----
-extern "C" int32_t halCtrlProcessSubFocusStats(void* self, uint32_t id)
-    __asm__("_ZN9excalibur7HalCtrl20processSubFocusStatsEj");
-extern "C" int32_t halCtrlProcessSubFocusStats(void* self, uint32_t id) {
+int32_t excalibur::HalCtrl::processSubFocusStats(uint32_t id) {
+    void* self = this;
+    (void)self;
     return processStatsBuf(self, id, 0x20, 0x855);
 }
 
 // ---- processBayerStats(unsigned int)（0x198b0）----
-extern "C" int32_t halCtrlProcessBayerStats(void* self, uint32_t id)
-    __asm__("_ZN9excalibur7HalCtrl17processBayerStatsEj");
-extern "C" int32_t halCtrlProcessBayerStats(void* self, uint32_t id) {
+int32_t excalibur::HalCtrl::processBayerStats(uint32_t id) {
+    void* self = this;
+    (void)self;
     return processStatsBuf(self, id, 0x21, 0x870);
 }
 
 // ---- processSubBayerStats(unsigned int)（0x199bc）----
-extern "C" int32_t halCtrlProcessSubBayerStats(void* self, uint32_t id)
-    __asm__("_ZN9excalibur7HalCtrl20processSubBayerStatsEj");
-extern "C" int32_t halCtrlProcessSubBayerStats(void* self, uint32_t id) {
+int32_t excalibur::HalCtrl::processSubBayerStats(uint32_t id) {
+    void* self = this;
+    (void)self;
     return processStatsBuf(self, id, 0x21, 0x88b);
 }

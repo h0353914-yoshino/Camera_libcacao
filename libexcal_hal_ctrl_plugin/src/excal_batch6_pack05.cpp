@@ -3,10 +3,10 @@
 #include <stdint.h>
 
 #include "../include/cammw_camera_base_layout.h"
+#include "../include/excal_classes.h"
 
 extern "C" {
 int32_t cammwCameraSetConfig(void*, void*) __asm__("cammw_camera_set_config");
-int32_t cammwUtilConvert(int32_t) __asm__("_ZN9excalibur9CammwUtil7convertE11cammw_err_t");
 }
 
 namespace {
@@ -44,7 +44,7 @@ extern "C" int32_t halCtrlBaseOnSetFlashCtrlData(void* self, uint32_t r1, uint32
     at<uint32_t>(cfg, 4) = F(self)->devConfigSeqWords[0];
     at<uint16_t>(cfg, 8) = flag;
 
-    int32_t r = cammwUtilConvert(cammwCameraSetConfig(F(self)->cammwCamera, cfg));
+    int32_t r = excalibur::CammwUtil::convert(static_cast<cammw_err_t>(cammwCameraSetConfig(F(self)->cammwCamera, cfg)));
     if (r < 0) {
         return r;
     }
@@ -57,23 +57,22 @@ extern "C" int32_t halCtrlBaseOnSetFlashCtrlData(void* self, uint32_t r1, uint32
 
 // ---- CammwCameraBase::onSetTestPattern(TestPatternType, unsigned int const*, unsigned int)（0x2c964）----
 // 回傳值為最後一次呼叫的 r0，故非 void。frame[0] 為原廠保存的 type，frame[1..7] 為設定內容（config 指向 frame[1]）。
-extern "C" uint32_t halCtrlBaseConvertTestPattern(uint32_t type)
-    __asm__("_ZN9excalibur15CammwCameraBase7convertENS_15TestPatternTypeE");
-extern "C" int32_t halCtrlBaseOnSetTestPattern(void* self, uint32_t type, const uint32_t* vals, uint32_t n)
-    __asm__("_ZN9excalibur15CammwCameraBase16onSetTestPatternENS_15TestPatternTypeEPKjj");
-extern "C" int32_t halCtrlBaseOnSetTestPattern(void* self, uint32_t type, const uint32_t* vals, uint32_t n) {
+int32_t excalibur::CammwCameraBase::onSetTestPattern(TestPatternType typeArg, const uint32_t* vals, uint32_t n) {
+    void* self = this;
+    (void)self;
+    uint32_t type = (uint32_t)typeArg;
     uint32_t frame[8];
     frame[0] = type;
     frame[1] = 3;
     frame[2] = F(self)->devConfigSeqWords[0];
-    frame[3] = halCtrlBaseConvertTestPattern(type);
+    frame[3] = excalibur::CammwCameraBase::convert(static_cast<excalibur::TestPatternType>(type));
 
     uint32_t cnt = n < 4 ? n : 4;
     for (uint32_t i = 0; i < cnt; ++i) {
         frame[4 + i] = vals[i];
     }
 
-    int32_t r = cammwUtilConvert(cammwCameraSetConfig(F(self)->cammwCamera, &frame[1]));
+    int32_t r = excalibur::CammwUtil::convert(static_cast<cammw_err_t>(cammwCameraSetConfig(F(self)->cammwCamera, &frame[1])));
     if (r < 0) {
         return r;
     }
@@ -105,7 +104,7 @@ extern "C" int32_t halCtrlBaseOnSetSensorBayerStatsCtrlData(void* self, uint32_t
     cfg[7] = w6;
     cfg[8] = w7;
 
-    int32_t r = cammwUtilConvert(cammwCameraSetConfig(F(self)->cammwCamera, &cfg[0]));
+    int32_t r = excalibur::CammwUtil::convert(static_cast<cammw_err_t>(cammwCameraSetConfig(F(self)->cammwCamera, &cfg[0])));
     if (r < 0) {
         return r;
     }
@@ -117,9 +116,10 @@ extern "C" int32_t halCtrlBaseOnSetSensorBayerStatsCtrlData(void* self, uint32_t
 
 // ---- CammwCameraBase::onSetLensCtrlData(LensCtrlData const*)（0x2d100）----
 // 迴圈兩次：每次從 LensCtrlData 的 0x28 位元組區塊取值，整理成 config 區塊（9 個字）。回傳值為最後一次呼叫的 r0，故非 void。
-extern "C" int32_t halCtrlBaseOnSetLensCtrlData(void* self, const uint32_t* lens)
-    __asm__("_ZN9excalibur15CammwCameraBase17onSetLensCtrlDataEPKNS_12LensCtrlDataE");
-extern "C" int32_t halCtrlBaseOnSetLensCtrlData(void* self, const uint32_t* lens) {
+int32_t excalibur::CammwCameraBase::onSetLensCtrlData(const LensCtrlData* lensArg) {
+    void* self = this;
+    (void)self;
+    const uint32_t* lens = (const uint32_t*)lensArg;
     uint32_t cfg[20];
     cfg[0] = 0xf;
     cfg[1] = F(self)->devConfigSeqWords[0];
@@ -151,7 +151,7 @@ extern "C" int32_t halCtrlBaseOnSetLensCtrlData(void* self, const uint32_t* lens
         cfg[k0 + 8] = r3;
     }
 
-    int32_t r = cammwUtilConvert(cammwCameraSetConfig(F(self)->cammwCamera, &cfg[0]));
+    int32_t r = excalibur::CammwUtil::convert(static_cast<cammw_err_t>(cammwCameraSetConfig(F(self)->cammwCamera, &cfg[0])));
     if (r < 0) {
         return r;
     }

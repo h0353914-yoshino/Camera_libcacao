@@ -1,5 +1,8 @@
 // ReqCtrl::resetSettings（原廠 0x1566c），依反組譯轉寫；呼叫與寫入順序同原廠。
 #include "req_skel.h"
+#include "req_ctrl_class.h"
+#include "req_ctrl_layout.h"
+using excalibur::rcf;
 
 extern "C" {
 uint32_t xPAL_MemAllocEx(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) __asm__("PAL_MemAllocEx");
@@ -9,13 +12,11 @@ void x_ZN9excalibur19DefaultSettingMaker16makeLensSettingsEPKNS_9AfSettingEPKNS_
 void x_ZN9excalibur19DefaultSettingMaker17makeColorSettingsEPKNS_10AwbSettingEPKNS_10CameraCapsEPKNS_4RectEPNS_13ColorSettingsE(uint32_t, uint32_t, uint32_t, uint32_t) __asm__("_ZN9excalibur19DefaultSettingMaker17makeColorSettingsEPKNS_10AwbSettingEPKNS_10CameraCapsEPKNS_4RectEPNS_13ColorSettingsE");
 void x_ZN9excalibur19DefaultSettingMaker19makeJpegEncSettingsEPKNS_16JpegSettingParamEPNS_15JpegEncSettingsE(uint32_t, uint32_t) __asm__("_ZN9excalibur19DefaultSettingMaker19makeJpegEncSettingsEPKNS_16JpegSettingParamEPNS_15JpegEncSettingsE");
 void x_ZN9excalibur19DefaultSettingMaker20makeExposureSettingsEPKNS_9AeSettingEPKNS_12FlashSettingEPKNS_10CameraCapsEPKNS_4RectENS_15TestPatternTypeEPNS_16ExposureSettingsE(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) __asm__("_ZN9excalibur19DefaultSettingMaker20makeExposureSettingsEPKNS_9AeSettingEPKNS_12FlashSettingEPKNS_10CameraCapsEPKNS_4RectENS_15TestPatternTypeEPNS_16ExposureSettingsE");
-uint32_t x_ZN9excalibur8TypeUtil7convertENS_8VideoHdrE(uint32_t) __asm__("_ZN9excalibur8TypeUtil7convertENS_8VideoHdrE");
-uint32_t x_ZN9excalibur8TypeUtil7convertENS_9VideoModeE(uint32_t) __asm__("_ZN9excalibur8TypeUtil7convertENS_9VideoModeE");
-uint32_t x_ZN9excalibur8TypeUtil7convertENS_9VideoStabE(uint32_t) __asm__("_ZN9excalibur8TypeUtil7convertENS_9VideoStabE");
 }
 REQFN uint32_t req_local_00021580(uint32_t);
 
-extern "C" uint32_t _ZN9excalibur7ReqCtrl13resetSettingsEv(uint32_t a0) {
+__attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::resetSettings() {
+    uint32_t a0 = reinterpret_cast<uint32_t>(this);
     st<uint8_t>((a0 + 0xc550), 1u);
     uint32_t v1 = ld<uint32_t>((a0 + 0x13550));
     xPAL_MemSet((a0 + 0xc554), 0u, 0x10u);
@@ -25,7 +26,7 @@ extern "C" uint32_t _ZN9excalibur7ReqCtrl13resetSettingsEv(uint32_t a0) {
     st<uint32_t>((a0 + 0xc55c), v2);
     uint32_t v3 = ld<uint32_t>((v1 + 0xd4));
     st<uint32_t>((a0 + 0xc560), v3);
-    x_ZN9excalibur19DefaultSettingMaker19makeJpegEncSettingsEPKNS_16JpegSettingParamEPNS_15JpegEncSettingsE((a0 + 0x3be8), (a0 + 0xc568));
+    excalibur::DefaultSettingMaker::makeJpegEncSettings(reinterpret_cast<const excalibur::JpegSettingParam*>(a0 + 0x3be8), reinterpret_cast<excalibur::JpegEncSettings*>(a0 + 0xc568));
     xPAL_MemSet((a0 + 0xc6b8), 0u, 0x14u);
     uint32_t v4 = ld<uint8_t>((a0 + 0x3c20));
     st<uint8_t>((a0 + 0xc6b8), v4);
@@ -49,10 +50,10 @@ extern "C" uint32_t _ZN9excalibur7ReqCtrl13resetSettingsEv(uint32_t a0) {
     uint32_t v13 = ld<uint32_t>((a0 + 0x3c4c));
     st<uint32_t>((a0 + 0xc6dc), v13);
     uint32_t v14 = ld<uint32_t>((a0 + 0x13550));
-    x_ZN9excalibur19DefaultSettingMaker16makeLensSettingsEPKNS_9AfSettingEPKNS_10CameraCapsEPKNS_4RectEPNS_12LensSettingsE((a0 + 0x3c58), (a0 + 0xb08), (v14 + 0xc8), (a0 + 0xc6e8));
+    excalibur::DefaultSettingMaker::makeLensSettings(reinterpret_cast<const excalibur::AfSetting*>(a0 + 0x3c58), reinterpret_cast<const excalibur::CameraCaps*>(a0 + 0xb08), reinterpret_cast<const excalibur::Rect*>(v14 + 0xc8), reinterpret_cast<excalibur::LensSettings*>(a0 + 0xc6e8));
     uint32_t v15 = ld<uint32_t>((a0 + 0x13550));
     uint32_t v16 = ld<uint32_t>((a0 + 0x4a98));
-    x_ZN9excalibur19DefaultSettingMaker20makeExposureSettingsEPKNS_9AeSettingEPKNS_12FlashSettingEPKNS_10CameraCapsEPKNS_4RectENS_15TestPatternTypeEPNS_16ExposureSettingsE((a0 + 0x3c88), (a0 + 0x3c50), (a0 + 0xb08), (v15 + 0xc8), v16, (a0 + 0xdb00));
+    excalibur::DefaultSettingMaker::makeExposureSettings(reinterpret_cast<const excalibur::AeSetting*>(a0 + 0x3c88), reinterpret_cast<const excalibur::FlashSetting*>(a0 + 0x3c50), reinterpret_cast<const excalibur::CameraCaps*>(a0 + 0xb08), reinterpret_cast<const excalibur::Rect*>(v15 + 0xc8), static_cast<excalibur::TestPatternType>(v16), reinterpret_cast<excalibur::ExposureSettings*>(a0 + 0xdb00));
     uint32_t v17 = ld<uint32_t>((a0 + 0x13550));
     x_ZN9excalibur19DefaultSettingMaker17makeColorSettingsEPKNS_10AwbSettingEPKNS_10CameraCapsEPKNS_4RectEPNS_13ColorSettingsE((a0 + 0x3dd4), (a0 + 0xb08), (v17 + 0xc8), (a0 + 0xef78));
     uint32_t v18 = ld<uint32_t>((a0 + 0x3be4));
@@ -91,13 +92,13 @@ extern "C" uint32_t _ZN9excalibur7ReqCtrl13resetSettingsEv(uint32_t a0) {
     uint32_t v37 = ld<uint32_t>((a0 + 0x3b84));
     st<uint32_t>((a0 + 0x13480), v37);
     uint32_t v38 = ld<uint32_t>((a0 + 0x3b88));
-    uint32_t v39 = x_ZN9excalibur8TypeUtil7convertENS_9VideoModeE(v38);
+    uint32_t v39 = excalibur::TypeUtil::convert(static_cast<excalibur::VideoMode>(v38));
     st<uint32_t>((a0 + 0x13488), v39);
     uint32_t v40 = ld<uint32_t>((a0 + 0x3b8c));
-    uint32_t v41 = x_ZN9excalibur8TypeUtil7convertENS_8VideoHdrE(v40);
+    uint32_t v41 = excalibur::TypeUtil::convert(static_cast<excalibur::VideoHdr>(v40));
     st<uint32_t>((a0 + 0x1348c), v41);
     uint32_t v42 = ld<uint32_t>((a0 + 0x3b90));
-    uint32_t v43 = x_ZN9excalibur8TypeUtil7convertENS_9VideoStabE(v42);
+    uint32_t v43 = excalibur::TypeUtil::convert(static_cast<excalibur::VideoStab>(v42));
     st<uint32_t>((a0 + 0x13490), v43);
     uint32_t v44 = xPAL_MemAllocEx(0u, 0x7dcu, addr("vendor/semc/system/caladbolg/excalibur/req_ctrl/../core/excal_core.h"), 0x339u, 0u);
     req_local_00021580(v44);

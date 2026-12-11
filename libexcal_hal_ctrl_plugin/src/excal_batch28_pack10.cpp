@@ -1,6 +1,7 @@
 // 第 28 批：CammwCameraBayerBase::calcLscInterpolation（0x33e90）。
 // 將鏡頭陰影表由來源網格重新取樣到目的網格：內部點用雙三次內插，邊界用雙線性內插。
 #include <stdint.h>
+#include "../include/excal_classes.h"
 
 extern "C" {
 void PAL_MemSet(void* destination, int value, uint32_t size);
@@ -66,12 +67,6 @@ inline double unitClamp(double value) {
 
 }  // namespace
 
-extern "C" int bayerBaseExpandLscData(uint32_t width, uint32_t height, const float* input, uint32_t outputWidth,
-                                      uint32_t outputHeight, uint32_t count, float* output)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase13expandLscDataENS_9ImageSizeEPKfS1_jPf");
-extern "C" int bayerBaseCalcLscPosInfo(uint32_t imageWidth, uint32_t imageHeight, uint32_t columns, uint32_t rows,
-                                       uint32_t type, uint32_t x, uint32_t y, uint32_t count, Point* output)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase14calcLscPosInfoENS_9ImageSizeES1_NS0_11LscConvTypeENS_3PosEjPS3_");
 
 namespace {
 
@@ -233,23 +228,17 @@ extern "C" int bayerBaseCalcLscInterpolation(const Interpolation* source, Interp
         for (uint32_t set = 0; set != 3; ++set) {
             for (uint32_t channel = 0; channel != 4; ++channel) {
                 uint8_t* info = source->info;
-                status = bayerBaseExpandLscData(wordAt(info, 0), wordAt(info, 4), outputPlane(info, set, channel),
-                                                work.width, work.height, work.height * work.width,
-                                                work.planes[set][channel]);
+                status = excalibur::CammwCameraBayerBase::expandLscData(excalibur::ImageSize{wordAt(info, 0), wordAt(info, 4)}, static_cast<float const*>(outputPlane(info, set, channel)), excalibur::ImageSize{work.width, work.height}, work.height * work.width, static_cast<float*>(work.planes[set][channel]));
                 if (status < 0) {
                     return status;
                 }
             }
         }
-        status = bayerBaseCalcLscPosInfo(source->imageWidth, source->imageHeight, work.width, work.height, positionType,
-                                         source->x, source->y, work.height * work.width, sourcePoints);
+        status = reinterpret_cast<excalibur::CammwCameraBayerBase*>(source->imageWidth)->calcLscPosInfo(excalibur::ImageSize{source->imageHeight, work.width}, excalibur::ImageSize{work.height, positionType}, static_cast<excalibur::CammwCameraBayerBase::LscConvType>(source->x), static_cast<excalibur::Pos>(source->y), work.height * work.width, reinterpret_cast<excalibur::Pos*>(sourcePoints));
         if (status < 0) {
             return status;
         }
-        status = bayerBaseCalcLscPosInfo(destination->imageWidth, destination->imageHeight,
-                                         wordAt(destination->info, 0), wordAt(destination->info, 4), destination->type,
-                                         destination->x, destination->y,
-                                         wordAt(destination->info, 4) * wordAt(destination->info, 0), targetPoints);
+        status = reinterpret_cast<excalibur::CammwCameraBayerBase*>(destination->imageWidth)->calcLscPosInfo(excalibur::ImageSize{destination->imageHeight, wordAt(destination->info, 0)}, excalibur::ImageSize{wordAt(destination->info, 4), destination->type}, static_cast<excalibur::CammwCameraBayerBase::LscConvType>(destination->x), static_cast<excalibur::Pos>(destination->y), wordAt(destination->info, 4) * wordAt(destination->info, 0), reinterpret_cast<excalibur::Pos*>(targetPoints));
         if (status < 0) {
             return status;
         }

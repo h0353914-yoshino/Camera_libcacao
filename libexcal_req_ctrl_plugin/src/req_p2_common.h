@@ -2,6 +2,8 @@
 // 原廠沒有標頭：物件一律以位元組偏移存取（偏移取自原廠反組譯）。
 #pragma once
 #include "req_ctrl_types.h"
+#include "req_ctrl_settings.h"
+#include "req_ctrl_vtbl.h"
 
 // 以原廠 mangled 名稱宣告／定義函式
 #define SYM(name) __asm__(name)
@@ -26,6 +28,11 @@ inline uint8_t& u8(void* p, uint32_t off) { return at<uint8_t>(p, off); }
 inline uint32_t& u32(void* p, uint32_t off) { return at<uint32_t>(p, off); }
 inline int32_t& s32(void* p, uint32_t off) { return at<int32_t>(p, off); }
 
+// 同步表項目：e = this + sync * 0x74 + comp * 0x1c；項目從 this + 0x4ee8 起算（excalibur::SyncCompEntry）
+__attribute__((always_inline)) inline excalibur::SyncCompEntry* syncEntry(uint8_t* e) {
+    return reinterpret_cast<excalibur::SyncCompEntry*>(e + 0x4ee8);
+}
+
 // 虛擬呼叫：off 為 vtable 位元組偏移
 template <typename R = int32_t, typename... A>
 inline R vc(void* o, uint32_t off, A... a) {
@@ -38,18 +45,18 @@ inline R vc(void* o, uint32_t off, A... a) {
 // 有 logger 時先問 vtbl[8](mask, 0)，前綴依序取 vtbl[0x14](0)、vtbl[0xc]、vtbl[0x10]，等級固定 0x200。
 #define RLOG(self, line, plain, mask, fmt, ...)                                                        \
     do {                                                                                               \
-        void* lg_ = ::req_p2::vc<void*>(self, 0x1c);                                                   \
+        ::excalibur::ILogger* lg_ = ::excalibur::asObject(self)->getLogger();                          \
         if (!lg_) {                                                                                    \
             PAL_LogPrint(::req_p2::kFile, line, plain, mask, fmt, ##__VA_ARGS__);                      \
         } else {                                                                                       \
-            lg_ = ::req_p2::vc<void*>(self, 0x1c);                                                     \
-            if (::req_p2::vc<int>(lg_, 8, static_cast<int>(mask), 0)) {                                \
-                lg_ = ::req_p2::vc<void*>(self, 0x1c);                                                 \
-                const char* a_ = ::req_p2::vc<const char*>(lg_, 0x14, 0);                              \
-                lg_ = ::req_p2::vc<void*>(self, 0x1c);                                                 \
-                const char* b_ = ::req_p2::vc<const char*>(lg_, 0xc);                                  \
-                lg_ = ::req_p2::vc<void*>(self, 0x1c);                                                 \
-                uint32_t c_ = ::req_p2::vc<uint32_t>(lg_, 0x10);                                       \
+            lg_ = ::excalibur::asObject(self)->getLogger();                                            \
+            if (lg_->isLogEnabled(static_cast<int>(mask), 0)) {                                        \
+                lg_ = ::excalibur::asObject(self)->getLogger();                                        \
+                const char* a_ = lg_->getModuleName(0);                                                \
+                lg_ = ::excalibur::asObject(self)->getLogger();                                        \
+                const char* b_ = lg_->getLogName();                                                    \
+                lg_ = ::excalibur::asObject(self)->getLogger();                                        \
+                uint32_t c_ = lg_->getInstanceId();                                                    \
                 PAL_LogPrint(::req_p2::kFile, line, 0x200, mask, "[%-4.4s] [%-15.15s %03u] " fmt, a_, b_, c_, \
                              ##__VA_ARGS__);                                                           \
             }                                                                                          \

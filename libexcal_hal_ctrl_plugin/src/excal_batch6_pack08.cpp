@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
 
 extern "C" {
 uint32_t bayerCalcBlendRatioForLscTable(uint32_t, uint32_t, void*, uint32_t)
@@ -29,9 +30,12 @@ inline excalibur_layout::CammwCameraBayerPlatformFields* F(void* p) {
 
 // ---- CammwCameraBayerPlatform::getFluorescentLSCForFlash(IqOperation, HalCtrl_PlatformAllIspColorModule, mesh_rolloff*)（0x4a6b0）----
 // 回傳值為 suppressLscTable 的 r0，故非 void。
-extern "C" int32_t halCtrlBayerPlatformGetFluorescentLSCForFlash(void* self, uint32_t r1, uint32_t r2, void* out)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform25getFluorescentLSCForFlashENS_20CammwCameraBayerBase11IqOperationEP37cammw_camera_vfe_mesh_rolloff_array_t");
-extern "C" int32_t halCtrlBayerPlatformGetFluorescentLSCForFlash(void* self, uint32_t r1, uint32_t r2, void* out) {
+int32_t excalibur::CammwCameraBayerPlatform::getFluorescentLSCForFlash(CammwCameraBayerBase::IqOperation r1Arg, cammw_camera_vfe_mesh_rolloff_array_t* outArg) {
+    void* self = this;
+    (void)self;
+    uint32_t r1 = r1Arg.word0;
+    uint32_t r2 = r1Arg.word1;
+    void* out = (void*)outArg;
     uint32_t flag = F(self)->ispParamDataPlatform.f_894d0;
     at<uint32_t>(out, 0) = flag;
     if (flag != 0) {

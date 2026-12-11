@@ -6,8 +6,8 @@
 #define H4_FILE "vendor/semc/system/caladbolg/excalibur/req_ctrl/excal_req_ctrl.cpp"
 
 namespace excalibur {
-// getLogger 為 vtable 0x1c
-__attribute__((always_inline)) static inline void* h4Logger(const void* self) { return vcall<void*>(self, 0x1c); }
+// getLogger 為 ObjectBase 的虛擬函式（vtable 0x1c）
+__attribute__((always_inline)) static inline ILogger* h4Logger(const void* self) { return asObject(self)->getLogger(); }
 }  // namespace excalibur
 
 // 無 logger：PAL_LogPrint(FILE, line, nologLevel, module, fmt, ...)
@@ -16,10 +16,10 @@ __attribute__((always_inline)) static inline void* h4Logger(const void* self) { 
     do {                                                                                            \
         if (!h4Logger(this)) {                                                                      \
             PAL_LogPrint(H4_FILE, line, nologLevel, module, fmt, ##__VA_ARGS__);                    \
-        } else if (vcall<int>(h4Logger(this), 8, static_cast<uint32_t>(module), 0)) {               \
-            const void* tag_ = vcall<const void*>(h4Logger(this), 0x14, 0);                        \
-            const void* name_ = vcall<const void*>(h4Logger(this), 0xc);                            \
-            const uint32_t tid_ = vcall<uint32_t>(h4Logger(this), 0x10);                            \
+        } else if (h4Logger(this)->isLogEnabled(static_cast<uint32_t>(module), 0)) {               \
+            const void* tag_ = h4Logger(this)->getModuleName(0);                        \
+            const void* name_ = h4Logger(this)->getLogName();                            \
+            const uint32_t tid_ = h4Logger(this)->getInstanceId();                            \
             PAL_LogPrint(H4_FILE, line, 0x200, module, "[%-4.4s] [%-15.15s %03u] " fmt, tag_, name_, \
                          tid_, ##__VA_ARGS__);                                                      \
         }                                                                                           \

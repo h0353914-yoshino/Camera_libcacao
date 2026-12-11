@@ -2,6 +2,8 @@
 // Array<uint32_t>：alloc 0x161dc、operator[] 0x16228。
 // PtrLockList<T>：get 0x1645c、pushLast 0x1e7e4 等（皆以 AutoLock 包住內部 PtrList）。
 #include "req_p3_common.h"
+#include "req_ctrl_layout.h"
+using excalibur::rcf;
 
 extern "C" {
 // 原廠符號：excal_pal::AutoLock 的建構／解構

@@ -1,12 +1,11 @@
 // 第十二批第 9D 組第 6 包：makeGammaTable。
 #include <stdint.h>
+#include "../include/excal_classes.h"
 
 extern "C" {
 void* PAL_MemAllocEx(uint32_t, uint32_t, const char*, uint32_t, uint32_t);
 void PAL_MemFreeEx(void*, uint32_t);
 void PAL_MemSet(void*, int, uint32_t);
-int calcLinearInterpolation(void*, void*, void*)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase23calcLinearInterpolationEPN9excal_pal5ArrayIhEES4_S4_");
 extern const uint8_t gammaArrayVtable[] __asm__("_ZTVN9excal_pal5ArrayIhEE");
 }
 
@@ -75,7 +74,7 @@ int32_t interpolateTable(const uint8_t* gamma, uint32_t xCountOffset,
             x.data[index] = gamma[xDataOffset + index];
             y.data[index] = gamma[yDataOffset + index];
         }
-        result = calcLinearInterpolation(&x, &y, &interpolated);
+        result = excalibur::CammwCameraBayerBase::calcLinearInterpolation(reinterpret_cast<excal_pal::Array<unsigned char>*>(&x), reinterpret_cast<excal_pal::Array<unsigned char>*>(&y), reinterpret_cast<excal_pal::Array<unsigned char>*>(&interpolated));
         if (result >= 0) {
             for (uint32_t index = 0; index < 0x200; ++index) {
                 output[index] = static_cast<uint16_t>(interpolated.data[index]) << 6;

@@ -3,6 +3,7 @@
 
 #include "../include/cammw_camera_base_layout.h"
 #include "excal_batch13_reqlist.h"
+#include "../include/excal_classes.h"
 
 namespace {
 using FlashFields = excalibur_layout::CammwFlashFields;
@@ -12,9 +13,10 @@ inline FlashFields* F(void* p) { return static_cast<FlashFields*>(p); }
 extern "C" void* const settingPoolNodeVtable[]
     __asm__("_ZTVN9excal_pal7PtrListIN9excalibur10CammwFlash15SettingPoolItemEE4NodeE");
 
-extern "C" int resetDevConfigs(void*, int, int)
-    __asm__("_ZN9excalibur10CammwFlash15resetDevConfigsENS_16CamSensorUsecaseEi");
-extern "C" int resetDevConfigs(void* self, int usecase, int value) {
+int excalibur::CammwFlash::resetDevConfigs(CamSensorUsecase usecaseArg, int value) {
+    void* self = this;
+    (void)self;
+    int usecase = (int)usecaseArg;
     if (usecase > 0xc || value < 0) {
         return -103;
     }

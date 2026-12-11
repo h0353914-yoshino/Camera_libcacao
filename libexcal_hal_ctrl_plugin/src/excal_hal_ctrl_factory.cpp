@@ -1,4 +1,6 @@
+#include "../include/hal_ctrl_class.h"
 #include "../include/comp_info_layout.h"
+#include "../include/excal_vtbl.h"
 
 namespace excalibur {
 
@@ -17,10 +19,6 @@ extern "C" FactoryLayout* baseFactoryConstruct(FactoryLayout*)
     __asm__("_ZN9excalibur15CompFactoryBaseC2Ev");
 extern "C" FactoryLayout* baseFactoryDestroy(FactoryLayout*)
     __asm__("_ZN9excalibur15CompFactoryBaseD2Ev");
-extern "C" void baseFactoryDump(FactoryLayout*, uint32_t)
-    __asm__("_ZN9excalibur15CompFactoryBase4dumpEj");
-extern "C" int registerFactory(FactoryLayout*)
-    __asm__("_ZN9excalibur7CompMgr12registerCompEPNS_15CompFactoryBaseE");
 extern "C" void* halCtrlConstruct(void*, void*)
     __asm__("_ZN9excalibur7HalCtrlC2EPNS_7ILoggerE");
 extern "C" const uintptr_t factoryVtable[]
@@ -55,15 +53,12 @@ extern "C" void factoryDestroyDeleting(FactoryLayout* factory) {
     PAL_MemFreeEx(baseFactoryDestroy(factory), 0);
 }
 
-extern "C" void factoryDump(FactoryLayout*, uint32_t)
-    __asm__("_ZN9excalibur14HalCtrlFactory4dumpEj");
-extern "C" void factoryDump(FactoryLayout* factory, uint32_t flags) {
-    baseFactoryDump(factory, flags);
+void excalibur::HalCtrlFactory::dump(uint32_t flags) {
+    FactoryLayout* factory = reinterpret_cast<FactoryLayout*>(this);
+    reinterpret_cast<excalibur::CompFactoryBase*>(factory)->dump(flags);
 }
 
-extern "C" void* factoryCreateInstance(FactoryLayout*, void*)
-    __asm__("_ZN9excalibur14HalCtrlFactory14createInstanceEPNS_7ILoggerE");
-extern "C" void* factoryCreateInstance(FactoryLayout*, void* logger) {
+void* excalibur::HalCtrlFactory::createInstance(ILogger* logger) {
     void* memory = PAL_MemAllocEx(0, 0x2690, kAllocationSource, 0x339, 0);
     return halCtrlConstruct(memory, logger);
 }
@@ -85,9 +80,8 @@ extern "C" void RegisterComponents() {
     auto* memory = static_cast<FactoryLayout*>(
         PAL_MemAllocEx(0, sizeof(FactoryLayout), kAllocationSource, 0x339, 0));
     factoryConstructComplete(memory);
-    if (memory != nullptr && registerFactory(memory) < 0) {
-        auto destroy = reinterpret_cast<void (*)(FactoryLayout*)>(memory->vtable[3]);
-        destroy(memory);
+    if (memory != nullptr && excalibur::CompMgr::registerComp(reinterpret_cast<excalibur::CompFactoryBase*>(memory)) < 0) {
+        asObject(memory)->destroyDeleting_();
     }
 }
 
@@ -100,10 +94,8 @@ extern "C" uint32_t halCtrlPortInfo[38][2]
 };
 
 // 原廠 ABI 入口，HalCtrlFactory 的基底類別布局確認後再併入類別宣告。
-extern "C" int halCtrlGetCompInfo(void*, CompInfoPrefix*)
-    __asm__("_ZN9excalibur14HalCtrlFactory11getCompInfoEPNS_8CompInfoE");
-
-extern "C" int halCtrlGetCompInfo(void*, CompInfoPrefix* info) {
+int excalibur::HalCtrlFactory::getCompInfo(CompInfo* compInfo) {
+    CompInfoPrefix* info = reinterpret_cast<CompInfoPrefix*>(compInfo);
     if (info == nullptr) {
         return -103;
     }

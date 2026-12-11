@@ -2,6 +2,7 @@
 #include <stddef.h>
 
 #include "../include/cammw_camera_base_layout.h"
+#include "../include/excal_vtbl.h"
 // HalCtrl 第 29 批第 2 包還原（原廠 poplar 版 libexcal_hal_ctrl_plugin.so，Thumb-2）。
 // 寫法同 excal_batch6_pack07.cpp：extern "C" + __asm__ 指定原廠 mangled 名稱，以位元組偏移直接存取，不宣告類別。
 namespace {
@@ -35,10 +36,7 @@ struct B27p3PortInfo {
 
 extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
-uint32_t b27p3ConvertPort(uint32_t) __asm__("_ZN9excalibur15CammwCameraBase7convertENS_18CammwCamera_PortIdE");
-uint32_t b27p3ConvertFormat(uint32_t) __asm__("_ZN9excalibur9CammwUtil7convertENS_11ImageFormatE");
 B27p3Size b27p3ConvertSize(B27p3Size) __asm__("_ZN9excalibur9CammwUtil7convertENS_9ImageSizeE");
-uint32_t b27p3ConvertDataSpace(uint32_t) __asm__("_ZN9excalibur9CammwUtil7convertENS_9DataSpaceE");
 int b27p3PortOpen(void*, uint32_t, uint32_t, uint32_t, B27p3PortInfo, void (*)(void*, void*), void*)
     __asm__("_ZN9excalibur9CammwPort4openEPv24cammw_camera_port_type_tj22cammw_image_buf_info_tPFvP17cammw_image_buf_tS1_ES1_");
 void b27p3_receiveStatsHistFrameA(void*, void*) __asm__("_ZN9excalibur15CammwCameraBase22receiveStatsHistFrameAEP17cammw_image_buf_tPv");
@@ -102,24 +100,25 @@ inline Fn vslot(void* object, uint32_t offset) {
 }
 
 inline void* getLogger(void* self) {
-    return vslot<void* (*)(void*)>(self, 0x1c)(self);
+    return excalibur::asObject(self)->getLogger();
 }
 
 // 原廠 0x29790：excal_pal::Array<T>::operator[]。
 __attribute__((noinline)) void** arrayAt(uint8_t* array, uint32_t index) {
-    uint32_t size = b29At<uint32_t>(array, 4);
+    auto* const a = reinterpret_cast<excalibur_layout::CammwPtrArrayFields*>(array);  // 參數維持 uint8_t*（型別化參數會改變機器碼）
+    uint32_t size = a->count;
     int status = 0;
     if (size < index) {
         PAL_LogPrint(kPalFile, 0x108, 2, 1, "Array: Index is over size: size = %d, index = %d", size, index);
-        size = b29At<uint32_t>(array, 4);
+        size = a->count;
         status = -103;
     }
-    if (size == 0 || b29At<void**>(array, 8) == nullptr) {
+    if (size == 0 || a->data == nullptr) {
         PAL_LogPrint(kPalFile, 0x10c, 2, 1, "Array doesn't allocated size = %d, index = %d", size, index);
     } else if (status >= 0) {
-        return b29At<void**>(array, 8) + index;
+        return static_cast<void**>(a->data) + index;
     }
-    return reinterpret_cast<void**>(array + 0xc);
+    return reinterpret_cast<void**>(&a->f_0c);
 }
 
 }  // namespace
@@ -136,26 +135,26 @@ extern "C" int b27p3OpenPort(uint8_t* self, int portId, uint32_t count, B27p3Buf
             PAL_LogPrint(kFile, 0x329, 0x200, 1, "State Error %d", F(self)->state);
         } else {
             void* logger = getLogger(self);
-            if (vslot<int (*)(void*, int, int)>(logger, 8)(logger, 1, 0) != 0) {
+            if (excalibur::asLogger(logger)->isLogEnabled(1, 0) != 0) {
                 logger = getLogger(self);
-                const uint32_t category = vslot<uint32_t (*)(void*, int)>(logger, 0x14)(logger, 0);
+                const uint32_t category = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(excalibur::asLogger(logger)->getModuleName(0)));
                 logger = getLogger(self);
-                const uint32_t name = vslot<uint32_t (*)(void*)>(logger, 0xc)(logger);
+                const uint32_t name = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(excalibur::asLogger(logger)->getLogName()));
                 logger = getLogger(self);
-                const uint32_t id = vslot<uint32_t (*)(void*)>(logger, 0x10)(logger);
+                const uint32_t id = excalibur::asLogger(logger)->getInstanceId();
                 PAL_LogPrint(kFile, 0x329, 0x200, 1, "[%-4.4s] [%-15.15s %03u] State Error %d", category, name, id,
                              F(self)->state);
             }
         }
         return -101;
     }
-    const uint32_t port = b27p3ConvertPort(static_cast<uint32_t>(portId));
+    const uint32_t port = excalibur::CammwCameraBase::convert(static_cast<excalibur::CammwCamera_PortId>(static_cast<uint32_t>(portId)));
     if (port > 0x18 || ((0x16eeb77U >> port) & 1) == 0) {
         return -111;
     }
     void* const portObject = *arrayAt(reinterpret_cast<uint8_t*>(&F(self)->ports), port);
     B27p3PortInfo portInfo;
-    portInfo.word[0] = b27p3ConvertFormat(info.word[0]);
+    portInfo.word[0] = excalibur::CammwUtil::convert(static_cast<excalibur::ImageFormat>(info.word[0]));
     const B27p3Size size = b27p3ConvertSize(B27p3Size{info.word[1], info.word[2]});
     portInfo.word[1] = size.width;
     portInfo.word[2] = size.height;
@@ -164,6 +163,6 @@ extern "C" int b27p3OpenPort(uint8_t* self, int portId, uint32_t count, B27p3Buf
     portInfo.word[5] = info.word[5];
     portInfo.word[6] = info.word[6];
     portInfo.word[7] = info.word[7];
-    portInfo.word[8] = b27p3ConvertDataSpace(info.word[8]);
+    portInfo.word[8] = excalibur::CammwUtil::convert(static_cast<excalibur::DataSpace>(info.word[8]));
     return b27p3PortOpen(portObject, reinterpret_cast<uint32_t>(F(self)->cammwCamera), port, count, portInfo, kFrameCallbacks[port], self);
 }

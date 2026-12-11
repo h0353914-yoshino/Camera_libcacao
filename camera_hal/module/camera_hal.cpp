@@ -53,7 +53,7 @@ int device_api_3_close(hw_device_t* device) {
         CAM_HAL_LOG(6, CAM_HAL_FILE, CAM_HAL_FILE_BOS, 47, "device_api_3_close", "No device.");
         ret = -19;  // ~0x12
     } else {
-        camerahal::CameraDevice* cd = at<camerahal::CameraDevice*>(device, 0x44);
+        camerahal::CameraDevice* cd = static_cast<camerahal::CameraDevice*>(reinterpret_cast<camera3_device_t*>(device)->priv);
         cd->close();
         camerahal::CameraModule* module = camerahal::CameraModule::getModule();
         module->unregisterCamera(cd->getCameraId());
@@ -70,7 +70,7 @@ int device_api_3_initialize(const camera3_device_t* dev, const camera3_callback_
         CAM_HAL_LOG(6, CAM_HAL_FILE, CAM_HAL_FILE_BOS, 64, "device_api_3_initialize", "No device.");
         return -19;
     }
-    return at<camerahal::CameraDevice*>(dev, 0x44)->initialize(callbacks);
+    return static_cast<camerahal::CameraDevice*>(dev->priv)->initialize(callbacks);
 }
 
 // 原廠 0x1ebe0（device ops.configure_streams）（行號 80）
@@ -79,7 +79,7 @@ int device_api_3_configure_streams(const camera3_device_t* dev, camera3_stream_c
         CAM_HAL_LOG(6, CAM_HAL_FILE, CAM_HAL_FILE_BOS, 80, "device_api_3_configure_streams", "No device.");
         return -19;
     }
-    return at<camerahal::CameraDevice*>(dev, 0x44)->configureStreams(config);
+    return static_cast<camerahal::CameraDevice*>(dev->priv)->configureStreams(config);
 }
 
 // 原廠 0x1ec3c（device ops.construct_default_request_settings）：無裝置時回傳 nullptr，不記錄
@@ -87,7 +87,7 @@ const camera_metadata_t* device_api_3_construct_default_request_settings(const c
     if (dev == nullptr) {
         return nullptr;
     }
-    return at<camerahal::CameraDevice*>(dev, 0x44)->makeTemplateMetadata(type);
+    return static_cast<camerahal::CameraDevice*>(dev->priv)->makeTemplateMetadata(type);
 }
 
 // 原廠 0x1ec48（device ops.process_capture_request）（行號 109）
@@ -96,13 +96,13 @@ int device_api_3_process_capture_request(const camera3_device_t* dev, camera3_ca
         CAM_HAL_LOG(6, CAM_HAL_FILE, CAM_HAL_FILE_BOS, 109, "device_api_3_process_capture_request", "No device.");
         return -19;
     }
-    return at<camerahal::CameraDevice*>(dev, 0x44)->processRequest(request);
+    return static_cast<camerahal::CameraDevice*>(dev->priv)->processRequest(request);
 }
 
 // 原廠 0x1eca4（device ops.dump）：無裝置時直接返回
 void device_api_3_dump(const camera3_device_t* dev, int fd) {
     if (dev != nullptr) {
-        at<camerahal::CameraDevice*>(dev, 0x44)->dump(fd);
+        static_cast<camerahal::CameraDevice*>(dev->priv)->dump(fd);
     }
 }
 
@@ -112,7 +112,7 @@ int device_api_3_flush(const camera3_device_t* dev) {
         CAM_HAL_LOG(6, CAM_HAL_FILE, CAM_HAL_FILE_BOS, 135, "device_api_3_flush", "No device.");
         return -19;  // ~0x12
     }
-    return at<camerahal::CameraDevice*>(dev, 0x44)->flushRequests();
+    return static_cast<camerahal::CameraDevice*>(dev->priv)->flushRequests();
 }
 
 // camera3 裝置操作表（原廠 0x722d8，64 bytes，唯讀）

@@ -2,34 +2,36 @@
 
 #include <stdint.h>
 
+#include "../include/excal_param_b.h"
+
 #include "excal_batch13_reqlist.h"
+#include "../include/excal_vtbl.h"
 
 namespace {
 
-// 原廠 0x2786e：自內部清單移除 node，再呼叫 node 的虛擬解構（vtable[1]）。
-inline void removeNode(uint8_t* list, void* node) {
+// 原廠 0x2786e：自內部清單移除 node，再呼叫 node 的虛擬解構（PalPtrListNode::destroyDeleting_）。
+inline void removeNode(uint8_t* list, void* nodeArg) {
+    auto* node = static_cast<excalibur_layout::PalListNodeFields*>(nodeArg);
     if (!node) {
         return;
     }
-    auto& head = batch13At<void*>(list, 8);
-    auto& tail = batch13At<void*>(list, 0xc);
+    auto& head = excalibur_layout::asList(list)->head;
+    auto& tail = excalibur_layout::asList(list)->tail;
     if (head == node) {
-        head = batch13At<void*>(node, 8);
+        head = node->next;
     }
     if (tail == node) {
-        tail = batch13At<void*>(node, 0xc);
+        tail = node->prev;
     }
-    if (void* prev = batch13At<void*>(node, 0xc)) {
-        batch13At<void*>(prev, 8) = batch13At<void*>(node, 8);
+    if (auto* prev = node->prev) {
+        prev->next = node->next;
     }
-    if (void* next = batch13At<void*>(node, 8)) {
-        batch13At<void*>(next, 0xc) = batch13At<void*>(node, 0xc);
+    if (auto* next = node->next) {
+        next->prev = node->prev;
     }
-    auto& count = batch13At<uint32_t>(list, 4);
+    auto& count = excalibur_layout::asList(list)->count;
     count -= 1;
-    using Delete = void (*)(void*);
-    auto* const deleter = (*static_cast<Delete**>(node))[1];
-    deleter(node);
+    reinterpret_cast<excalibur::PalPtrListNode*>(node)->destroyDeleting_();
 }
 
 // 原廠 0x275c0：鎖定後 popRoot，回傳節點的值（無節點時為 0）。
@@ -37,8 +39,8 @@ inline void* popRootLocked(uint8_t* list) {
     uint32_t lock[2];
     batch9AutoLockConstructor(lock, list + 4);
     void* value = nullptr;
-    if (void* head = batch13At<void*>(list, 0x94)) {
-        value = batch13At<void*>(head, 4);
+    if (auto* head = excalibur_layout::asLockList(list)->list.head) {
+        value = head->value;
         removeNode(list + 0x8c, head);
     }
     batch9AutoLockDestructor(lock);

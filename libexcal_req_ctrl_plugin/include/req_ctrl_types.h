@@ -3,6 +3,7 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include "req_ctrl_geom.h"
 
 extern "C" {
 void PAL_MemSet(void* dst, int value, uint32_t size);
@@ -24,10 +25,7 @@ __attribute__((always_inline)) static inline const T& at(const void* p, uint32_t
     return *reinterpret_cast<const T*>(reinterpret_cast<const uint8_t*>(p) + off);
 }
 
-// 以值傳遞／回傳的 5 字結構
-struct Region { uint32_t v[5]; };
-struct RegionItem { uint32_t v[5]; };
-struct Rect;
+// 矩形與區域（以值傳遞／回傳），定義見 req_ctrl_geom.h
 
 #define EXCAL_OPAQUE(name) struct name
 EXCAL_OPAQUE(ScalerSettings); EXCAL_OPAQUE(ZoomSetting); EXCAL_OPAQUE(JpegEncSettings); EXCAL_OPAQUE(JpegSetting);
@@ -38,6 +36,8 @@ EXCAL_OPAQUE(ExposureSettings); EXCAL_OPAQUE(AeSetting); EXCAL_OPAQUE(ColorSetti
 EXCAL_OPAQUE(AwbSetting); EXCAL_OPAQUE(ImageQualitySetting); EXCAL_OPAQUE(GammaSetting); EXCAL_OPAQUE(FlashSetting);
 EXCAL_OPAQUE(PowerSaveSettings); EXCAL_OPAQUE(PowerSavingSetting); EXCAL_OPAQUE(RgbcirMeasureSettings);
 EXCAL_OPAQUE(RgbcirMeasureSetting); EXCAL_OPAQUE(JpegSettingParam); EXCAL_OPAQUE(CameraCaps);
+EXCAL_OPAQUE(BaseStreamSetting); EXCAL_OPAQUE(StreamingSetting); EXCAL_OPAQUE(CamDevInfo); EXCAL_OPAQUE(EcInfo);
+EXCAL_OPAQUE(StreamingInfo);
 EXCAL_OPAQUE(ScalerInfo); EXCAL_OPAQUE(FaceDetectStatus); EXCAL_OPAQUE(FaceDetectionInfo); EXCAL_OPAQUE(SceneDetectStatus);
 EXCAL_OPAQUE(SceneDetectionInfo); EXCAL_OPAQUE(TofData); EXCAL_OPAQUE(TofSensorInfo); EXCAL_OPAQUE(ObjectTrackStatus);
 EXCAL_OPAQUE(ObjectTrackingInfo); EXCAL_OPAQUE(AeStatus); EXCAL_OPAQUE(FlickerDetectionInfo); EXCAL_OPAQUE(AfStatus);
@@ -54,6 +54,8 @@ EXCAL_ENUM(Scene); EXCAL_ENUM(Effect); EXCAL_ENUM(EdgeEnhanceMode); EXCAL_ENUM(N
 EXCAL_ENUM(ColorCorrectionMode); EXCAL_ENUM(MultiframeProcess); EXCAL_ENUM(LensShadingCorrectionMode);
 EXCAL_ENUM(GammaCorrectionMode); EXCAL_ENUM(DcSetting); EXCAL_ENUM(SceneCondition); EXCAL_ENUM(FlickerValue);
 EXCAL_ENUM(AfModeStatus); EXCAL_ENUM(AeModeStatus); EXCAL_ENUM(FlashStatus); EXCAL_ENUM(AwbModeStatus);
+EXCAL_ENUM(VideoHdrMode); EXCAL_ENUM(RecordingHint); EXCAL_ENUM(VideoStabMode); EXCAL_ENUM(PowerSave); EXCAL_ENUM(VideoMode);
+EXCAL_ENUM(VideoHdr); EXCAL_ENUM(VideoStab); EXCAL_ENUM(TestPattern); EXCAL_ENUM(MultiframeProcessMode);
 #undef EXCAL_ENUM
 
 // 由 libexcal_system 匯出
@@ -96,6 +98,24 @@ class TypeUtil {
     static uint32_t convert(AeModeStatus);
     static uint32_t convert(FlashStatus);
     static uint32_t convert(AwbModeStatus);
+    static uint32_t convert(VideoHdrMode);             // 第十輪：原 cvt／TypeUtil_ 的 SYM 包裝
+    static uint32_t convert(RecordingHint);
+    static uint32_t convert(VideoStabMode);
+    static uint32_t convert(PowerSave);
+    static uint32_t convert(VideoMode);
+    static uint32_t convert(VideoHdr);
+    static uint32_t convert(VideoStab);
+    static uint32_t convert(TestPattern);
+    static uint32_t convert(MultiframeProcessMode);
+};
+
+// 第十輪：原 ParamUtil_* 的 SYM 包裝（靜態）
+class ParamUtil {
+  public:
+    static int32_t getStreamingInfo(unsigned int, StreamingInfo*, long long);
+    static int32_t getStreamingInfoWithoutDB(unsigned int, const BaseStreamSetting*, const StreamingSetting*,
+                                             const AeSetting*, const CamDevInfo*, const ImageQualitySetting*,
+                                             const EcInfo*, const ZoomSetting*, StreamingInfo*);
 };
 
 class SettingMaker {

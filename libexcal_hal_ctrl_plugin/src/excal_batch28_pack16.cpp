@@ -4,6 +4,7 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
 
 extern "C" {
 void PAL_MemSet(void* destination, int value, uint32_t size);
@@ -11,13 +12,6 @@ void PAL_MemCopy(void* destination, const void* source, uint32_t size);
 int PAL_StrNPrintf(char* buffer, uint32_t size, const char* format, ...);
 }
 
-extern "C" int cameraBaseInit(void* self, uint32_t id, const char* directory, const char* name, void* deviceInfo,
-                              void* portListener, void* eventListener)
-    __asm__("_ZN9excalibur15CammwCameraBase4initEjPKcS2_PNS_20CommonCamDevInfoItemEPNS_26ICBCammwCameraPortListenerEPNS_27ICBCammwCameraEventListenerE");
-extern "C" void cameraBaseDeinit(void* self) __asm__("_ZN9excalibur15CammwCameraBase6deinitEv");
-extern "C" int compParamLoad(void* parameter, const char* path) __asm__("_ZN9excalibur13CompParamBase4loadEPKc");
-extern "C" int bayerPlatformGetBaseLscInfo(void* self, void* info)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform14getBaseLscInfoEPNS_20CammwCameraBayerBase7LscInfoE");
 
 namespace {
 
@@ -36,7 +30,7 @@ void loadParameter(void* parameter, const char* format, const char* directory, c
     char path[0x100];
     PAL_MemSet(path, 0, sizeof(path));
     PAL_StrNPrintf(path, sizeof(path), format, name, directory);
-    compParamLoad(parameter, path);
+    static_cast<excalibur::CompParamBase*>(parameter)->load(static_cast<char const*>(path));
 }
 
 // 100 筆場景參數：每筆由兩段來源（0x96c 與 0x184 bytes）併成 0xae4 bytes。
@@ -85,14 +79,15 @@ void buildSceneTable(uint8_t* self) {
 
 }  // namespace
 
-extern "C" int bayerPlatformOnInit(uint8_t* self, uint32_t id, const char* directory, const char* name,
-                                   void* deviceInfo, void* portListener, void* eventListener)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform6onInitEjPKcS2_PNS_20CommonCamDevInfoItemEPNS_26ICBCammwCameraPortListenerEPNS_27ICBCammwCameraEventListenerE");
-extern "C" int bayerPlatformOnInit(uint8_t* self, uint32_t id, const char* directory, const char* name,
-                                   void* deviceInfo, void* portListener, void* eventListener) {
-    int result = cameraBaseInit(self, id, directory, name, deviceInfo, portListener, eventListener);
+int excalibur::CammwCameraBayerPlatform::onInit(uint32_t id, const char* directory, const char* name, CommonCamDevInfoItem* deviceInfoArg, ICBCammwCameraPortListener* portListenerArg, ICBCammwCameraEventListener* eventListenerArg) {
+    uint8_t* self = reinterpret_cast<uint8_t*>(this);
+    (void)self;
+    void* deviceInfo = (void*)deviceInfoArg;
+    void* portListener = (void*)portListenerArg;
+    void* eventListener = (void*)eventListenerArg;
+    int result = reinterpret_cast<excalibur::CammwCameraBase*>(self)->init(id, reinterpret_cast<char const*>(directory), reinterpret_cast<char const*>(name), reinterpret_cast<excalibur::CommonCamDevInfoItem*>(deviceInfo), reinterpret_cast<excalibur::ICBCammwCameraPortListener*>(portListener), reinterpret_cast<excalibur::ICBCammwCameraEventListener*>(eventListener));
     if (result < 0) {
-        cameraBaseDeinit(self);
+        reinterpret_cast<excalibur::CammwCameraBase*>(self)->deinit();
         return result;
     }
     loadParameter(F(self)->ecccFile, "%s/%s/hal_ctrl_platform_eccc.dat", directory, name);
@@ -104,60 +99,60 @@ extern "C" int bayerPlatformOnInit(uint8_t* self, uint32_t id, const char* direc
     loadParameter(F(self)->ltmFile, "%s/%s/hal_ctrl_platform_ltm.dat", directory, name);
 
     for (uint32_t i = 0; i != 8; ++i) {
-        PAL_MemCopy(self + 0xc018 + i * 4, self + 0xdf38 + i * 4, 4);
+        PAL_MemCopy(reinterpret_cast<uint8_t*>(&F(self)->ispParamData) + i * 4, F(self)->ecccFile + 0xb4 + i * 4, 4);  // lscOperation0 起 8 個 operation 欄位（每項 4 位元組）
     }
-    PAL_MemCopy(self + 0xc038, self + 0x14618, 4);
-    PAL_MemCopy(self + 0xc03c, self + 0x1461c, 0x20);
-    PAL_MemCopy(self + 0xc05c, self + 0xdf58, 0xc);
-    PAL_MemCopy(self + 0xc068, self + 0xdf64, 8);
-    PAL_MemCopy(self + 0xc070, self + 0xdf6c, 4);
+    PAL_MemCopy(&F(self)->ispParamData.skinNoiseReductionOperation, reinterpret_cast<uint8_t*>(&F(self)->nreeFile[180]), 4);
+    PAL_MemCopy(&F(self)->ispParamData.defectPixelCorrectionOperation, reinterpret_cast<uint8_t*>(&F(self)->nreeFile[184]), 0x20);
+    PAL_MemCopy(&F(self)->ispParamData.gammaOperation, reinterpret_cast<uint8_t*>(&F(self)->ecccFile[212]), 0xc);
+    PAL_MemCopy(&F(self)->ispParamData.channelBalanceGainOperation, reinterpret_cast<uint8_t*>(&F(self)->ecccFile[224]), 8);
+    PAL_MemCopy(&F(self)->ispParamData.localToneMappingOperation, reinterpret_cast<uint8_t*>(&F(self)->ecccFile[232]), 4);
     for (uint32_t i = 0; i != 8; ++i) {
-        PAL_MemCopy(self + 0xc074 + i * 0x60, self + 0xdf70 + i * 0x60, 0x60);
+        PAL_MemCopy(reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[i]), F(self)->ecccFile + 0xec + i * 0x60, 0x60);
     }
-    PAL_MemCopy(self + 0xc374, self + 0x1463c, 0x60);
-    PAL_MemCopy(self + 0xc3d4, self + 0x1469c, 0xaa0);
-    PAL_MemCopy(self + 0xceec, self + 0x151b4, 0xa00);
-    PAL_MemCopy(self + 0xce74, self + 0x1513c, 0x78);
-    PAL_MemCopy(self + 0xd8ec, self + 0xe270, 0x30);
-    PAL_MemCopy(self + 0xd91c, self + 0xe2a0, 0xe8);
-    PAL_MemCopy(self + 0xda04, self + 0x15bb4, 0x1d0);
-    PAL_MemCopy(self + 0xdbd4, self + 0xe388, 8);
-    PAL_MemCopy(self + 0xdbdc, self + 0xe390, 8);
-    PAL_MemCopy(self + 0xdbe4, self + 0xe398, 0x230);
-    PAL_MemCopy(self + 0xde14, self + 0xe5c8, 0xc);
-    PAL_MemCopy(self + 0xde20, self + 0x15d84, 0x40);
-    PAL_MemCopy(self + 0xde60, self + 0x15dc4, 0xc);
-    PAL_MemCopy(self + 0xde6c, self + 0x15dd0, 0x18);
-    PAL_MemCopy(&F(self)->ispParamDataPlatform, self + 0xe5d4, 0x3750);
-    PAL_MemCopy(self + 0x8a2a4, self + 0x11d24, 0xb0);
-    PAL_MemCopy(self + 0x8a354, self + 0x11dd4, 0x16c);
-    PAL_MemCopy(self + 0x8a4c0, self + 0x11f54, 0x444);
-    PAL_MemCopy(self + 0x8a904, self + 0x12398, 0xa0);
-    PAL_MemCopy(self + 0x8a9a4, self + 0x12438, 0x450);
-    PAL_MemCopy(self + 0x8adf4, self + 0x12888, 0x1e);
-    PAL_MemCopy(self + 0x8afc4, self + 0x11f40, 0x14);
-    PAL_MemCopy(self + 0x8afd8, self + 0x15f58, 0x578);
-    PAL_MemCopy(self + 0x94e70, self + 0x164d0, 0xf3c0);
-    PAL_MemCopy(self + 0xf9d50, self + 0x2d4d0, 0x5c);
-    PAL_MemCopy(self + 0xf9dac, self + 0x137fc, 0xd48);
-    PAL_MemCopy(self + 0xfaaf4, self + 0x14544, 0x10);
-    PAL_MemCopy(self + 0xfab04, self + 0x14554, 0x10);
-    PAL_MemCopy(self + 0x8b550, self + 0x2d628, 0x9920);
+    PAL_MemCopy(reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[8]), reinterpret_cast<uint8_t*>(&F(self)->nreeFile[216]), 0x60);
+    PAL_MemCopy(reinterpret_cast<uint8_t*>(&F(self)->ispParamData.nreeResoThresh[0]), reinterpret_cast<uint8_t*>(&F(self)->nreeFile[312]), 0xaa0);
+    PAL_MemCopy(F(self)->ispParamData.f_ceec, reinterpret_cast<uint8_t*>(&F(self)->nreeFile[3152]), 0xa00);
+    PAL_MemCopy(reinterpret_cast<uint8_t*>(&F(self)->ispParamData.weightPair), reinterpret_cast<uint8_t*>(&F(self)->nreeFile[3032]), 0x78);
+    PAL_MemCopy(F(self)->ispParamData.f_d8ec, reinterpret_cast<uint8_t*>(&F(self)->ecccFile[1004]), 0x30);
+    PAL_MemCopy(F(self)->ispParamData.colorConvSelector[0], reinterpret_cast<uint8_t*>(&F(self)->ecccFile[1052]), 0xe8);
+    PAL_MemCopy(F(self)->ispParamData.resoSelector[0][0], reinterpret_cast<uint8_t*>(&F(self)->nreeFile[5712]), 0x1d0);
+    PAL_MemCopy(reinterpret_cast<uint8_t*>(&F(self)->ispParamData.lscGridWidth), reinterpret_cast<uint8_t*>(&F(self)->ecccFile[1284]), 8);
+    PAL_MemCopy(reinterpret_cast<uint8_t*>(&F(self)->ispParamData.lscImageWidth), reinterpret_cast<uint8_t*>(&F(self)->ecccFile[1292]), 8);
+    PAL_MemCopy(F(self)->ispParamData.f_dbe4, reinterpret_cast<uint8_t*>(&F(self)->ecccFile[1300]), 0x230);
+    PAL_MemCopy(F(self)->ispParamData.f_de14, reinterpret_cast<uint8_t*>(&F(self)->ecccFile[1860]), 0xc);
+    PAL_MemCopy(reinterpret_cast<uint8_t*>(&F(self)->ispParamData.areaThreshold), reinterpret_cast<uint8_t*>(&F(self)->nreeFile[6176]), 0x40);
+    PAL_MemCopy(reinterpret_cast<uint8_t*>(&F(self)->ispParamData.f_de60), reinterpret_cast<uint8_t*>(&F(self)->nreeFile[6240]), 0xc);
+    PAL_MemCopy(reinterpret_cast<uint8_t*>(F(self)->ispParamData.thresholdGainDbC), reinterpret_cast<uint8_t*>(&F(self)->nreeFile[6252]), 0x18);
+    PAL_MemCopy(&F(self)->ispParamDataPlatform, reinterpret_cast<uint8_t*>(&F(self)->ecccFile[1872]), 0x3750);
+    PAL_MemCopy(reinterpret_cast<uint8_t*>(&F(self)->ispParamDataPlatform.colorMatrixPreset), reinterpret_cast<uint8_t*>(&F(self)->ecccFile[16032]), 0xb0);
+    PAL_MemCopy(reinterpret_cast<uint8_t*>(&F(self)->ispParamDataPlatform.colorConvPreset), reinterpret_cast<uint8_t*>(&F(self)->ecccFile[16208]), 0x16c);
+    PAL_MemCopy(F(self)->ispParamDataPlatform.f_8a4c0, reinterpret_cast<uint8_t*>(&F(self)->ecccFile[16592]), 0x444);
+    PAL_MemCopy(F(self)->ispParamDataPlatform.memColorPreset[0], reinterpret_cast<uint8_t*>(&F(self)->ecccFile[17684]), 0xa0);
+    PAL_MemCopy(F(self)->ispParamDataPlatform.skinColorPreset[0], reinterpret_cast<uint8_t*>(&F(self)->ecccFile[17844]), 0x450);
+    PAL_MemCopy(F(self)->ispParamDataPlatform.chromaSuppressTable, reinterpret_cast<uint8_t*>(&F(self)->ecccFile[18948]), 0x1e);
+    PAL_MemCopy(F(self)->ispParamDataPlatform.f_8afc4, reinterpret_cast<uint8_t*>(&F(self)->ecccFile[16572]), 0x14);
+    PAL_MemCopy(F(self)->ispParamDataPlatform.defectPixelTable[0], reinterpret_cast<uint8_t*>(&F(self)->nreeFile[6644]), 0x578);
+    PAL_MemCopy(F(self)->ispParamDataPlatform.postNoiseReductionTable[0], reinterpret_cast<uint8_t*>(&F(self)->nreeFile[8044]), 0xf3c0);
+    PAL_MemCopy(F(self)->ispParamDataPlatform.demosaicBlock, reinterpret_cast<uint8_t*>(&F(self)->nreeFile[102252]), 0x5c);
+    PAL_MemCopy(F(self)->ispParamDataPlatform.blackLevelTable[0], reinterpret_cast<uint8_t*>(&F(self)->ecccFile[22904]), 0xd48);
+    PAL_MemCopy(F(self)->ispParamDataPlatform.f_faaf4, reinterpret_cast<uint8_t*>(&F(self)->ecccFile[26304]), 0x10);
+    PAL_MemCopy(reinterpret_cast<uint8_t*>(&F(self)->ispParamDataPlatform.channelBalanceGains), reinterpret_cast<uint8_t*>(&F(self)->ecccFile[26320]), 0x10);
+    PAL_MemCopy(F(self)->ispParamDataPlatform.noiseReductionTable[0], reinterpret_cast<uint8_t*>(&F(self)->abfFile[180]), 0x9920);
 
     buildSceneTable(self);
 
-    PAL_MemCopy(self + 0xe8340, self + 0x7b724, 0xa410);
-    PAL_MemCopy(self + 0x8ae14, self + 0x25890, 0x40);
-    PAL_MemCopy(self + 0xf2750, self + 0x25ed0, 0x5140);
-    PAL_MemCopy(self + 0xf7890, self + 0x2b010, 0x23f0);
-    PAL_MemCopy(self + 0x8ae54, self + 0x15de8, 0x170);
-    PAL_MemCopy(self + 0xf9c80, self + 0x2d400, 0xd0);
-    PAL_MemCopy(self + 0xfab2c, self + 0x128a8, 0xf54);
-    PAL_MemCopy(self + 0xfba80, self + 0x85be8, 0xf6c);
+    PAL_MemCopy(F(self)->ispParamDataPlatform.greenImbalanceTable[0], reinterpret_cast<uint8_t*>(&F(self)->gicFile[180]), 0xa410);
+    PAL_MemCopy(F(self)->ispParamDataPlatform.cac2Table[0], reinterpret_cast<uint8_t*>(&F(self)->nreeFile[70444]), 0x40);
+    PAL_MemCopy(F(self)->ispParamDataPlatform.temporalNoiseReductionTable[0], reinterpret_cast<uint8_t*>(&F(self)->nreeFile[72044]), 0x5140);
+    PAL_MemCopy(F(self)->ispParamDataPlatform.skinNoiseReductionTable[0], reinterpret_cast<uint8_t*>(&F(self)->nreeFile[92844]), 0x23f0);
+    PAL_MemCopy(F(self)->ispParamDataPlatform.skinNoiseReductionWeights, reinterpret_cast<uint8_t*>(&F(self)->nreeFile[6276]), 0x170);
+    PAL_MemCopy(F(self)->ispParamDataPlatform.f_f9c80, reinterpret_cast<uint8_t*>(&F(self)->nreeFile[102044]), 0xd0);
+    PAL_MemCopy(&F(self)->ispParamDataPlatform.tintlessEnabled, reinterpret_cast<uint8_t*>(&F(self)->ecccFile[18980]), 0xf54);
+    PAL_MemCopy(&F(self)->ispParamDataPlatform.ltmEnabled, reinterpret_cast<uint8_t*>(&F(self)->ltmFile[180]), 0xf6c);
 
-    result = bayerPlatformGetBaseLscInfo(self, &F(self)->lscInfoStaging);
+    result = reinterpret_cast<excalibur::CammwCameraBayerPlatform*>(self)->getBaseLscInfo(reinterpret_cast<excalibur::CammwCameraBayerBase::LscInfo*>(&F(self)->lscInfoStaging));
     if (result < 0) {
-        cameraBaseDeinit(self);
+        reinterpret_cast<excalibur::CammwCameraBase*>(self)->deinit();
     }
     return result;
 }

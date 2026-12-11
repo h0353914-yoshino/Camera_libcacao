@@ -4,6 +4,9 @@
 #include <stdint.h>
 
 #include "../include/hal_ctrl_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
+#include "../include/excal_param_b.h"
 
 namespace {
 inline ::excalibur_layout::HalCtrlFields* F(void* p) {
@@ -14,12 +17,6 @@ inline ::excalibur_layout::HalCtrlFields* F(void* p) {
 extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
 void PAL_MemSet(void*, int, uint32_t);
-void cammwCameraStopCapturing(void*) __asm__("_ZN9excalibur15CammwCameraBase13stopCapturingEv");
-void debugBaseStop(void*, void*) __asm__("_ZN9excalibur8CompBase9DebugBase4stopEPv");
-void halCtrlCloseCammwPorts(void*, uint32_t) __asm__("_ZN9excalibur7HalCtrl15closeCammwPortsENS0_4ModeE");
-void halCtrlCloseInPorts(void*) __asm__("_ZN9excalibur7HalCtrl12closeInPortsEv");
-void cammwFlashClose(void*) __asm__("_ZN9excalibur10CammwFlash5closeEv");
-void cammwFlashDeleteList(void*) __asm__("_ZN9excalibur10CammwFlash10deleteListEv");
 }
 
 namespace {
@@ -37,7 +34,7 @@ inline Fn vslot(void* object, uint32_t offset) {
 }
 
 inline void* halLogger(void* self) {
-    return vslot<void* (*)(void*)>(self, 0x1c)(self);
+    return excalibur::asObject(self)->getLogger();
 }
 
 // 進入／離開 log：logger 為空時為無前綴版本（level 1）；tag 0x40 關閉時不輸出；否則為三欄前綴。
@@ -48,15 +45,15 @@ void stateLog(void* self, uint32_t line, const char* plain, const char* prefixed
         return;
     }
     void* enabled = halLogger(self);
-    if (vslot<int (*)(void*, uint32_t, uint32_t)>(enabled, 8)(enabled, 0x40, 0) == 0) {
+    if (excalibur::asLogger(enabled)->isLogEnabled(0x40, 0) == 0) {
         return;
     }
     void* first = halLogger(self);
-    void* a = vslot<void* (*)(void*, uint32_t)>(first, 0x14)(first, 0);
+    const char* a = excalibur::asLogger(first)->getModuleName(0);
     void* second = halLogger(self);
-    void* b = vslot<void* (*)(void*)>(second, 0xc)(second);
+    const char* b = excalibur::asLogger(second)->getLogName();
     void* third = halLogger(self);
-    uint32_t c = vslot<uint32_t (*)(void*)>(third, 0x10)(third);
+    uint32_t c = excalibur::asLogger(third)->getInstanceId();
     PAL_LogPrint(kFile, line, 0x200, 0x40, prefixed, a, b, c);
 }
 
@@ -68,63 +65,63 @@ void stateLogStatus(void* self, uint32_t line, const char* plain, const char* pr
         return;
     }
     void* enabled = halLogger(self);
-    if (vslot<int (*)(void*, uint32_t, uint32_t)>(enabled, 8)(enabled, 0x40, 0) == 0) {
+    if (excalibur::asLogger(enabled)->isLogEnabled(0x40, 0) == 0) {
         return;
     }
     void* first = halLogger(self);
-    void* a = vslot<void* (*)(void*, uint32_t)>(first, 0x14)(first, 0);
+    const char* a = excalibur::asLogger(first)->getModuleName(0);
     void* second = halLogger(self);
-    void* b = vslot<void* (*)(void*)>(second, 0xc)(second);
+    const char* b = excalibur::asLogger(second)->getLogName();
     void* third = halLogger(self);
-    uint32_t c = vslot<uint32_t (*)(void*)>(third, 0x10)(third);
+    uint32_t c = excalibur::asLogger(third)->getInstanceId();
     PAL_LogPrint(kFile, line, 0x200, 0x40, prefixed, a, b, c, status);
 }
 
 }  // namespace
 
 // ---- changeSnapshotToInit()（0x1d424）----
-extern "C" int32_t halCtrlChangeSnapshotToInit(void* self)
-    __asm__("_ZN9excalibur7HalCtrl20changeSnapshotToInitEv");
-extern "C" int32_t halCtrlChangeSnapshotToInit(void* self) {
+int32_t excalibur::HalCtrl::changeSnapshotToInit() {
+    void* self = this;
+    (void)self;
     stateLog(self, 0xde3, "+ HalCtrl::changeSnapshotToInit",
              "[%-4.4s] [%-15.15s %03u] + HalCtrl::changeSnapshotToInit");
     void* camera = F(self)->camera;
-    cammwCameraStopCapturing(camera);
-    debugBaseStop(static_cast<uint8_t*>(self) + 0x24ec, reinterpret_cast<void*>(1));
-    halCtrlCloseCammwPorts(self, 1);
-    halCtrlCloseInPorts(self);
+    static_cast<excalibur::CammwCameraBase*>(camera)->stopCapturing();
+    reinterpret_cast<excalibur::CompBase::DebugBase*>(static_cast<uint8_t*>(self) + 0x24ec)->stop(reinterpret_cast<void*>(reinterpret_cast<void*>(1)));
+    static_cast<excalibur::HalCtrl*>(self)->closeCammwPorts(static_cast<excalibur::HalCtrl::Mode>(1));
+    static_cast<excalibur::HalCtrl*>(self)->closeInPorts();
     camera = F(self)->camera;
-    vslot<void (*)(void*)>(camera, 0x28)(camera);
-    cammwFlashClose(F(self)->flash);
+    excalibur::asCamera(camera)->close();
+    static_cast<excalibur::CammwFlash*>(F(self)->flash)->close();
     F(self)->f_25dc = 0;
-    at<int32_t>(self, 0x2334) = -1;
-    at<int32_t>(self, 0x2330) = -1;
+    excalibur_param::asHalCtrlTailIndex(self)->lastFrameSeq.u32[1] = ~0u;
+    excalibur_param::asHalCtrlTailIndex(self)->lastFrameSeq.u32[0] = ~0u;
     stateLogStatus(self, 0xded, "- HalCtrl::changeSnapshotToInit %d",
                    "[%-4.4s] [%-15.15s %03u] - HalCtrl::changeSnapshotToInit %d", 0);
     return 0;
 }
 
 // ---- changeSnapshotToReady()（0x1d5a0）----
-extern "C" int32_t halCtrlChangeSnapshotToReady(void* self)
-    __asm__("_ZN9excalibur7HalCtrl21changeSnapshotToReadyEv");
-extern "C" int32_t halCtrlChangeSnapshotToReady(void* self) {
+int32_t excalibur::HalCtrl::changeSnapshotToReady() {
+    void* self = this;
+    (void)self;
     stateLog(self, 0xdf4, "+ HalCtrl::changeSnapshotToReady",
              "[%-4.4s] [%-15.15s %03u] + HalCtrl::changeSnapshotToReady");
     void* camera = F(self)->camera;
-    cammwCameraStopCapturing(camera);
-    debugBaseStop(static_cast<uint8_t*>(self) + 0x24ec, reinterpret_cast<void*>(1));
-    at<uint32_t>(self, 0x2200) = 0;
-    at<uint32_t>(self, 0x21fc) = 0;
-    at<uint32_t>(self, 0x2204) = 0;
+    static_cast<excalibur::CammwCameraBase*>(camera)->stopCapturing();
+    reinterpret_cast<excalibur::CompBase::DebugBase*>(static_cast<uint8_t*>(self) + 0x24ec)->stop(reinterpret_cast<void*>(reinterpret_cast<void*>(1)));
+    F(self)->f_2200 = 0;
+    F(self)->f_21fc = 0;
+    F(self)->f_2204 = 0;
     PAL_MemSet(static_cast<uint8_t*>(self) + 0x25cc, 0, 8);
     PAL_MemSet(static_cast<uint8_t*>(self) + 0x25d4, 0, 8);
-    halCtrlCloseCammwPorts(self, 1);
-    halCtrlCloseInPorts(self);
+    static_cast<excalibur::HalCtrl*>(self)->closeCammwPorts(static_cast<excalibur::HalCtrl::Mode>(1));
+    static_cast<excalibur::HalCtrl*>(self)->closeInPorts();
     camera = F(self)->camera;
-    vslot<void (*)(void*)>(camera, 0x9c)(camera);
-    cammwFlashDeleteList(F(self)->flash);
-    at<int32_t>(self, 0x2334) = -1;
-    at<int32_t>(self, 0x2330) = -1;
+    excalibur::asCamera(camera)->deleteList();
+    static_cast<excalibur::CammwFlash*>(F(self)->flash)->deleteList();
+    excalibur_param::asHalCtrlTailIndex(self)->lastFrameSeq.u32[1] = ~0u;
+    excalibur_param::asHalCtrlTailIndex(self)->lastFrameSeq.u32[0] = ~0u;
     F(self)->f_25dc = 0;
     stateLogStatus(self, 0xe08, "- HalCtrl::changeSnapshotToReady %d",
                    "[%-4.4s] [%-15.15s %03u] - HalCtrl::changeSnapshotToReady %d", 0);

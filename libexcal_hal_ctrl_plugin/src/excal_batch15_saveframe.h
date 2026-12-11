@@ -6,8 +6,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "../include/excal_vtbl.h"
+
 extern "C" {
-uint32_t debugBaseIsDebugEnabled(void*) __asm__("_ZN9excalibur8CompBase9DebugBase14isDebugEnabledEv");
 void PAL_MemSet(void*, int, uint32_t);
 int PAL_StrNPrintf(char*, uint32_t, const char*, ...);
 void frameStatusCtor(void*) __asm__("_ZN9excalibur11FrameStatusC1Ev");
@@ -47,7 +48,7 @@ struct SaveSpec {
 
 // 原廠 saveXxxFrame 共用流程（與 excal_batch15_pack02.cpp 的 saveRaw 相同結構）。
 __attribute__((always_inline)) inline void saveFrame(void* self, void* img, const SaveSpec& s) {
-    if (debugBaseIsDebugEnabled(self) == 0) {
+    if (static_cast<excalibur::CompBase::DebugBase*>(self)->isDebugEnabled() == 0) {
         return;
     }
     void* cfg = at<void*>(self, 0xa4);
@@ -61,16 +62,15 @@ __attribute__((always_inline)) inline void saveFrame(void* self, void* img, cons
         } else {
             uint8_t fs[0xb0] __attribute__((aligned(8)));
             frameStatusCtor(fs);
-            const int32_t r = vslot<int32_t (*)(void*, void*)>(img, 0x84)(img, fs);
+            const int32_t r = excalibur::asImageBuf(img)->getSharedData(fs);
             if (r >= 0) {
-                void* obj = vslot<void* (*)(void*)>(fs, 0x2c)(fs);
+                void* obj = excalibur::asSharedData(fs)->getAddress();
                 if (at<uint8_t>(obj, 0x6dc) != 0) {
                     char buf[0x100];
                     PAL_MemSet(buf, 0, sizeof(buf));
                     const char* name = modeName(at<uint32_t>(obj, 0x738));
                     PAL_StrNPrintf(buf, sizeof(buf), s.fmt, name, at<uint32_t>(self, s.arg1Off), cnt);
-                    vslot<void (*)(void*, uint32_t, void*, void*)>(self, 0x20)(
-                        self, reinterpret_cast<uintptr_t>(cfg) + 0x42d, buf, img);
+                    excalibur::asDebugBase(self)->saveImageBuf(reinterpret_cast<const char*>(reinterpret_cast<uintptr_t>(cfg) + 0x42d), buf, img);
                 }
             }
             if (s.pendOff != 0) {

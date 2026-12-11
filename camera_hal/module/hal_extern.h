@@ -87,10 +87,25 @@ public:
 
 // SystemInfo 共 0x5f34 bytes（libexcal_system 的 getSystemInfoInternal 以此大小清零），
 // 內含兩台相機各 0x2f7c bytes 的資料與尾端欄位；欄位以偏移存取
+// 每台相機一筆 0x2f7c bytes 的資料（偏移取自 CameraModule::getCameraInfo 的反組譯）
+struct SystemInfoCamera {
+    uint8_t pad_0000[0x18b0];         // 0x0000 ~ 0x18af：尚未還原
+    int32_t facing;                   // 0x18b0：excalibur::CamFacing（送入 ConvertUtil::convert）
+    uint8_t pad_18b4[0x2f04 - 0x18b4];  // 0x18b4 ~ 0x2f03：尚未還原
+    uint32_t orientationA;            // 0x2f04：方向值之一，與 orientationB 相加後對 360 取餘
+    uint32_t orientationB;            // 0x2f08：方向值之二
+    uint8_t pad_2f0c[0x2f7c - 0x2f0c];  // 0x2f0c ~ 0x2f7b：尚未還原
+};
+static_assert(sizeof(SystemInfoCamera) == 0x2f7c, "SystemInfoCamera 大小");
+
+// SystemInfo 共 0x5f34 bytes：前兩筆為 SystemInfoCamera，尾端 0x3c bytes 尚未還原。
 class SystemInfo {
 public:
-    uint8_t raw_[0x5f34];
+    SystemInfoCamera cameras[2];      // 0x0000：每台相機
+    uint8_t pad_tail[0x5f34 - 2 * 0x2f7c];  // 0x5ef8 起：尚未還原
 };
+static_assert(sizeof(SystemInfo) == 0x5f34, "SystemInfo 大小");
+static_assert(offsetof(SystemInfo, cameras) == 0, "SystemInfo::cameras");
 
 class System {
 public:

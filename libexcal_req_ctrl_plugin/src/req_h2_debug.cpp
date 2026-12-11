@@ -1,6 +1,8 @@
 // ReqCtrl::Debug 的 ctor／dtor（C1、C2、D0、D1、D2）與 ReqCtrl::dump。
 // ctor／dtor 的回傳值沿用基底類別呼叫的結果（原廠寫法，見 req_h2_common.h）。
 #include "req_h2_common.h"
+#include "req_ctrl_layout.h"
+using excalibur::rcf;
 
 extern "C" {
 

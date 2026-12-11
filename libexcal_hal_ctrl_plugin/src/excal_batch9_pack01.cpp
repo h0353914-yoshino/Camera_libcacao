@@ -2,8 +2,11 @@
 #include <stdint.h>
 
 #include "../include/cammw_camera_base_layout.h"
+#include "../include/excal_param_b.h"
 #include "../include/hal_ctrl_layout.h"
 #include "excal_batch9_locklist.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
 
 extern "C" int notifyConfigRequest(void*, uint32_t, uint32_t, uint32_t)
     __asm__("_ZN9excalibur7HalCtrl22notifyConfigRequestEvtEx");
@@ -17,6 +20,14 @@ using FlashFields = excalibur_layout::CammwFlashFields;
 inline HalCtrlFields* H(void* p) { return static_cast<HalCtrlFields*>(p); }
 inline FlashFields* FF(void* p) { return static_cast<FlashFields*>(p); }
 
+// CompPortBase 的開啟旗標（0xa8，uint8）：getComponentPort 取得的元件埠。
+struct CompPortOpenedFields {
+    uint8_t pad_0[0xa8];
+    uint8_t opened;
+};
+static_assert(offsetof(CompPortOpenedFields, opened) == 0xa8);
+inline const CompPortOpenedFields* asCompPortOpened(const void* p) { return static_cast<const CompPortOpenedFields*>(p); }
+
 template <typename T>
 T& field(void* object, unsigned offset) {
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(object) + offset);
@@ -24,19 +35,21 @@ T& field(void* object, unsigned offset) {
 
 }  // namespace
 
-extern "C" int doSofInterruption(void*, void*) __asm__("_ZN9excalibur7HalCtrl17doSofInterruptionEPNS_7MsgBaseE");
-extern "C" int doSofInterruption(void* self, void* message) {
+int excalibur::HalCtrl::doSofInterruption(MsgBase* messageArg) {
+    void* self = this;
+    (void)self;
+    void* message = (void*)messageArg;
     if (H(self)->f_25dc) {
         return 0;
     }
 
-    const auto sofLow = field<uint32_t>(message, 0xb8);
-    const auto sofHigh = field<uint32_t>(message, 0xbc);
-    const auto requestLow = field<uint32_t>(message, 0xc0);
-    const auto requestHigh = field<uint32_t>(message, 0xc4);
-    const auto attributes = field<uint32_t>(message, 0xc8);
+    const auto sofLow = excalibur_param::asCompEvt(message)->arg0.u32[0];
+    const auto sofHigh = excalibur_param::asCompEvt(message)->arg0.u32[1];
+    const auto requestLow = excalibur_param::asCompEvt(message)->arg1.u32[0];
+    const auto requestHigh = excalibur_param::asCompEvt(message)->arg1.u32[1];
+    const auto attributes = excalibur_param::asCompEvt(message)->attributes;
     auto* config = H(self)->devInfo;
-    if (field<uint8_t>(config, 0xf8db)) {
+    if (excalibur_param::asDevInfo(config)->configRequestEnabled) {
         notifyConfigRequest(self, 0xf8db, requestLow, requestHigh);
     } else {
         auto& countdown = H(self)->countdown;
@@ -64,8 +77,6 @@ extern "C" int doSofInterruption(void* self, void* message) {
 
 extern "C" uint32_t findOutPortId(uint32_t, uint32_t) __asm__("_ZN9excalibur7HalCtrl13findOutPortIdEj");
 extern "C" uint64_t getComponentPort(void*, uint32_t) __asm__("_ZN9excalibur8CompBase7getPortEj");
-extern "C" uint64_t openComponentPort(void*, void*)
-    __asm__("_ZN9excalibur12CompPortBase4openEPN9excal_pal5ArrayIPNS_8ImageBufEEE");
 extern "C" void PAL_LogPrint(const char*, int, int, int, const char*, ...);
 
 namespace {
@@ -124,16 +135,16 @@ extern "C" int openInPorts(void* self, uint32_t r1) {
 
         const auto outPort = getComponentPort(self, outId);
         r1 = outPort >> 32;
-        if (!field<uint8_t>(lowPointer(outPort), 0xa8)) {
+        if (!asCompPortOpened(lowPointer(outPort))->opened) {
             continue;
         }
         const auto inPort = getComponentPort(self, inId);
         r1 = inPort >> 32;
-        if (field<uint8_t>(lowPointer(inPort), 0xa8)) {
+        if (asCompPortOpened(lowPointer(inPort))->opened) {
             continue;
         }
 
-        const auto opened = openComponentPort(lowPointer(getComponentPort(self, inId)), nullptr);
+        const auto opened = static_cast<excalibur::CompPortBase*>(lowPointer(getComponentPort(self, inId)))->open(static_cast<excal_pal::Array<excalibur::ImageBuf*>*>(nullptr));
         r1 = opened >> 32;
         status = static_cast<int32_t>(opened);
         if (status < 0) {
@@ -148,10 +159,6 @@ extern "C" const uint8_t imageBufferArrayVtable[] __asm__("_ZTVN9excal_pal5Array
 extern "C" void PAL_MemSet(void*, int, unsigned);
 extern "C" uintptr_t PAL_MemFreeEx(void*, unsigned);
 extern "C" void cammw_camera_get_caps(void*, uint32_t);
-extern "C" uint32_t convertHalPort(uint32_t) __asm__("_ZN9excalibur7HalCtrl7convertEj");
-extern "C" void closeCameraPort(void*, uint32_t) __asm__("_ZN9excalibur15CammwCameraBase9closePortENS_18CammwCamera_PortIdE");
-extern "C" void unregisterAllBuffers(void*, uint32_t, void*)
-    __asm__("_ZN9excalibur15CammwCameraBase17unregisterAllBufsENS_18CammwCamera_PortIdEPN9excal_pal5ArrayIPNS_8ImageBufEEE");
 
 namespace {
 
@@ -182,12 +189,12 @@ void* bufferAt(ImageBufferArray& array, uint32_t index) {
 bool shouldClosePort(void* self, uint32_t mode, uint32_t index) {
     if (index == 0x22) {
         auto* port = lowPointer(getComponentPort(self, index));
-        return mode == 0 && field<uint8_t>(port, 0xa8)
-            && field<uint8_t>(H(self)->devInfo, 0x2999);
+        return mode == 0 && asCompPortOpened(port)->opened
+            && excalibur_param::asDevInfo(H(self)->devInfo)->unk_2999;
     }
     if (index == 0x1e || index == 0x1f) {
         auto* port = lowPointer(getComponentPort(self, index));
-        if (mode == 1 && field<uint8_t>(port, 0xa8)) {
+        if (mode == 1 && asCompPortOpened(port)->opened) {
             return true;
         }
     }
@@ -195,14 +202,16 @@ bool shouldClosePort(void* self, uint32_t mode, uint32_t index) {
     constexpr unsigned snapshotPorts = (1u << (0x18 - 0x16)) | (1u << (0x19 - 0x16))
         | (1u << (0x1c - 0x16)) | (1u << (0x1d - 0x16));
     const uint32_t portMode = (snapshotPorts >> (index - 0x16)) & 1u;
-    return mode == portMode && field<uint8_t>(port, 0xa8);
+    return mode == portMode && asCompPortOpened(port)->opened;
 }
 
 }  // namespace
 
 // 原廠 0x24a20。
-extern "C" int closeCammwPorts(void*, uint32_t) __asm__("_ZN9excalibur7HalCtrl15closeCammwPortsENS0_4ModeE");
-extern "C" int closeCammwPorts(void* self, uint32_t mode) {
+int excalibur::HalCtrl::closeCammwPorts(HalCtrl::Mode modeArg) {
+    void* self = this;
+    (void)self;
+    uint32_t mode = (uint32_t)modeArg;
     alignas(4) uint32_t caps[0x5354 / sizeof(uint32_t)];
     cammw_camera_get_caps(caps, mode);
     for (uint32_t index = 0x16; index < 0x26; ++index) {
@@ -217,18 +226,18 @@ extern "C" int closeCammwPorts(void* self, uint32_t mode) {
         PAL_MemSet(&buffers.fallback, 0, sizeof(buffers.fallback));
         if (mode == 0) {
             auto* camera = H(self)->camera;
-            const auto port = convertHalPort(index);
-            unregisterAllBuffers(camera, port, &buffers);
+            const auto port = excalibur::HalCtrl::convert(index);
+            reinterpret_cast<excalibur::CammwCameraBase*>(camera)->unregisterAllBufs(static_cast<excalibur::CammwCamera_PortId>(port), reinterpret_cast<excal_pal::Array<excalibur::ImageBuf*>*>(&buffers));
         }
         if (index == 0x23) {
             if (caps[4] >= 2) {
-                closeCameraPort(H(self)->camera, 0x13);
+                static_cast<excalibur::CammwCameraBase*>(H(self)->camera)->closePort(static_cast<excalibur::CammwCamera_PortId>(0x13));
             }
-            closeCameraPort(H(self)->camera, 8);
+            static_cast<excalibur::CammwCameraBase*>(H(self)->camera)->closePort(static_cast<excalibur::CammwCamera_PortId>(8));
         } else {
             auto* camera = H(self)->camera;
-            const auto port = convertHalPort(index);
-            closeCameraPort(camera, port);
+            const auto port = excalibur::HalCtrl::convert(index);
+            static_cast<excalibur::CammwCameraBase*>(camera)->closePort(static_cast<excalibur::CammwCamera_PortId>(port));
         }
         for (uint32_t entry = 0; entry < buffers.count; ++entry) {
             auto* port = lowPointer(getComponentPort(self, index));
@@ -276,10 +285,10 @@ extern "C" uint8_t* flashConstructor(uint8_t* self, uint32_t r1) {
     field<const uint8_t*>(self, 0) = flashVtable + 8;
     FF(self)->settingList.vptr = const_cast<uint8_t*>(flashPoolLockListVtable + 8);
     flashMutexConstructor(FF(self)->settingList.mutex, baseRegisters >> 32);
-    FF(self)->settingList.count = 0;
-    FF(self)->settingList.listVptr = const_cast<uint8_t*>(flashPoolListVtable + 8);
-    FF(self)->settingList.f_94 = 0;
-    FF(self)->settingList.f_98 = 0;
+    FF(self)->settingList.list.count = 0;
+    FF(self)->settingList.list.vptr = const_cast<uint8_t*>(flashPoolListVtable + 8);
+    FF(self)->settingList.list.head = nullptr;
+    FF(self)->settingList.list.tail = nullptr;
     FF(self)->reqIdActive = 0;
     PAL_MemSet(FF(self)->settingDelay, 0, 0x68);
 
@@ -306,19 +315,19 @@ namespace {
 
 // 原廠 0x2786e。僅由非空表頭路徑進入。
 void removeFlashListHead(void* list, void* node) {
-    if (field<void*>(list, 8) == node) {
-        field<void*>(list, 8) = field<void*>(node, 8);
+    if (excalibur_layout::asList(list)->head == node) {
+        excalibur_layout::asList(list)->head = excalibur_layout::asListNode(node)->next;
     }
-    if (field<void*>(list, 0xc) == node) {
-        field<void*>(list, 0xc) = field<void*>(node, 0xc);
+    if (excalibur_layout::asList(list)->tail == node) {
+        excalibur_layout::asList(list)->tail = excalibur_layout::asListNode(node)->prev;
     }
-    if (auto* previous = field<void*>(node, 0xc)) {
-        field<void*>(previous, 8) = field<void*>(node, 8);
+    if (auto* previous = excalibur_layout::asListNode(node)->prev) {
+        excalibur_layout::asListNode(previous)->next = excalibur_layout::asListNode(node)->next;
     }
-    if (auto* next = field<void*>(node, 8)) {
-        field<void*>(next, 0xc) = field<void*>(node, 0xc);
+    if (auto* next = excalibur_layout::asListNode(node)->next) {
+        excalibur_layout::asListNode(next)->prev = excalibur_layout::asListNode(node)->prev;
     }
-    --field<uint32_t>(list, 4);
+    --excalibur_layout::asList(list)->count;
     vtableEntry<void (*)(void*, void*)>(node, 4)(node, node);
 }
 
@@ -330,7 +339,7 @@ void* destroyFlash(uint8_t* self) {
     clearLockedList(lockList);
     auto* list = lockList + 0x8c;
     field<const uint8_t*>(list, 0) = flashPoolListVtable + 8;
-    while (auto* first = field<void*>(list, 8)) {
+    while (auto* first = excalibur_layout::asList(list)->head) {
         removeFlashListHead(list, first);
     }
     const auto mutexRegisters = flashMutexDestructor(lockList + 4, 0);

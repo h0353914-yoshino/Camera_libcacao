@@ -4,6 +4,9 @@
 #include <stdint.h>
 
 #include "../include/hal_ctrl_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
+#include "../include/excal_param_b.h"
 
 namespace {
 inline ::excalibur_layout::HalCtrlFields* F(void* p) {
@@ -13,12 +16,6 @@ inline ::excalibur_layout::HalCtrlFields* F(void* p) {
 
 extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
-void* compBaseGetPort(void*, uint32_t) __asm__("_ZN9excalibur8CompBase7getPortEj");
-uint32_t halCtrlConvertU32(uint32_t) __asm__("_ZN9excalibur7HalCtrl7convertEj");
-void cammwCameraQueueBuf(void*, uint32_t, void*)
-    __asm__("_ZN9excalibur15CammwCameraBase8queueBufENS_18CammwCamera_PortIdEPNS_8ImageBufE");
-void cammwCameraRegisterBuf(void*, uint32_t, void*)
-    __asm__("_ZN9excalibur15CammwCameraBase11registerBufENS_18CammwCamera_PortIdEPNS_8ImageBufE");
 }
 
 namespace {
@@ -43,23 +40,23 @@ inline Fn vslot(void* object, uint32_t offset) {
 
 // this 上的 logger（vtable 0x1c）。
 inline void* halLogger(void* self) {
-    return vslot<void* (*)(void*)>(self, 0x1c)(self);
+    return excalibur::asObject(self)->getLogger();
 }
 
 struct LogPrefix {
-    void* a;
-    void* b;
+    const char* a;
+    const char* b;
     uint32_t c;
 };
 
 // 有 logger 且 tag 開啟時的三欄前綴：呼叫順序與原廠相同（vt14(0)、vt0c()、vt10()）。
 inline LogPrefix halPrefix(void* self) {
     void* first = halLogger(self);
-    void* a = vslot<void* (*)(void*, uint32_t)>(first, 0x14)(first, 0);
+    const char* a = excalibur::asLogger(first)->getModuleName(0);
     void* second = halLogger(self);
-    void* b = vslot<void* (*)(void*)>(second, 0xc)(second);
+    const char* b = excalibur::asLogger(second)->getLogName();
     void* third = halLogger(self);
-    uint32_t c = vslot<uint32_t (*)(void*)>(third, 0x10)(third);
+    uint32_t c = excalibur::asLogger(third)->getInstanceId();
     return LogPrefix{a, b, c};
 }
 
@@ -72,13 +69,13 @@ inline LogPrefix halPrefix(void* self) {
 
 // 原廠 processOutStreaming／processOutSubStreaming 共用流程；line 為各函式自己的行號。
 inline uint32_t processOutPort(void* self, uint32_t id, uint32_t line) {
-    void* port = compBaseGetPort(self, id);
-    void* buf = vslot<void* (*)(void*, uint32_t)>(port, 0x24)(port, 1);
+    void* port = static_cast<excalibur::CompBase*>(self)->getPort(id);
+    void* buf = excalibur::asPort(port)->getBuffer(1);
     if (buf != nullptr) {
         void* camera = F(self)->camera;
-        uint32_t portId = halCtrlConvertU32(id);
-        cammwCameraQueueBuf(camera, portId, buf);
-        cammwCameraRegisterBuf(F(self)->camera, portId, buf);
+        uint32_t portId = excalibur::HalCtrl::convert(id);
+        static_cast<excalibur::CammwCameraBase*>(camera)->queueBuf(static_cast<excalibur::CammwCamera_PortId>(portId), static_cast<excalibur::ImageBuf*>(buf));
+        static_cast<excalibur::CammwCameraBase*>(F(self)->camera)->registerBuf(static_cast<excalibur::CammwCamera_PortId>(portId), static_cast<excalibur::ImageBuf*>(buf));
         return 0;
     }
     void* logger = halLogger(self);
@@ -87,7 +84,7 @@ inline uint32_t processOutPort(void* self, uint32_t id, uint32_t line) {
         return 0xffffff9a;
     }
     void* enabled = halLogger(self);
-    if (vslot<int (*)(void*, uint32_t, uint32_t)>(enabled, 8)(enabled, 1, 0) == 0) {
+    if (excalibur::asLogger(enabled)->isLogEnabled(1, 0) == 0) {
         return 0xffffff9a;
     }
     HALCTRL_PREFIXED_LOG(self, line, 0x200, 1, "get buffer fail %d", id);
@@ -97,49 +94,48 @@ inline uint32_t processOutPort(void* self, uint32_t id, uint32_t line) {
 }  // namespace
 
 // ---- setBayerStatsConfig(CompConfigBase*)（0x17d12）----
-extern "C" int halCtrlSetBayerStatsConfig(void* self, void* cfg)
-    __asm__("_ZN9excalibur7HalCtrl19setBayerStatsConfigEPNS_14CompConfigBaseE");
-extern "C" int halCtrlSetBayerStatsConfig(void* self, void* cfg) {
+int excalibur::HalCtrl::setBayerStatsConfig(CompConfigBase* cfgArg) {
+    void* self = this;
+    (void)self;
+    void* cfg = (void*)cfgArg;
     using Fn = int (*)(void*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
                        uint32_t, int64_t);
     void* camera = F(self)->camera;
-    int r = vslot<Fn>(camera, 0x54)(
-        camera, at<uint32_t>(cfg, 0xa4), at<uint32_t>(cfg, 0xa8), at<uint32_t>(cfg, 0xac),
-        at<uint32_t>(cfg, 0xb0), at<uint32_t>(cfg, 0xb4), at<uint32_t>(cfg, 0xb8),
-        at<uint32_t>(cfg, 0xbc), at<uint32_t>(cfg, 0xc0),
-        pair64(at<uint32_t>(cfg, 0xc8), at<uint32_t>(cfg, 0xcc)));
+    auto* c = excalibur_param::asCfg<::excalibur_layout::HalCtrlBayerStatsConfigFields>(cfg);
+    int r = excalibur::asCamera(camera)->setIspBayerStatsData(c->f_a4[0], c->f_a4[1], c->f_a4[2], c->f_a4[3], c->f_b4[0], c->f_b4[1], c->f_b4[2], c->f_b4[3], pair64(c->reqIdLow, c->reqIdHigh));
     if (cfg != nullptr && r >= 0) {
-        for (uint32_t i = 0; i < 16; i += 4) {
-            at<uint32_t>(self, 0x152c + i) = at<uint32_t>(cfg, 0xa4 + i);
-            at<uint32_t>(self, 0x153c + i) = at<uint32_t>(cfg, 0xb4 + i);
+        for (uint32_t i = 0; i < 4; ++i) {
+            F(self)->bayerStatsConfig.f_a4[i] = c->f_a4[i];
+            F(self)->bayerStatsConfig.f_b4[i] = c->f_b4[i];
         }
-        F(self)->bayerStatsConfig.reqIdLow = at<uint32_t>(cfg, 0xc8);
-        F(self)->bayerStatsConfig.reqIdHigh = at<uint32_t>(cfg, 0xcc);
+        F(self)->bayerStatsConfig.reqIdLow = c->reqIdLow;
+        F(self)->bayerStatsConfig.reqIdHigh = c->reqIdHigh;
     }
     return r;
 }
 
 // ---- setHistStatsConfig(CompConfigBase*)（0x17db0）----
-extern "C" int halCtrlSetHistStatsConfig(void* self, void* cfg)
-    __asm__("_ZN9excalibur7HalCtrl18setHistStatsConfigEPNS_14CompConfigBaseE");
-extern "C" int halCtrlSetHistStatsConfig(void* self, void* cfg) {
+int excalibur::HalCtrl::setHistStatsConfig(CompConfigBase* cfgArg) {
+    void* self = this;
+    (void)self;
+    void* cfg = (void*)cfgArg;
     using Fn = int (*)(void*, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t, uint32_t,
                        uint32_t, uint32_t, uint32_t, uint32_t);
     void* camera = F(self)->camera;
-    int r = vslot<Fn>(camera, 0x58)(
-        camera, at<uint32_t>(cfg, 0xa4), at<uint32_t>(cfg, 0xa8), at<uint32_t>(cfg, 0xac),
-        at<uint32_t>(cfg, 0xb0), at<uint32_t>(cfg, 0xb4), at<uint32_t>(cfg, 0xb8),
-        at<uint32_t>(cfg, 0xbc), at<uint32_t>(cfg, 0xc0), at<uint32_t>(cfg, 0xc4),
-        at<uint32_t>(cfg, 0xc8), at<uint32_t>(cfg, 0xcc));
+    auto* c = excalibur_param::asCfg<::excalibur_layout::HalCtrlHistStatsConfigFields>(cfg);
+    int r = excalibur::asCamera(camera)->setIspHistStatsData(
+        c->f_a4[0], c->f_a4[1], c->f_a4[2], c->f_a4[3],
+        c->f_b4[0], c->f_b4[1], c->f_b4[2], c->f_b4[3], c->f_b4[4],
+        pair64(c->reqIdLow, c->reqIdHigh));
     if (cfg != nullptr && r >= 0) {
-        for (uint32_t i = 0; i < 16; i += 4) {
-            at<uint32_t>(self, 0x15fc + i) = at<uint32_t>(cfg, 0xa4 + i);
+        for (uint32_t i = 0; i < 4; ++i) {
+            F(self)->histStatsConfig.f_a4[i] = c->f_a4[i];
         }
-        for (uint32_t i = 0; i < 20; i += 4) {
-            at<uint32_t>(self, 0x160c + i) = at<uint32_t>(cfg, 0xb4 + i);
+        for (uint32_t i = 0; i < 5; ++i) {
+            F(self)->histStatsConfig.f_b4[i] = c->f_b4[i];
         }
-        F(self)->histStatsConfig.reqIdLow = at<uint32_t>(cfg, 0xc8);
-        F(self)->histStatsConfig.reqIdHigh = at<uint32_t>(cfg, 0xcc);
+        F(self)->histStatsConfig.reqIdLow = c->reqIdLow;
+        F(self)->histStatsConfig.reqIdHigh = c->reqIdHigh;
     }
     return r;
 }
@@ -154,7 +150,7 @@ extern "C" uint32_t halCtrlValidateOpenPortInternal(void* self, uint32_t port) {
         return 0;
     }
     void* enabled = halLogger(self);
-    if (vslot<int (*)(void*, uint32_t, uint32_t)>(enabled, 8)(enabled, 0x40, 0) == 0) {
+    if (excalibur::asLogger(enabled)->isLogEnabled(0x40, 0) == 0) {
         return 0;
     }
     HALCTRL_PREFIXED_LOG(self, 0xa66, 0x200, 0x40, "OPEN ports %d", port);
@@ -162,16 +158,16 @@ extern "C" uint32_t halCtrlValidateOpenPortInternal(void* self, uint32_t port) {
 }
 
 // ---- validateClosePortInternal(unsigned int)（0x1845c）----
-extern "C" uint32_t halCtrlValidateClosePortInternal(void* self, uint32_t port)
-    __asm__("_ZN9excalibur7HalCtrl25validateClosePortInternalEj");
-extern "C" uint32_t halCtrlValidateClosePortInternal(void* self, uint32_t port) {
+uint32_t excalibur::HalCtrl::validateClosePortInternal(uint32_t port) {
+    void* self = this;
+    (void)self;
     void* logger = halLogger(self);
     if (logger == nullptr) {
         PAL_LogPrint(kFile, 0xa6e, 1, 0x40, "CLOSE ports %d", port);
         return 0;
     }
     void* enabled = halLogger(self);
-    if (vslot<int (*)(void*, uint32_t, uint32_t)>(enabled, 8)(enabled, 0x40, 0) == 0) {
+    if (excalibur::asLogger(enabled)->isLogEnabled(0x40, 0) == 0) {
         return 0;
     }
     HALCTRL_PREFIXED_LOG(self, 0xa6e, 0x200, 0x40, "CLOSE ports %d", port);
@@ -179,29 +175,29 @@ extern "C" uint32_t halCtrlValidateClosePortInternal(void* self, uint32_t port) 
 }
 
 // ---- processOutStreamingA(unsigned int)（0x1a328）----
-extern "C" uint32_t halCtrlProcessOutStreamingA(void* self, uint32_t id)
-    __asm__("_ZN9excalibur7HalCtrl20processOutStreamingAEj");
-extern "C" uint32_t halCtrlProcessOutStreamingA(void* self, uint32_t id) {
+uint32_t excalibur::HalCtrl::processOutStreamingA(uint32_t id) {
+    void* self = this;
+    (void)self;
     return processOutPort(self, id, 0x97e);
 }
 
 // ---- processOutStreamingB(unsigned int)（0x1a404）----
-extern "C" uint32_t halCtrlProcessOutStreamingB(void* self, uint32_t id)
-    __asm__("_ZN9excalibur7HalCtrl20processOutStreamingBEj");
-extern "C" uint32_t halCtrlProcessOutStreamingB(void* self, uint32_t id) {
+uint32_t excalibur::HalCtrl::processOutStreamingB(uint32_t id) {
+    void* self = this;
+    (void)self;
     return processOutPort(self, id, 0x991);
 }
 
 // ---- processOutSubStreamingA(unsigned int)（0x1a4e0）----
-extern "C" uint32_t halCtrlProcessOutSubStreamingA(void* self, uint32_t id)
-    __asm__("_ZN9excalibur7HalCtrl23processOutSubStreamingAEj");
-extern "C" uint32_t halCtrlProcessOutSubStreamingA(void* self, uint32_t id) {
+uint32_t excalibur::HalCtrl::processOutSubStreamingA(uint32_t id) {
+    void* self = this;
+    (void)self;
     return processOutPort(self, id, 0x9a4);
 }
 
 // ---- processOutSubStreamingB(unsigned int)（0x1a5bc）----
-extern "C" uint32_t halCtrlProcessOutSubStreamingB(void* self, uint32_t id)
-    __asm__("_ZN9excalibur7HalCtrl23processOutSubStreamingBEj");
-extern "C" uint32_t halCtrlProcessOutSubStreamingB(void* self, uint32_t id) {
+uint32_t excalibur::HalCtrl::processOutSubStreamingB(uint32_t id) {
+    void* self = this;
+    (void)self;
     return processOutPort(self, id, 0x9b7);
 }

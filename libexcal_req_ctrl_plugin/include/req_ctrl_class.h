@@ -1,6 +1,7 @@
 // ReqCtrl 與其用到的框架類別宣告（僅宣告用到的成員；物件以位元組偏移存取）。
 #pragma once
 #include "req_ctrl_types.h"
+#include "req_ctrl_vtbl.h"
 
 extern "C" {
 void __aeabi_memcpy8(void* dst, const void* src, size_t n);
@@ -11,22 +12,18 @@ enum PAL_Err_t : int32_t {};
 
 namespace excalibur {
 
-class ImageBuf;
-class MsgBase;
-class CompConfigBase;
-class CompEvtBase;
-class ReqBase;
-class StreamReq;
 class SnapshotReq;
-class CaptureReq;
-class AutoLockReq;
+class SnapshotConditionInfo;
+struct StreamingInfo;
 class ReqCtrlCancelCmd;
+class CompFactoryBase;
 enum ReqCtrl_ReqType : int {};
 class ReqCtrlProgressEvt {
   public:
     enum ProgressType : int {};
 };
 enum DebugDataTraceType : int {};
+enum OperationMode : int {};
 
 constexpr int32_t kErrNoBuf = -102;
 constexpr int32_t kErrState = -101;
@@ -41,6 +38,8 @@ __attribute__((always_inline)) static inline R vcall(const void* obj, uint32_t s
 
 class DebugMgr {
   public:
+    int32_t isRawEnabled();                            // 第十輪：原 DebugMgr_isRawEnabled（非靜態）
+    int32_t getRawCameraType();                        // 第十輪：原 DebugMgr_getRawCameraType（非靜態）
     void addRawData(ImageBuf*, ImageBuf*);
     void addDebugData(DebugDataTraceType, ImageBuf*);
     void startTraceDebugData(DebugDataTraceType);
@@ -50,22 +49,47 @@ class DebugMgr {
 class System {
   public:
     static DebugMgr* getDebugMgr(unsigned int);
+    static int32_t isDDSEnabled(unsigned int);                 // 第十輪：原 System_isDDSEnabled（靜態）
+    static int32_t updateCamDevInfo(unsigned int, OperationMode);  // 第十輪：原 System_updateCamDevInfo（靜態）
 };
 
-class CompBase {
+class CompMgr {
   public:
-    class DebugBase {
-      public:
-        void start(void*);
-        void stop(void*);
-        void dump(unsigned int);
-    };
-    void* getPort(unsigned int);
-    void notifyEvent(CompEvtBase*);
+    static int32_t registerComp(CompFactoryBase*);             // 第十輪：原 CompMgr_registerComp（靜態）
 };
 
-class ReqCtrl : public CompBase {
+class ReqCtrl : public CtrlBase {
   public:
+    // 關鍵函式錨點（不在原廠類別中，僅供編譯器判斷）：ReqCtrl 的 vtable 由 src/req_vt_ctrl.S 提供。
+    // 若 ReqCtrl 的第一個非純虛擬、非 inline 虛擬函式在本模組有定義，clang 會在本 TU 再產生 _ZTVN9excalibur7ReqCtrlE，
+    // 使機器碼與符號表改變。此宣告必須排在所有覆寫之前，且永不定義、永不呼叫（勿加入 vtable 相關呼叫）。
+    virtual void vtableKeyAnchor_();
+    // 第十輪：onCreate*Table（CtrlBase／CompBase 的虛擬覆寫；mangled 名稱與原廠 SYM 相同）
+    int32_t startSnapshotForSnapshotCtrl(int64_t);
+    int32_t onInit();
+    int32_t onCreateCompTable(uint32_t*, CompItem**);
+    int32_t onCreateDBEvtTable(uint32_t*, uint32_t**);
+    int32_t onCreateConfigFuncTable(CompBase::ConfigFuncItem**, uint32_t*, uint32_t*);
+    int32_t onCreatePortFuncTable(CompBase::PortFuncItem**, uint32_t*, uint32_t*);
+    int32_t onCreateBindPortTable(uint32_t*, uint32_t**, uint32_t*, BindPortItem**);
+    int32_t onCreateMsgFuncTable(MsgConvItemInfo**, MsgConvStateItem::MsgConvItem**, FsmStateItem::FsmEventItem**,
+                                 uint32_t*, uint32_t*, uint32_t*);
+
+    // 第九輪：SYM 自由函式轉為成員（mangled 名稱與原 SYM 相同）
+    int32_t makeFsmEvtBaseStreamSettingChange(excalibur::MsgBase*);
+    int32_t isForceStopNeeded(excalibur::ReqCtrl_ReqType*);
+    int32_t doSnapshotCtrlSnapshotReady(excalibur::MsgBase*);
+    int32_t doIqCtrlSnapshotReady(excalibur::MsgBase*);
+    int32_t doIqCtrlStreamingReady(excalibur::MsgBase*);
+    int32_t doIqCtrlPreSnapshotReady(excalibur::MsgBase*);
+    int32_t doSnapshotCtrlJpegEncStarting(excalibur::MsgBase*);
+    int32_t doHalCtrlSnapshotReady(excalibur::MsgBase*);
+    int32_t doHalCtrlConfigRequest(excalibur::MsgBase*);
+    int32_t doCancelRequest(excalibur::MsgBase*);
+    int32_t doIqSnapshotConditionInfo(excalibur::MsgBase*);
+    int32_t makeFsmEvtPendingRequestOnPreparing(excalibur::MsgBase*);
+    int32_t makeFsmEvtRequestCmd(excalibur::MsgBase*);
+    int32_t makeFsmEvtPendingRequest(excalibur::MsgBase*);
     struct SyncBaseCap;
     struct SyncPostCap;
     enum SyncId : int {};
@@ -133,6 +157,45 @@ class ReqCtrl : public CompBase {
     int32_t doIqCtrlLockReady(MsgBase*);
     int32_t processPostOutputStreamPreview(unsigned int);
     int32_t setClimaxSettingConfig(CompConfigBase*);
+    void stopSnapshotInternal();
+    int32_t setConfigInternal(SnapshotReq*);
+    uint32_t getSyncId(uint32_t);
+    void removeGarbageBlackLevelSettingListItem();
+    void removeGarbageTestPatternSettingListItem();
+    void tryCompletionForCapRequest(unsigned char);
+    void deinitSync(SyncId);
+    int32_t checkSyncBusy(SyncId);
+    void freeSpareBuffers();
+    float calcPreviewFrameRate();
+    void freeIMBuffers();
+    void stopBaseInternal();
+    int32_t isStreamReqRunning();
+    int32_t cancelCaptureRequest();
+    int32_t prepareBaseInternal(StreamReq*, unsigned char);
+    int32_t setConfigInternal(StreamReq*);
+    uint8_t isRestartNeeded(StreamReq*, unsigned char);
+    int32_t initSync(SyncId);
+    int32_t forceStopSync(SyncId, SyncCompId);
+    void cancelSync(SyncId, SyncCompId, unsigned char);
+    int32_t completeSync(SyncId, SyncCompId, PAL_Err_t, void*);
+    int32_t startStreamVideoSnapshot(ImageBuf*, ImageBuf*, int64_t);
+    int32_t startStreamVideo(ImageBuf*, ImageBuf*, int64_t);
+    int32_t startStreamPreviewCallback(ImageBuf*, ImageBuf*, int64_t);
+    int32_t setupMakerNoteForJpegEnc(ImageBuf*, int64_t);
+    int32_t allocIMBuffers(const StreamingInfo*);
+    void stopStreamPreviewCallback();
+    void stopStreamVideo();
+    void stopStreamVideoSnapshot();
+    int32_t setConfigsForSnapshotCtrl(int64_t, const SnapshotConditionInfo*);
+    int32_t prepareSnapshotInternal(SnapshotReq*);
+    int32_t startSnapshotForHalCtrl(CaptureReq*);
+    int32_t startSnapshotInternal(CaptureReq*);
+    int32_t stopSnapshotForSnapshotCtrl();
+    int32_t stopSnapshotForHalCtrl();
+    int32_t execRequest();
+    int32_t completeExecRequest();
+    void stopStreamingInternal();
+    void stopStreamPreview();
 
     // 其他部分實作、此處呼叫的成員
     struct SyncBaseBuf;
@@ -140,10 +203,6 @@ class ReqCtrl : public CompBase {
     static unsigned char matchReqType(ReqBase*, void*);
     static unsigned char matchSyncPostCapSnapshot(SyncPostCap*, void*);
     void tryCompletionForBaseBuffer();
-    int32_t startStreamPreviewCallback(ImageBuf*, ImageBuf*, long long);
-    int32_t startStreamVideo(ImageBuf*, ImageBuf*, long long);
-    int32_t startStreamVideoSnapshot(ImageBuf*, ImageBuf*, long long);
-    void setupMakerNoteForJpegEnc(ImageBuf*, long long);
     void notifyErrEvt(void*);
     int32_t startAutoLockInternal();
     int32_t cancelRequest(ReqCtrlCancelCmd*, ReqCtrl_ReqType);
@@ -151,9 +210,9 @@ class ReqCtrl : public CompBase {
     int32_t queueRequest(MsgBase*);
     void notifyCaptureResultEvt(PAL_Err_t, CaptureReq*);
     void notifyResultEvt(PAL_Err_t, ReqBase*);
-    void handlePendingCaptureRequest();
+    int32_t handlePendingCaptureRequest();
     int32_t tryStreaming(ImageBuf*);
-    void trySnapshot();
+    int32_t trySnapshot();
     int32_t execActionForCapSync(ImageBuf*);
     int32_t startBaseInternal(unsigned char);
     int32_t requestSync(SyncId, SyncCompId);

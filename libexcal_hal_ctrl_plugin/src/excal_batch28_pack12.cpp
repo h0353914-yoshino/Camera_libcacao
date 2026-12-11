@@ -3,6 +3,10 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/cammw_camera_base_layout.h"
+#include "../include/excal_metadata_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
 
 extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
@@ -47,21 +51,22 @@ inline T vslot(void* object, uint32_t offset) {
 }
 
 inline void* loggerOf(void* self) {
-    return vslot<void* (*)(void*)>(self, 0x1c)(self);
+    return excalibur::asObject(self)->getLogger();
 }
 
 using MatchFunction = int (*)(void*, void*);
 
 // PtrLockList<>::getNode()（本庫無名內部函式 0x3298c），ListPos 固定為 0（自表頭走訪）。
 __attribute__((noinline)) void* listNodeFromHead(void* list, MatchFunction match, void* context) {
-    void* node = at<void*>(list, 0x94);
+    excalibur_layout::PalLockListFields* const locked = excalibur_layout::asLockList(list);
+    void* node = locked->list.head;
     if (match != nullptr) {
-        const uint32_t count = at<uint32_t>(list, 0x90);
+        const uint32_t count = locked->list.count;
         for (uint32_t i = 0; i < count; ++i) {
-            if (match(at<void*>(node, 4), context) != 0) {
+            if (match(excalibur_layout::asListNode(node)->value, context) != 0) {
                 break;
             }
-            node = at<void*>(node, 8);
+            node = excalibur_layout::asListNode(node)->next;
         }
     }
     return node;
@@ -70,9 +75,9 @@ __attribute__((noinline)) void* listNodeFromHead(void* list, MatchFunction match
 // PtrLockList<>::get()（本庫無名內部函式 0x2ec90）。
 __attribute__((noinline)) void* listGetFromHead(void* list, MatchFunction match, void* context) {
     alignas(4) uint8_t lock[8];
-    autoLockCtor(lock, offsetOf(list, 4));
+    autoLockCtor(lock, excalibur_layout::asLockList(list)->mutex);
     void* node = listNodeFromHead(list, match, context);
-    void* item = node != nullptr ? at<void*>(node, 4) : nullptr;
+    void* item = node != nullptr ? excalibur_layout::asListNode(node)->value : nullptr;
     autoLockDtor(lock);
     return item;
 }
@@ -87,20 +92,22 @@ inline void constructMetadata(void* object, const uint8_t* vtable, uint32_t size
 }  // namespace
 
 // ---- CammwCameraBayerPlatform::onUpdateMetadata(CammwCamera_PortId, ImageBuf*)（0x4315c）----
-extern "C" int bayerPlatformOnUpdateMetadata(void* self, uint32_t port, void* buf)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform16onUpdateMetadataENS_18CammwCamera_PortIdEPNS_8ImageBufE");
-extern "C" int bayerPlatformOnUpdateMetadata(void* self, uint32_t port, void* buf) {
+int excalibur::CammwCameraBayerPlatform::onUpdateMetadata(CammwCamera_PortId portArg, ImageBuf* bufArg) {
+    void* self = this;
+    (void)self;
+    uint32_t port = (uint32_t)portArg;
+    void* buf = (void*)bufArg;
     uint32_t frameId = 0xffffffff;
-    int result = cammwCameraUpdateMetadata(self, port, buf);
+    int result = static_cast<excalibur::CammwCameraBase*>(self)->updateMetadata(static_cast<excalibur::CammwCamera_PortId>(port), static_cast<excalibur::ImageBuf*>(buf));
     if (result < 0) {
         return result;
     }
     alignas(8) uint8_t object[0x4700];
     frameStatusCtor(object);
-    if (vslot<int (*)(void*, void*)>(buf, 0x84)(buf, object) >= 0) {
-        uint8_t* status = vslot<uint8_t* (*)(void*)>(object, 0x2c)(object);
-        if (status[0x85e0] != 0) {
-            frameId = at<uint32_t>(status, 0x85e4);
+    if (excalibur::asImageBuf(buf)->getSharedData(object) >= 0) {
+        uint8_t* status = reinterpret_cast<uint8_t*>(excalibur::asSharedData(object)->getAddress());
+        if (excalibur_layout::asFrameMetadata(status)->crop.valid != 0) {
+            frameId = excalibur_layout::asFrameMetadata(status)->crop.id;
         }
     }
     frameStatusDtor(object);
@@ -114,15 +121,15 @@ extern "C" int bayerPlatformOnUpdateMetadata(void* self, uint32_t port, void* bu
         }
         constructMetadata(object, postIqMetadataVtable, 0x4654);
         void* item = listGetFromHead(&F(self)->metadataList, cammwCameraMatchId, &frameId);
-        if (item != nullptr && at<void*>(item, 0xc) != nullptr) {
-            uint32_t size = at<uint32_t>(item, 8);
+        if (item != nullptr && excalibur_layout::asConfigItem(item)->data != nullptr) {
+            uint32_t size = excalibur_layout::asConfigItem(item)->size;
             if (size >= 0x4650) {
                 size = 0x4650;
             }
-            PAL_MemCopy(object + 0xa8, at<void*>(item, 0xc), size);
-            at<uint32_t>(object, 0xa4) = at<uint32_t>(item, 8);
+            PAL_MemCopy(excalibur_layout::asPostIqParameterMetadata(object)->data, excalibur_layout::asConfigItem(item)->data, size);
+            excalibur_layout::asPostIqParameterMetadata(object)->dataSize = excalibur_layout::asConfigItem(item)->size;
         }
-        result = vslot<int (*)(void*, void*)>(buf, 0x74)(buf, object);
+        result = excalibur::asImageBuf(buf)->setMetadata(object);
         metadataBaseDtor(object);
         if (result < 0) {
             return result;
@@ -130,38 +137,38 @@ extern "C" int bayerPlatformOnUpdateMetadata(void* self, uint32_t port, void* bu
     }
     constructMetadata(object, postProcMetadataVtable, 0x3808);
     void* item = listGetFromHead(&F(self)->metadataList, cammwCameraMatchId, &frameId);
-    void* data = item != nullptr ? at<void*>(item, 0xc) : nullptr;
+    void* data = item != nullptr ? excalibur_layout::asConfigItem(item)->data : nullptr;
     if (data != nullptr) {
         for (uint32_t i = 0; i != 2; ++i) {
-            uint8_t* block = object + 0xa4 + i * 0x1c04;
-            PAL_MemCopy(block + 4, data, 0xe34);
+            excalibur_layout::PostProcConditionBlock* const block = &excalibur_layout::asPostProcConditionMetadata(object)->block[i];
+            PAL_MemCopy(block->data, data, 0xe34);  // 0xe34 位元組：data 與 tail
             if (i == 0) {
-                __aeabi_memcpy4(object + 0xe0c, offsetOf(self, 0xf9c80), 0xd0);
+                __aeabi_memcpy4(excalibur_layout::asPostProcConditionMetadata(object)->block[0].tail, F(self)->ispParamDataPlatform.f_f9c80, 0xd0);
             }
-            at<uint32_t>(block, 0) = 0xe34;
+            block->dataSize = 0xe34;
         }
         if (result >= 0) {
-            result = vslot<int (*)(void*, void*)>(buf, 0x74)(buf, object);
+            result = excalibur::asImageBuf(buf)->setMetadata(object);
         }
     } else {
         if (loggerOf(self) == nullptr) {
-            const uint32_t id = vslot<uint32_t (*)(void*)>(buf, 0x44)(buf);
+            const uint32_t id = excalibur::asImageBuf(buf)->getFrameId();
             PAL_LogPrint(kFile, 0x71f, 0x200, 2, "Not found the post proc data %d, %d", id, frameId);
         } else {
             void* enabled = loggerOf(self);
-            if (vslot<int (*)(void*, uint32_t, uint32_t)>(enabled, 8)(enabled, 2, 0) != 0) {
+            if (excalibur::asLogger(enabled)->isLogEnabled(2, 0) != 0) {
                 void* first = loggerOf(self);
-                void* a = vslot<void* (*)(void*, uint32_t)>(first, 0x14)(first, 0);
+                const char* a = excalibur::asLogger(first)->getModuleName(0);
                 void* second = loggerOf(self);
-                void* b = vslot<void* (*)(void*)>(second, 0xc)(second);
+                const char* b = excalibur::asLogger(second)->getLogName();
                 void* third = loggerOf(self);
-                const uint32_t c = vslot<uint32_t (*)(void*)>(third, 0x10)(third);
-                const uint32_t id = vslot<uint32_t (*)(void*)>(buf, 0x44)(buf);
+                const uint32_t c = excalibur::asLogger(third)->getInstanceId();
+                const uint32_t id = excalibur::asImageBuf(buf)->getFrameId();
                 PAL_LogPrint(kFile, 0x71f, 0x200, 2, "[%-4.4s] [%-15.15s %03u] Not found the post proc data %d, %d", a,
                              b, c, id, frameId);
             }
         }
-        result = vslot<int (*)(void*, void*)>(buf, 0x74)(buf, object);
+        result = excalibur::asImageBuf(buf)->setMetadata(object);
     }
     metadataBaseDtor(object);
     return result;

@@ -3,6 +3,15 @@
 #include <stdint.h>
 
 #include "../include/cammw_camera_base_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
+#include "../include/excal_param_a.h"
+
+namespace {
+inline excalibur_layout::CammwCameraBaseFields* asCameraBase(void* p) {
+    return static_cast<excalibur_layout::CammwCameraBaseFields*>(p);
+}
+}  // namespace
 
 extern "C" {
 extern const uint8_t b27p2CompParamBaseVtable[] __asm__("_ZTVN9excalibur13CompParamBaseE");
@@ -47,7 +56,6 @@ void* b27p2ObjectBaseDtor(void*) __asm__("_ZN9excalibur10ObjectBaseD2Ev");
 void b27p2MemFree(void*, uint32_t) __asm__("PAL_MemFreeEx");
 void b27p2MemSet(void*, int, uint32_t) __asm__("PAL_MemSet");
 void b27p2ObjectBaseCtor(void*) __asm__("_ZN9excalibur10ObjectBaseC2Ev");
-void b27p2RegisterClass(void*) __asm__("_ZN9excalibur10ObjectBase13registerClassEv");
 // ARM C++ ABI：建構子回傳 this。
 void* b27p2MutexCtor(void*) __asm__("_ZN9excal_pal5MutexC1Ev");
 void b27p2FrameStatusMgrCtor(void*) __asm__("_ZN9excalibur14FrameStatusMgrC1Ev");
@@ -67,9 +75,9 @@ inline excalibur_layout::CammwCameraBaseFields* CF(uint8_t* p) {
 // 原廠 0x272f4：鎖住後反覆呼叫虛擬移除（vtable+8），直到表頭（+0x94）為空。
 void lockedRemoveAll(uint8_t* list) {
     uint32_t lock[2];
-    b27p2AutoLockCtor(lock, list + 4);
+    b27p2AutoLockCtor(lock, excalibur_layout::asLockList(list)->mutex);
     using Remove = void (*)(void*, void*);
-    while (void* first = at<void*>(list, 0x94)) {
+    while (void* first = excalibur_layout::asLockList(list)->list.head) {
         (*reinterpret_cast<Remove**>(list))[8 / 4](list, first);
     }
     b27p2AutoLockDtor(lock);
@@ -80,37 +88,41 @@ void removeNode(uint8_t* list, uint8_t* node) {
     if (node == nullptr) {
         return;
     }
-    if (at<uint8_t*>(list, 8) == node) {
-        at<uint8_t*>(list, 8) = at<uint8_t*>(node, 8);
+    using namespace excalibur_layout;
+    PalListFields* const owner = asList(list);
+    PalListNodeFields* const target = asListNode(node);
+    if (owner->head == target) {
+        owner->head = target->next;
     }
-    if (at<uint8_t*>(list, 0xc) == node) {
-        at<uint8_t*>(list, 0xc) = at<uint8_t*>(node, 0xc);
+    if (owner->tail == target) {
+        owner->tail = target->prev;
     }
-    if (uint8_t* previous = at<uint8_t*>(node, 0xc)) {
-        at<uint8_t*>(previous, 8) = at<uint8_t*>(node, 8);
+    if (PalListNodeFields* previous = target->prev) {
+        previous->next = target->next;
     }
-    if (uint8_t* next = at<uint8_t*>(node, 8)) {
-        at<uint8_t*>(next, 0xc) = at<uint8_t*>(node, 0xc);
+    if (PalListNodeFields* next = target->next) {
+        next->prev = target->prev;
     }
-    --at<uint32_t>(list, 4);
+    --owner->count;
     using Delete = void (*)(void*);
     (*reinterpret_cast<Delete**>(node))[4 / 4](node);
 }
 
 // 原廠 0x277be。
 void listRemoveAll(uint8_t* list) {
-    while (at<uint8_t*>(list, 8) != nullptr) {
-        removeNode(list, at<uint8_t*>(list, 8));
+    while (excalibur_layout::asList(list)->head != nullptr) {
+        removeNode(list, reinterpret_cast<uint8_t*>(excalibur_layout::asList(list)->head));
     }
 }
 
 // 原廠 0x28b70／0x32e54／0x28bd4／0x28c14：PtrLockList<T> 解構（只差兩個 vtable）。
 uint8_t* destroyLockList(uint8_t* list, const uint8_t* lockVtable, const uint8_t* listVtable) {
-    at<const uint8_t*>(list, 0) = lockVtable + 8;
+    using namespace excalibur_layout;
+    asLockList(list)->vptr = lockVtable + 8;
     lockedRemoveAll(list);
-    at<const uint8_t*>(list, 0x8c) = listVtable + 8;
-    listRemoveAll(list + 0x8c);
-    b27p2MutexDtor(list + 4);
+    asLockList(list)->list.vptr = listVtable + 8;
+    listRemoveAll(reinterpret_cast<uint8_t*>(&asLockList(list)->list));
+    b27p2MutexDtor(asLockList(list)->mutex);
     return list;
 }
 
@@ -123,32 +135,39 @@ uint8_t* destroyPoolLockList(uint8_t* list) {
 // ---- CammwCameraBase::~CammwCameraBase()（0x28a38）----
 extern "C" void* b27p2CameraBaseDtor(uint8_t*) __asm__("_ZN9excalibur15CammwCameraBaseD2Ev");
 extern "C" void* b27p2CameraBaseDtor(uint8_t* self) {
-    at<const uint8_t*>(self, 0) = b27p2CameraBaseVtable + 8;
-    destroyPoolLockList(self + 0x50bc);
+    CF(self)->vptr = const_cast<uint8_t*>(b27p2CameraBaseVtable + 8);
+    destroyPoolLockList(reinterpret_cast<uint8_t*>(&asCameraBase(self)->poolList));
     b27p2FrameStatusMgrDtor(CF(self)->frameStatusMgr);
-    uint8_t* requests = self + 0x4ea0;
-    at<const uint8_t*>(requests, 0) = b27p2RequestFreeVtable + 8;
+    uint8_t* requests = reinterpret_cast<uint8_t*>(&asCameraBase(self)->requestList);
+    excalibur_layout::asLockList(requests)->vptr = b27p2RequestFreeVtable + 8;
     lockedRemoveAll(requests);
     destroyLockList(requests, b27p2RequestLockListVtable, b27p2RequestListVtable);
     // 兩組 PoolItem 鎖定清單陣列（0x44c0 起 12 個、0x3f44 起 9 個），反向解構。
-    for (uint32_t offset = 0x4b74; offset >= 0x44c0; offset -= 0x9c) {
-        destroyPoolLockList(self + offset);
+    for (int index = 11; index >= 0; --index) {
+        destroyPoolLockList(reinterpret_cast<uint8_t*>(&asCameraBase(self)->zoomCtrlLists[index]));
     }
-    for (uint32_t offset = 0x4424; offset >= 0x3f44; offset -= 0x9c) {
-        destroyPoolLockList(self + offset);
+    // ctrlDataLists[0..7] 與緊接其後的 lensCtrlList 共 9 個連續的鎖定清單，反向解構。
+    for (int index = 8; index >= 0; --index) {
+        destroyPoolLockList(reinterpret_cast<uint8_t*>(&asCameraBase(self)->ctrlDataLists[0] + index));
     }
-    destroyLockList(self + 0x3ea0, b27p2ImageBufLockListVtable, b27p2ImageBufListVtable);
-    destroyLockList(self + 0x35e0, b27p2SettingLockListVtable, b27p2SettingListVtable);
+    destroyLockList(reinterpret_cast<uint8_t*>(&asCameraBase(self)->imageBufList), b27p2ImageBufLockListVtable, b27p2ImageBufListVtable);
+    destroyLockList(reinterpret_cast<uint8_t*>(&asCameraBase(self)->settingList), b27p2SettingLockListVtable, b27p2SettingListVtable);
     // 原廠 0x2685c：Array<T>::free。
-    uint8_t* array = self + 0x2dc0;
-    at<const uint8_t*>(array, 0) = b27p2ObjectArrayVtable + 8;
+    CF(self)->ports.vptr = const_cast<uint8_t*>(b27p2ObjectArrayVtable + 8);
     if (CF(self)->ports.data != nullptr) {
         b27p2MemFree(CF(self)->ports.data, 0);
         CF(self)->ports.count = 0;
-        at<uint32_t>(array, 8) = 0;
+        CF(self)->ports.data = nullptr;
     }
-    static const uint16_t kMembers[] = {0x2cc0, 0x2c0c, 0x2b0c, 0x29e8, 0x27f8, 0x24e8, 0x241c,
-                                        0x1768, 0x12e0, 0x0b68, 0x0a68, 0x01c8, 0x00ac};
+    using excalibur_layout::CammwCameraBaseFields;
+    static const uint16_t kMembers[] = {
+        offsetof(CammwCameraBaseFields, baseStreamItem),    offsetof(CammwCameraBaseFields, zoomItem),
+        offsetof(CammwCameraBaseFields, streamingItem),     offsetof(CammwCameraBaseFields, autoColorItem),
+        offsetof(CammwCameraBaseFields, autoExposureItem),  offsetof(CammwCameraBaseFields, srInfoItem),
+        offsetof(CammwCameraBaseFields, detectionItem),     offsetof(CammwCameraBaseFields, gammaInfoItem),
+        offsetof(CammwCameraBaseFields, ccInfoItem),        offsetof(CammwCameraBaseFields, ecInfoItem),
+        offsetof(CammwCameraBaseFields, iqSettingItem),     offsetof(CammwCameraBaseFields, dataflowParamItem),
+        offsetof(CammwCameraBaseFields, halCtrlParamItem)};
     for (uint16_t offset : kMembers) {
         b27p2ObjectBaseDtor(self + offset);
     }
@@ -164,42 +183,47 @@ namespace {
 __attribute__((noinline)) void constructItem(uint8_t* item, const uint8_t* base, const uint8_t* vtable,
                                              uint32_t size) {
     b27p2ObjectBaseCtor(item);
-    at<const uint8_t*>(item, 0) = base + 8;
-    b27p2RegisterClass(item);
-    at<const uint8_t*>(item, 0) = vtable + 8;
-    b27p2MemSet(item + 0xa4, 0, size);
+    excalibur_layout::asDbItem(item)->vptr = base + 8;
+    reinterpret_cast<excalibur::ObjectBase*>(item)->registerClass();
+    excalibur_layout::asDbItem(item)->vptr = vtable + 8;
+    b27p2MemSet(excalibur_layout::asDbItem(item)->payload, 0, size);
 }
 
 // 原廠 0x288c4：CommonSrInfoItem 的內容自 +0xa8 起。
 __attribute__((noinline)) void constructSrInfo(uint8_t* item) {
     b27p2ObjectBaseCtor(item);
-    at<const uint8_t*>(item, 0) = b27p2DbItemBaseVtable + 8;
-    b27p2RegisterClass(item);
-    at<const uint8_t*>(item, 0) = b27p2SrInfoVtable + 8;
-    b27p2MemSet(item + 0xa8, 0, 0x268);
-    at<uint32_t>(item, 0x308) = 0xa838;
+    auto* const sr = excalibur_layout::asDbSrInfoItem(item);
+    sr->vptr = b27p2DbItemBaseVtable + 8;
+    reinterpret_cast<excalibur::ObjectBase*>(item)->registerClass();
+    sr->vptr = b27p2SrInfoVtable + 8;
+    b27p2MemSet(sr->payload, 0, 0x268);
+    sr->unk_308 = 0xa838;
 }
 
 // PtrLockList<T> 建構：外層 vtable、鎖、內層清單。
 inline void constructLockList(uint8_t* list, const uint8_t* lockVtable, const uint8_t* listVtable) {
-    at<const uint8_t*>(list, 0) = lockVtable + 8;
-    b27p2MutexCtor(list + 4);
-    at<uint32_t>(list, 0x90) = 0;
-    at<const uint8_t*>(list, 0x8c) = listVtable + 8;
-    at<uint32_t>(list, 0x94) = 0;
-    at<uint32_t>(list, 0x98) = 0;
+    using namespace excalibur_layout;
+    PalLockListFields* const self = asLockList(list);
+    self->vptr = lockVtable + 8;
+    b27p2MutexCtor(self->mutex);
+    self->list.count = 0;
+    self->list.vptr = listVtable + 8;
+    self->list.head = nullptr;
+    self->list.tail = nullptr;
 }
 
 // 連續的 PtrLockList<PoolItem> 陣列；原廠以鎖建構子的回傳值定位清單成員與下一筆。
 inline void constructPoolLockLists(uint8_t* first, const uint8_t* end) {
     uint8_t* list = first;
     for (;;) {
-        at<const uint8_t*>(list, 0) = b27p2PoolLockListVtable + 8;
-        auto* const mutex = static_cast<uint8_t*>(b27p2MutexCtor(list + 4));
-        at<uint32_t>(mutex, 0x8c) = 0;
-        at<const uint8_t*>(mutex, 0x88) = b27p2PoolListVtable + 8;
-        at<uint32_t>(mutex, 0x90) = 0;
-        at<uint32_t>(mutex, 0x94) = 0;
+        excalibur_layout::asLockList(list)->vptr = b27p2PoolLockListVtable + 8;
+        auto* const mutex = static_cast<uint8_t*>(b27p2MutexCtor(excalibur_layout::asLockList(list)->mutex));
+        // 原廠以鎖建構子的回傳值（= list + 4）為基準定位內層清單（mutex + 0x88 = 內層清單起點）。
+        auto* const inner = excalibur_layout::asList(mutex + 0x88);
+        inner->count = 0;
+        inner->vptr = b27p2PoolListVtable + 8;
+        inner->head = nullptr;
+        inner->tail = nullptr;
         if (mutex + 0x98 == end) {
             break;
         }
@@ -210,11 +234,11 @@ inline void constructPoolLockLists(uint8_t* first, const uint8_t* end) {
 // 設定池項目內的八個子項目。
 inline void resetEntries(uint8_t* entries) {
     for (uint32_t index = 0; index < 8; ++index) {
-        uint8_t* const entry = entries + index * 0x18;
-        at<uint8_t>(entry, 8) = 0;
-        at<uint32_t>(entry, 0xc) = 0;
-        at<uint32_t>(entry, 0x10) = 0;
-        at<long long>(entry, 0) = -1;
+        auto* const entry = reinterpret_cast<excalibur_layout::CammwSettingSlotFields*>(entries) + index;
+        entry->valid = 0;
+        entry->size = 0;
+        entry->data = nullptr;
+        entry->requestId = -1;
     }
 }
 
@@ -224,18 +248,18 @@ inline void resetEntries(uint8_t* entries) {
 extern "C" void* b27p2CameraBaseCtor(uint8_t*) __asm__("_ZN9excalibur15CammwCameraBaseC2Ev");
 extern "C" void* b27p2CameraBaseCtor(uint8_t* self) {
     b27p2ObjectBaseCtor(self);
-    at<uint32_t>(self, 0xa4) = 0;
+    CF(self)->database = nullptr;
     CF(self)->f_a8 = 0;
-    at<const uint8_t*>(self, 0) = b27p2CameraBaseVtable + 8;
+    CF(self)->vptr = const_cast<uint8_t*>(b27p2CameraBaseVtable + 8);
     constructItem(CF(self)->halCtrlParamItem, b27p2CompParamBaseVtable, b27p2HalCtrlParamVtable, 0x78);
     constructItem(CF(self)->dataflowParamItem, b27p2CompParamBaseVtable, b27p2DataflowParamVtable, 0x738);
     CF(self)->state = 4;
     CF(self)->cameraIndex = 0;
     CF(self)->captureTriggerCount = 0;
     CF(self)->validFrameSkipCount = 0;
-    at<uint32_t>(self, 0x9a4) = 0;
+    CF(self)->cammwCamera = nullptr;
     CF(self)->mode = 2;
-    at<uint16_t>(self, 0xa64) = 0;
+    at<uint16_t>(self, 0xa64) = 0;  // f_a64／f_a65 以 u16 一次寫入
     constructItem(CF(self)->iqSettingItem, b27p2DbItemBaseVtable, b27p2IqSettingVtable, 0x34);
     CF(self)->f_b48 = 1.0;
     CF(self)->skipShading = 0;
@@ -251,36 +275,36 @@ extern "C" void* b27p2CameraBaseCtor(uint8_t* self) {
     constructItem(CF(self)->streamingItem, b27p2DbItemBaseVtable, b27p2StreamingVtable, 0x5c);
     constructItem(CF(self)->zoomItem, b27p2DbItemBaseVtable, b27p2ZoomVtable, 0x10);
     constructItem(CF(self)->baseStreamItem, b27p2DbItemBaseVtable, b27p2BaseStreamVtable, 0x54);
-    at<uint32_t>(self, 0x2dbc) = 0;
-    at<uint32_t>(self, 0x2db8) = 0;
-    at<const uint8_t*>(self, 0x2dc0) = b27p2ObjectArrayVtable + 8;
+    CF(self)->eventListener = nullptr;
+    CF(self)->portListener = nullptr;
+    CF(self)->ports.vptr = const_cast<uint8_t*>(b27p2ObjectArrayVtable + 8);
     CF(self)->ports.count = 0;
-    at<uint32_t>(self, 0x2dc8) = 0;
+    CF(self)->ports.data = nullptr;
     b27p2MemSet(&CF(self)->ports.f_0c, 0, 4);
     CF(self)->devConfigSeqWords[1] = 0;
     CF(self)->devConfigSeqWords[0] = 0;
-    at<uint32_t>(self, 0x2de8) = 0;
+    CF(self)->deviceInfo = nullptr;
     CF(self)->maxConfigDelay = -1;
-    constructLockList(self + 0x35e0, b27p2SettingLockListVtable, b27p2SettingListVtable);
+    constructLockList(reinterpret_cast<uint8_t*>(&asCameraBase(self)->settingList), b27p2SettingLockListVtable, b27p2SettingListVtable);
     CF(self)->f_3748 = -1;
-    constructLockList(self + 0x3ea0, b27p2ImageBufLockListVtable, b27p2ImageBufListVtable);
+    constructLockList(reinterpret_cast<uint8_t*>(&asCameraBase(self)->imageBufList), b27p2ImageBufLockListVtable, b27p2ImageBufListVtable);
     CF(self)->metadataPortId = 0;
     CF(self)->shadingPortId = 0;
-    constructPoolLockLists(self + 0x3f44, self + 0x4424);
-    constructLockList(self + 0x4424, b27p2PoolLockListVtable, b27p2PoolListVtable);
-    constructPoolLockLists(self + 0x44c0, self + 0x4c10);
-    uint8_t* const requests = self + 0x4ea0;
+    constructPoolLockLists(reinterpret_cast<uint8_t*>(&asCameraBase(self)->ctrlDataLists), reinterpret_cast<uint8_t*>(&asCameraBase(self)->lensCtrlList));
+    constructLockList(reinterpret_cast<uint8_t*>(&asCameraBase(self)->lensCtrlList), b27p2PoolLockListVtable, b27p2PoolListVtable);
+    constructPoolLockLists(reinterpret_cast<uint8_t*>(&asCameraBase(self)->zoomCtrlLists), asCameraBase(self)->metadataSnapshot);
+    uint8_t* const requests = reinterpret_cast<uint8_t*>(&asCameraBase(self)->requestList);
     constructLockList(requests, b27p2RequestLockListVtable, b27p2RequestListVtable);
     CF(self)->currentRequestIdWords[1] = -1;
     CF(self)->currentRequestIdWords[0] = -1;
-    at<const uint8_t*>(requests, 0) = b27p2RequestFreeVtable + 8;
+    excalibur_layout::asLockList(requests)->vptr = b27p2RequestFreeVtable + 8;
     CF(self)->f_4f3c = 0;
     CF(self)->reqIdActive = 0;
     CF(self)->maxPortBufNum = 0;
-    b27p2FrameStatusMgrCtor(self + 0x4f50);
+    b27p2FrameStatusMgrCtor(asCameraBase(self)->frameStatusMgr);
     CF(self)->maxPoolItems = 8;
-    constructLockList(self + 0x50bc, b27p2PoolLockListVtable, b27p2PoolListVtable);
-    b27p2RegisterClass(self);
+    constructLockList(reinterpret_cast<uint8_t*>(&asCameraBase(self)->poolList), b27p2PoolLockListVtable, b27p2PoolListVtable);
+    reinterpret_cast<excalibur::ObjectBase*>(self)->registerClass();
     b27p2MemSet(CF(self)->settingDelay, 0, 0x1a0);
     CF(self)->scanAfFrameRate[0] = 0;
     CF(self)->scanAfFrameRate[1] = 0;
@@ -294,9 +318,9 @@ extern "C" void* b27p2CameraBaseCtor(uint8_t* self) {
         b27p2MemSet(CF(self)->shadingBufs[index], 0, 0x68);
     }
     for (uint32_t index = 0; index < 8; ++index) {
-        resetEntries(self + 0x2fa8 + index * 0xc8);
+        resetEntries(reinterpret_cast<uint8_t*>(&asCameraBase(self)->settingGroups[index].slots));
     }
-    resetEntries(self + 0x3688);
+    resetEntries(reinterpret_cast<uint8_t*>(&asCameraBase(self)->pendingSlots));
     CF(self)->f_3684 = 0;
     CF(self)->f_3680 = 0;
     b27p2MemSet(CF(self)->iqCondition, 0, 0x50);
@@ -304,7 +328,7 @@ extern "C" void* b27p2CameraBaseCtor(uint8_t* self) {
     CF(self)->imageWidth = 0x780;
     CF(self)->imageHeight = 0x438;
     b27p2MemSet(CF(self)->metadataSnapshot, 0, 0x278);
-    b27p2MemSet(CF(self)->f_4e88, 0, 0x18);
+    b27p2MemSet(&CF(self)->flashLightingState, 0, 0x18);
     CF(self)->usecase = 0;
     CF(self)->aspect = 1;
     CF(self)->streamWidth = 0;

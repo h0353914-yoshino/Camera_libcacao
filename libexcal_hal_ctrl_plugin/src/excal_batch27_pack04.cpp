@@ -4,6 +4,9 @@
 
 #include "../include/cammw_camera_base_layout.h"
 #include "excal_batch27_list.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
+#include "../include/excal_param_a.h"
 
 namespace {
 
@@ -24,14 +27,11 @@ void PAL_LogPrint(const char*, int, int, int, const char*, ...);
 extern void* const b27p4SettingNodeVtable[]
     __asm__("_ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase15SettingPoolItemEE4NodeE");
 int b27p4SetConfig(uint32_t, const void*) __asm__("cammw_camera_set_config");
-int b27p4Convert(int) __asm__("_ZN9excalibur9CammwUtil7convertE11cammw_err_t");
-int b27p4UpdateZoom(void*) __asm__("_ZN9excalibur15CammwCameraBase10updateZoomEv");
 extern const uint8_t b27p4TransVtable[] __asm__("_ZTVN9excalibur25TransCoordinationMetadataE");
 extern const uint8_t b27p4ProcVtable[] __asm__("_ZTVN9excalibur18ProcResultMetadataE");
 extern const uint8_t b27p4NoteVtable[] __asm__("_ZTVN9excalibur19YcMakerNoteMetadataE");
 void b27p4MetadataCtor(void*) __asm__("_ZN9excalibur12MetadataBaseC2Ev");
 void b27p4MetadataDtor(void*) __asm__("_ZN9excalibur12MetadataBaseD2Ev");
-void* b27p4FrameStatusGet(void*, uint32_t) __asm__("_ZN9excalibur14FrameStatusMgr3getEj");
 void* b27p4MemAlloc(uint32_t, uint32_t, const char*, int, int) __asm__("PAL_MemAllocEx");
 void __aeabi_memcpy8(void*, const void*, uint32_t);
 }
@@ -47,7 +47,7 @@ inline Fn vslot(void* object, uint32_t offset) {
 }
 
 inline void* getLogger(void* self) {
-    return vslot<void* (*)(void*)>(self, 0x1c)(self);
+    return excalibur::asObject(self)->getLogger();
 }
 
 // 保留中的設定：旗標與資料指標都在設定槽內。
@@ -70,15 +70,15 @@ inline void logHdrUnsupported(uint8_t* self) {
         return;
     }
     void* logger = getLogger(self);
-    if (vslot<int (*)(void*, int, int)>(logger, 8)(logger, 2, 0) == 0) {
+    if (excalibur::asLogger(logger)->isLogEnabled(2, 0) == 0) {
         return;
     }
     logger = getLogger(self);
-    const uint32_t category = vslot<uint32_t (*)(void*, int)>(logger, 0x14)(logger, 0);
+    const uint32_t category = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(excalibur::asLogger(logger)->getModuleName(0)));
     logger = getLogger(self);
-    const uint32_t name = vslot<uint32_t (*)(void*)>(logger, 0xc)(logger);
+    const uint32_t name = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(excalibur::asLogger(logger)->getLogName()));
     logger = getLogger(self);
-    const uint32_t id = vslot<uint32_t (*)(void*)>(logger, 0x10)(logger);
+    const uint32_t id = excalibur::asLogger(logger)->getInstanceId();
     PAL_LogPrint(kFile, 0x786, 0x200, 2, "[%-4.4s] [%-15.15s %03u] HDR is not supported in usecase=%d", category,
                  name, id, F(self)->usecase);
 }
@@ -97,41 +97,43 @@ extern "C" int b27p4ResetDevConfigs(uint8_t* self, uint32_t mode, uint32_t width
     clearLockedList(pool);
     const uint32_t count = depth + 1;
     for (unsigned long long index = 0; index < count; ++index) {
-        uint8_t* const item = self + static_cast<uint32_t>(index) * 0xc8 + offsetof(BaseFields, settingGroups);
-        b27At<unsigned long long>(item, 0) = F(self)->devConfigSeq + (index + 1);
+        auto* const item = reinterpret_cast<excalibur_layout::CammwCameraSettingGroupFields*>(
+            self + static_cast<uint32_t>(index) * 0xc8 + offsetof(BaseFields, settingGroups));
+        item->seq = F(self)->devConfigSeq + (index + 1);
         for (uint32_t entry = 0; entry < 8; ++entry) {
-            b27At<long long>(item, 8 + entry * 0x18) = -1;
-            b27At<uint8_t>(item, 0x10 + entry * 0x18) = 0;
+            item->slots[entry].requestId = -1;
+            item->slots[entry].valid = 0;
         }
-        pushLast<b27p4SettingNodeVtable>(pool, item);
+        pushLast<b27p4SettingNodeVtable>(pool, reinterpret_cast<uint8_t*>(item));
     }
     F(self)->reqIdActive = 0;
 
     uint32_t config[3];
     config[0] = 0x18;
     config[1] = F(self)->devConfigSeqWords[0];
-    config[2] = b27At<uint8_t>(static_cast<uint8_t*>(F(self)->deviceInfo), 0xf8db) == 0 ? 1 : 0;
-    const int result = b27p4Convert(b27p4SetConfig(reinterpret_cast<uint32_t>(F(self)->cammwCamera), config));
+    config[2] = excalibur_layout::asCamDevInfo(F(self)->deviceInfo)->unk_f8db == 0 ? 1 : 0;
+    const int result = excalibur::CammwUtil::convert(static_cast<cammw_err_t>(b27p4SetConfig(reinterpret_cast<uint32_t>(F(self)->cammwCamera), config)));
     if (result < 0) {
         return result;
     }
-    vslot<void (*)(void*, uint32_t, uint32_t, uint32_t)>(self, 0x74)(self, mode, width, height);
+    excalibur::asCamera(self)->resetIqParameters(mode, width, height);
     F(self)->f_a64 = first;
     F(self)->f_a65 = second;
     if (pending(F(self)->pendingSlots[0])) {
         const uint32_t* data = static_cast<const uint32_t*>(F(self)->pendingSlots[0].data);
-        vslot<void (*)(void*, uint32_t, const uint32_t*, uint32_t)>(self, 0xb0)(self, data[0], data + 1, 4);
+        excalibur::asCamera(self)->onSetTestPattern(data[0], data + 1, 4);
     }
     if (pending(F(self)->pendingSlots[1])) {
         const uint32_t usecase = F(self)->usecase;
         uint8_t* const hdr = static_cast<uint8_t*>(F(self)->pendingSlots[1].data);
-        if ((usecase == 9 || usecase == 6) && b27At<uint32_t>(hdr, 4) == 1) {
+        auto* const block = &excalibur_layout::asExposureCtrlData(hdr)->block[0];
+        if ((usecase == 9 || usecase == 6) && block->type == 1) {
             logHdrUnsupported(self);
-            b27At<uint32_t>(hdr, 4) = 0;
-            *reinterpret_cast<B27p4Words<4>*>(hdr + 8) = *reinterpret_cast<const B27p4Words<4>*>(hdr + 0x50);
-            *reinterpret_cast<B27p4Words<5>*>(hdr + 0x18) = *reinterpret_cast<const B27p4Words<5>*>(hdr + 0x60);
+            block->type = 0;
+            *reinterpret_cast<B27p4Words<4>*>(block->single.unk_0) = *reinterpret_cast<const B27p4Words<4>*>(block->pair[1].unk_0);
+            *reinterpret_cast<B27p4Words<5>*>(&block->single.code) = *reinterpret_cast<const B27p4Words<5>*>(&block->pair[1].code);
         }
-        vslot<void (*)(void*, void*, uint32_t, uint32_t)>(self, 0xb8)(self, hdr, mode, b27At<uint8_t>(self, 0xa65));
+        excalibur::asCamera(self)->onSetExposureCtrlData(hdr, mode, F(self)->f_a65);
     }
     applyPending<3>(self, F(self)->pendingSlots[2], 0xa8);
     if (pending(F(self)->pendingSlots[3])) {
@@ -141,7 +143,7 @@ extern "C" int b27p4ResetDevConfigs(uint8_t* self, uint32_t mode, uint32_t width
     applyPending<8>(self, F(self)->pendingSlots[4], 0xcc);
     applyPending<0x8c>(self, F(self)->pendingSlots[5], 0xc8);
     applyPending<9>(self, F(self)->pendingSlots[6], 0xd0);
-    return b27p4UpdateZoom(self);
+    return reinterpret_cast<excalibur::CammwCameraBase*>(self)->updateZoom();
 }
 
 // ---- CammwCameraBase::updateMetadata(CammwCamera_PortId, ImageBuf*)（0x2b878）----
@@ -149,41 +151,36 @@ namespace {
 
 constexpr const char* kCoreFile = "vendor/semc/system/caladbolg/excalibur/hal_ctrl/../core/excal_core.h";
 
-struct B27p4Size {
-    uint32_t width;
-    uint32_t height;
-};
-
-struct B27p4Rect {
-    uint32_t word[4];
-};
+using B27p4Size = excalibur::ImageSize;
+using B27p4Rect = excalibur::Rect;
 
 inline B27p4Size imageSize(void* image) {
-    return vslot<B27p4Size (*)(void*)>(image, 0x24)(image);
+    return excalibur::asImageBuf(image)->getImageSize();
 }
 
 inline B27p4Rect imageRect(void* image) {
-    return vslot<B27p4Rect (*)(void*)>(image, 0x34)(image);
+    return excalibur::asImageBuf(image)->getImageRect();
 }
 
 inline int attachMetadata(void* image, void* metadata) {
-    return vslot<int (*)(void*, void*)>(image, 0x74)(image, metadata);
+    return excalibur::asImageBuf(image)->setMetadata(metadata);
 }
 
 // 原廠 0x2bde4／0x2be10／0x2be38（原廠為獨立函式）：中繼資料物件建構。
 __attribute__((noinline)) void constructMetadata(uint8_t* object, const uint8_t* vtable, uint32_t offset,
                                                  uint32_t size) {
     b27p4MetadataCtor(object);
-    b27At<const uint8_t*>(object, 0) = vtable + 8;
+    excalibur_layout::asDbItem(object)->vptr = vtable + 8;
     b27MemSet(object + offset, 0, size);
 }
 
 // 填寫座標轉換中繼資料的共同欄位。
 inline void fillTransHeader(uint8_t* self, uint8_t* metadata, void* image) {
-    b27At<uint32_t>(metadata, 0xa4) = 3;
+    auto* const trans = excalibur_layout::asTransMetadata(metadata);
+    trans->count = 3;
     const B27p4Size size = imageSize(image);
-    b27At<B27p4Size>(metadata, 0x1f8) = size;
-    b27At<uint8_t>(metadata, 0x200) = b27At<uint32_t>(static_cast<uint8_t*>(F(self)->deviceInfo), 0xf8d4) == 0 ? 1 : 0;
+    trans->imageSize = size;
+    trans->hwTransform = excalibur_layout::asCamDevInfo(F(self)->deviceInfo)->unk_f8d4 == 0 ? 1 : 0;
 }
 
 // 複製一個 0x1c 位元組的裁切描述（分兩段 16 位元組）。
@@ -197,7 +194,8 @@ __attribute__((target("hwdiv"))) inline int attachProcResult(uint32_t port, void
     const uint32_t sensor = port < 3 ? 0 : (port - 11 <= 2 ? 1 : 2);
     alignas(8) uint8_t metadata[0xbc];
     constructMetadata(metadata, b27p4ProcVtable, 0xa4, 0x18);
-    b27At<uint32_t>(metadata, 0xa4) = 0;
+    auto* const proc = excalibur_layout::asProcResultMetadata(metadata);
+    proc->unk_a4 = 0;
     double scale = 1.0;
     if (info[0x85e0] != 0) {
         const uint8_t* base = info + sensor * 0x150;
@@ -232,10 +230,10 @@ __attribute__((target("hwdiv"))) inline int attachProcResult(uint32_t port, void
         scale = scale * static_cast<double>(width) / static_cast<double>(reference);
     }
     const uint32_t ratio = static_cast<uint32_t>(1.0 / scale * 4096.0);
-    b27At<uint16_t>(metadata, 0xac) = 0;
-    b27At<uint32_t>(metadata, 0xb0) = 0;
-    b27At<uint32_t>(metadata, 0xb4) = 1;
-    b27At<uint32_t>(metadata, 0xa8) = scale != 0.0 ? ratio : 0x1000;
+    proc->unk_ac = 0;
+    proc->unk_b0 = 0;
+    proc->unk_b4 = 1;
+    proc->ratio = scale != 0.0 ? ratio : 0x1000;
     const int status = attachMetadata(image, metadata);
     b27p4MetadataDtor(metadata);
     return status;
@@ -245,32 +243,28 @@ __attribute__((target("hwdiv"))) inline int attachProcResult(uint32_t port, void
 inline int attachTransform(uint8_t* self, uint32_t port, void* image, const uint8_t* info) {
     const uint32_t sensor = port < 3 ? 0 : (port - 11 <= 2 ? 1 : 2);
     alignas(8) uint8_t metadata[0x204];
-    if (b27At<uint32_t>(static_cast<uint8_t*>(F(self)->deviceInfo), 0xf8d4) != 0) {
+    if (excalibur_layout::asCamDevInfo(F(self)->deviceInfo)->unk_f8d4 != 0) {
         const B27p4Size size = imageSize(image);
         const float ratio = static_cast<float>(size.width) /
-                            static_cast<float>(b27At<uint32_t>(static_cast<uint8_t*>(F(self)->deviceInfo), 0xd0));
+                            static_cast<float>(excalibur_layout::asCamDevInfo(F(self)->deviceInfo)->activeArrayWidth);
         const float height = ratio * static_cast<float>(F(self)->zoomData[3]);
         const float left = ratio * static_cast<float>(static_cast<int32_t>(F(self)->zoomData[0]));
         const float top = ratio * static_cast<float>(static_cast<int32_t>(F(self)->zoomData[1]));
         const float width = ratio * static_cast<float>(F(self)->zoomData[2]);
-        vslot<void (*)(void*, uint32_t, uint32_t, uint32_t, uint32_t)>(image, 0x38)(
-            image, static_cast<uint32_t>(static_cast<double>(left) + 0.5),
-            static_cast<uint32_t>(static_cast<double>(top) + 0.5),
-            static_cast<uint32_t>(static_cast<double>(width) + 0.5),
-            static_cast<uint32_t>(static_cast<double>(height) + 0.5));
+        excalibur::asImageBuf(image)->setImageRect(static_cast<uint32_t>(static_cast<double>(left) + 0.5), static_cast<uint32_t>(static_cast<double>(top) + 0.5), static_cast<uint32_t>(static_cast<double>(width) + 0.5), static_cast<uint32_t>(static_cast<double>(height) + 0.5));
         constructMetadata(metadata, b27p4TransVtable, 0xa4, 0x160);
         fillTransHeader(self, metadata, image);
-        const uint32_t count = b27At<uint32_t>(metadata, 0xa4);
+        const uint32_t count = excalibur_layout::asTransMetadata(metadata)->count;
         if (count != 0) {
             const uint8_t* source = info + sensor * 0x150 + 0x208;
             uint32_t index = 0;
             do {
-                uint8_t* region = metadata + 0xa8 + index * 0x1c;
+                auto* region = &excalibur_layout::asTransMetadata(metadata)->regions[index];
                 const B27p4Size crop = *reinterpret_cast<const B27p4Size*>(source);
-                b27At<uint8_t>(region, 0x18) = 0;
-                b27At<B27p4Size>(region, 0) = crop;
+                region->flag = 0;
+                region->crop = crop;
                 const B27p4Rect full = {{0, 0, 0x80000000u, 0x80000000u}};
-                b27At<B27p4Rect>(region, 8) = full;
+                region->full = full;
             } while (++index < count);
         }
         const int status = attachMetadata(image, metadata);
@@ -281,11 +275,11 @@ inline int attachTransform(uint8_t* self, uint32_t port, void* image, const uint
     fillTransHeader(self, metadata, image);
     if (info[0x180] != 0) {
         const uint8_t* source = info + sensor * 0x150 + 0x208;
-        copyRegion(metadata + 0xa8, source, source + 0xc);
+        copyRegion(reinterpret_cast<uint8_t*>(&excalibur_layout::asTransMetadata(metadata)->regions[0]), source, source + 0xc);
     }
     if (info[0x85e0] != 0) {
         const uint8_t* source = info + sensor * 0x150 + 0x85ec;
-        copyRegion(metadata + 0xc4, source, source + 0xc);
+        copyRegion(reinterpret_cast<uint8_t*>(&excalibur_layout::asTransMetadata(metadata)->regions[1]), source, source + 0xc);
         const uint8_t* base = info + sensor * 0x150;
         const uint8_t* first = nullptr;
         const uint8_t* second = nullptr;
@@ -302,7 +296,7 @@ inline int attachTransform(uint8_t* self, uint32_t port, void* image, const uint
             }
         }
         if (first != nullptr) {
-            copyRegion(metadata + 0xe0, first, second);
+            copyRegion(reinterpret_cast<uint8_t*>(&excalibur_layout::asTransMetadata(metadata)->regions[2]), first, second);
         }
     }
     const int status = attachMetadata(image, metadata);
@@ -315,23 +309,25 @@ inline int attachTransform(uint8_t* self, uint32_t port, void* image, const uint
 
 }  // namespace
 
-extern "C" int b27p4UpdateMetadata(uint8_t*, uint32_t, uint8_t*)
-    __asm__("_ZN9excalibur15CammwCameraBase14updateMetadataENS_18CammwCamera_PortIdEPNS_8ImageBufE");
-extern "C" int b27p4UpdateMetadata(uint8_t* self, uint32_t port, uint8_t* image) {
+int excalibur::CammwCameraBase::updateMetadata(CammwCamera_PortId portArg, ImageBuf* imageArg) {
+    uint8_t* self = reinterpret_cast<uint8_t*>(this);
+    (void)self;
+    uint32_t port = (uint32_t)portArg;
+    uint8_t* image = (uint8_t*)imageArg;
     if (image == nullptr) {
         return -103;
     }
-    const uint32_t number = vslot<uint32_t (*)(void*)>(image, 0x44)(image);
-    void* const frame = b27p4FrameStatusGet(F(self)->frameStatusMgr, number);
+    const uint32_t number = excalibur::asImageBuf(image)->getFrameId();
+    void* const frame = reinterpret_cast<excalibur::FrameStatusMgr*>(F(self)->frameStatusMgr)->get(number);
     if (frame == nullptr) {
         return -111;
     }
-    int status = vslot<int (*)(void*, void*)>(image, 0x80)(image, frame);
+    int status = excalibur::asImageBuf(image)->setSharedData(frame);
     if (status < 0) {
         return status;
     }
     if (port <= 13 && ((1u << port) & 0x3807) != 0) {
-        const uint8_t* info = vslot<const uint8_t* (*)(void*)>(frame, 0x2c)(frame);
+        const uint8_t* info = reinterpret_cast<const uint8_t*>(excalibur::asSharedData(frame)->getAddress());
         status = attachTransform(self, port, image, info);
         if (status < 0) {
             return status;
@@ -343,10 +339,11 @@ extern "C" int b27p4UpdateMetadata(uint8_t* self, uint32_t port, uint8_t* image)
         if (note == nullptr) {
             return -102;
         }
-        __aeabi_memcpy8(note + 0xb0, F(self)->metadataSnapshot, 0x278);
-        note[0xb0] = 1;
+        auto* const yc = excalibur_layout::asYcMakerNoteMetadata(note);
+        __aeabi_memcpy8(yc->snapshot, F(self)->metadataSnapshot, 0x278);
+        yc->snapshot[0] = 1;
         status = attachMetadata(image, note);
-        vslot<void (*)(void*)>(note, 0xc)(note);
+        excalibur::asObject(note)->destroyDeleting_();
     }
     return status;
 }

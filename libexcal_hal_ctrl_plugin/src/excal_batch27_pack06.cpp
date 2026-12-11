@@ -5,6 +5,9 @@
 
 #include "../include/cammw_camera_base_layout.h"
 #include "excal_batch27_list.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
+#include "../include/excal_param_a.h"
 
 extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
@@ -12,8 +15,6 @@ extern void* const b27p6RequestNodeVtable[]
     __asm__("_ZTVN9excal_pal7PtrListIN9excalibur15CammwCameraBase11RequestItemEE4NodeE");
 void b27p6MemFree(void*, uint32_t) __asm__("PAL_MemFreeEx");
 void* b27p6New(uint32_t) __asm__("_Znwj");
-uint32_t b27p6ConvertPort(uint32_t) __asm__("_ZN9excalibur15CammwCameraBase7convertENS_18CammwCamera_PortIdE");
-uint32_t b27p6GetBufNum(void*) __asm__("_ZN9excalibur9CammwPort9getBufNumEv");
 void b27p6SuperSlowDeinit(uint32_t) __asm__("cammw_camera_super_slow_deinit");
 double b27p6Pow(double, double) __asm__("PAL_MathPow");
 uint32_t b27p6Nlz(uint32_t) __asm__("PAL_Nlz");
@@ -33,37 +34,39 @@ inline Fn vslot(void* object, uint32_t offset) {
 }
 
 inline void* getLogger(void* self) {
-    return vslot<void* (*)(void*)>(self, 0x1c)(self);
+    return excalibur::asObject(self)->getLogger();
 }
 
 // 原廠 0x32f1c：配置節點並插到清單開頭（原廠為獨立函式）。
-__attribute__((noinline)) int listPushRoot(uint8_t* list, void* value) {
+__attribute__((noinline)) int listPushRoot(uint8_t* ownerBase, void* value) {
+    using namespace excalibur_layout;
+    PalListFields* const owner = asList(ownerBase);
     if (value == nullptr) {
         return -103;
     }
-    auto* node = static_cast<void**>(b27p6New(0x10));
-    node[1] = value;
-    node[2] = nullptr;
-    node[3] = nullptr;
-    node[0] = const_cast<void**>(b27p6RequestNodeVtable + 2);
-    auto& head = b27At<void*>(list, 8);
+    auto* node = static_cast<PalListNodeFields*>(b27p6New(0x10));
+    node->value = value;
+    node->next = nullptr;
+    node->prev = nullptr;
+    node->vptr = const_cast<void**>(b27p6RequestNodeVtable + 2);
+    auto& head = owner->head;
     if (head == nullptr) {
         head = node;
-        b27At<void*>(list, 0xc) = node;
+        owner->tail = node;
     } else {
-        b27At<void*>(node, 8) = head;
-        b27At<void*>(head, 0xc) = node;
+        node->next = head;
+        head->prev = node;
         head = node;
     }
-    ++b27At<uint32_t>(list, 4);
+    ++owner->count;
     return 0;
 }
 
 // 原廠 0x2dba8。
 inline void pushRoot(uint8_t* list, void* value) {
     uint32_t lock[2];
-    batch9AutoLockConstructor(lock, list + 4);
-    listPushRoot(list + 0x8c, value);
+    batch9AutoLockConstructor(lock, excalibur_layout::asLockList(list)->mutex);
+    listPushRoot(reinterpret_cast<uint8_t*>(&excalibur_layout::asLockList(list)->list), value);
     batch9AutoLockDestructor(lock);
 }
 
@@ -72,7 +75,7 @@ inline void notify(uint8_t* self, uint32_t type, uint32_t arg, long long timesta
                    uint32_t attribute) {
     void* listener = F(self)->eventListener;
     using Notify = void (*)(void*, uint32_t, uint32_t, long long, long long, uint32_t);
-    vslot<Notify>(listener, 0)(listener, type, arg, timestamp, requestId, attribute);
+    excalibur::asEventListener(listener)->receiveEvent(type, arg, timestamp, requestId, attribute);
 }
 
 }  // namespace
@@ -89,22 +92,22 @@ extern "C" void b27p6OnReceiveEvent(uint8_t* self, uint32_t event, uint32_t arg,
         case 1: {
             long long requestId = -1;
             uint32_t attribute = 3;
-            if (b27At<uint8_t>(static_cast<uint8_t*>(F(self)->deviceInfo), 0xf8db) != 0) {
+            if (excalibur_layout::asCamDevInfo(F(self)->deviceInfo)->unk_f8db != 0) {
                 uint8_t* requests = reinterpret_cast<uint8_t*>(&F(self)->requestList);
                 if (auto* item = static_cast<uint32_t*>(lockedPopRoot(requests))) {
                     bool requeued = false;
                     if (F(self)->state == 2) {
-                        const uint32_t port = b27p6ConvertPort(item[2] != 0);
+                        const uint32_t port = excalibur::CammwCameraBase::convert(static_cast<excalibur::CammwCamera_PortId>(excalibur_layout::asRequestItem(item)->attribute != 0));
                         void* const portObject = *arrayAt(reinterpret_cast<B27Array*>(&F(self)->ports), port);
                         if (portObject != nullptr &&
-                            b27p6GetBufNum(portObject) < F(self)->maxPortBufNum) {
+                            static_cast<uint32_t>(static_cast<excalibur::CammwPort*>(portObject)->getBufNum()) < F(self)->maxPortBufNum) {
                             pushRoot(requests, item);
                             requeued = true;
                         }
                     }
                     if (!requeued) {
-                        requestId = *reinterpret_cast<long long*>(item);
-                        attribute = item[2];
+                        requestId = excalibur_layout::asRequestItem(item)->requestId;
+                        attribute = excalibur_layout::asRequestItem(item)->attribute;
                         b27p6MemFree(item, 0);
                     }
                 }
@@ -123,15 +126,15 @@ extern "C" void b27p6OnReceiveEvent(uint8_t* self, uint32_t event, uint32_t arg,
                 PAL_LogPrint(kFile, 0xcb3, 0x200, 1, "event %d", event);
             } else {
                 void* logger = getLogger(self);
-                if (vslot<int (*)(void*, int, int)>(logger, 8)(logger, 1, 0) == 0) {
+                if (excalibur::asLogger(logger)->isLogEnabled(1, 0) == 0) {
                     break;
                 }
                 logger = getLogger(self);
-                const uint32_t category = vslot<uint32_t (*)(void*, int)>(logger, 0x14)(logger, 0);
+                const uint32_t category = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(excalibur::asLogger(logger)->getModuleName(0)));
                 logger = getLogger(self);
-                const uint32_t name = vslot<uint32_t (*)(void*)>(logger, 0xc)(logger);
+                const uint32_t name = static_cast<uint32_t>(reinterpret_cast<uintptr_t>(excalibur::asLogger(logger)->getLogName()));
                 logger = getLogger(self);
-                const uint32_t id = vslot<uint32_t (*)(void*)>(logger, 0x10)(logger);
+                const uint32_t id = excalibur::asLogger(logger)->getInstanceId();
                 PAL_LogPrint(kFile, 0xcb3, 0x200, 1, "[%-4.4s] [%-15.15s %03u] event %d", category, name, id,
                              event);
             }
@@ -140,13 +143,13 @@ extern "C" void b27p6OnReceiveEvent(uint8_t* self, uint32_t event, uint32_t arg,
 }
 
 // ---- CammwCameraBase::getGain(...)（0x2d4c0）----
-extern "C" void b27p6GetGain(uint8_t*, int, const uint8_t*, uint8_t, int, uint8_t, float*, float*, float*,
-                             uint32_t*, uint32_t*)
-    __asm__("_ZN9excalibur15CammwCameraBase7getGainENS_14DualSensorTypeEPKNS_15ExposureSettingEhNS_12SensorIqModeEhPfS6_S6_PjS7_");
-extern "C" void b27p6GetGain(uint8_t* self, int type, const uint8_t* setting, uint8_t rescale, int iqMode,
-                             uint8_t report, float* first, float* second, float* excessRatio, uint32_t* gain,
-                             uint32_t* limit) {
-    const uint32_t exposure = b27At<uint32_t>(const_cast<uint8_t*>(setting), 0x14);
+void excalibur::CammwCameraBase::getGain(DualSensorType typeArg, const ExposureSetting* settingArg, uint8_t rescale, SensorIqMode iqModeArg, uint8_t report, float* first, float* second, float* excessRatio, uint32_t* gain, uint32_t* limit) {
+    uint8_t* self = reinterpret_cast<uint8_t*>(this);
+    (void)self;
+    int type = (int)typeArg;
+    const uint8_t* setting = (const uint8_t*)settingArg;
+    int iqMode = (int)iqModeArg;
+    const uint32_t exposure = reinterpret_cast<const excalibur_layout::ExposureSettingFields*>(setting)->exposure;
     uint32_t threshold28 = 0;
     uint32_t threshold24 = 0;
     uint32_t threshold20 = 0;
@@ -154,23 +157,25 @@ extern "C" void b27p6GetGain(uint8_t* self, int type, const uint8_t* setting, ui
     uint8_t* const base = static_cast<uint8_t*>(F(self)->deviceInfo);
     const uint32_t mode = F(self)->aspect;
     const uint32_t usecase = F(self)->usecase;
-    const uint32_t code = b27At<uint32_t>(const_cast<uint8_t*>(setting), 0x10);
-    const uint32_t index = b27At<uint32_t>(self, offsetof(BaseFields, sensorSettingIndex) + static_cast<uint32_t>(type) * 4);
+    const uint32_t code = reinterpret_cast<const excalibur_layout::ExposureSettingFields*>(setting)->code;
+    const uint32_t index = F(self)->sensorSettingIndex[static_cast<uint32_t>(type)];
     uint8_t* const entry = base + static_cast<uint32_t>(type) * 0x6798 + usecase * 0x7f8 + mode * 0x198 + index * 0x30;
     const double power = b27p6Pow(10.0, (static_cast<double>(code) + -26624.0) * 6.0 / 20480.0);
     const float total = static_cast<float>(power * b27p6Pow(10.0, 9.0));
-    const float quotient = total / *reinterpret_cast<float*>(entry + 0x2a28);
+    auto* const record = reinterpret_cast<excalibur_layout::CamDevInfoModeFields*>(entry + offsetof(excalibur_layout::DbCamDevInfoItemFields, table));
+    const float quotient = total / record->unk_20;
     *gain = static_cast<uint32_t>(quotient);
     const uint32_t maximum =
-        b27At<uint32_t>(static_cast<uint8_t*>(F(self)->deviceInfo), static_cast<uint32_t>(type) * 0x54 + 0x104);
+        b27At<uint32_t>(static_cast<uint8_t*>(F(self)->deviceInfo), static_cast<uint32_t>(type) * sizeof(excalibur_layout::CamDevInfoTypeFields) +
+                        offsetof(excalibur_layout::DbCamDevInfoItemFields, type) + offsetof(excalibur_layout::CamDevInfoTypeFields, unk_4));
     if (maximum < static_cast<uint32_t>(quotient)) {
         *gain = maximum;
     }
     const uint32_t current = F(self)->usecase;
     if (current <= 10 && ((1U << current) & 0x640) != 0) {
-        *limit = b27At<uint32_t>(entry, 0x2a2c);
-        const uint32_t upper = b27At<uint32_t>(entry, 0x2a2c);
-        const uint32_t margin = b27At<uint32_t>(entry, 0x2a34);
+        *limit = record->unk_24;
+        const uint32_t upper = record->unk_24;
+        const uint32_t margin = record->unk_2c;
         if (upper < *gain + margin) {
             *gain = upper - margin;
         }
@@ -179,11 +184,11 @@ extern "C" void b27p6GetGain(uint8_t* self, int type, const uint8_t* setting, ui
     uint32_t offset = 0;
     if (iqMode <= 2) {
         using Threshold = void (*)(void*, int, uint32_t*, uint32_t*, uint32_t*, uint32_t*);
-        vslot<Threshold>(self, 0xf4)(self, iqMode, &threshold28, &threshold24, &threshold20, &threshold1c);
+        excalibur::asCamera(self)->onGetThresholdGainDb(iqMode, &threshold28, &threshold24, &threshold20, &threshold1c);
         reduced = threshold1c;
         offset = threshold20;
     }
-    const uint32_t cap = b27At<uint32_t>(entry, 0x2a0c);
+    const uint32_t cap = record->unk_4;
     if (cap < reduced) {
         reduced = cap;
     }
@@ -193,9 +198,9 @@ extern "C" void b27p6GetGain(uint8_t* self, int type, const uint8_t* setting, ui
     if (F(self)->usecase - 1 <= 1) {
         if (remaining > reduced + threshold28 + threshold24) {
             using Convert = uint32_t (*)(void*, uint32_t);
-            remaining -= vslot<Convert>(self, 0x104)(self, b27At<uint32_t>(entry, 0x2a1c));
-            remaining -= vslot<Convert>(self, 0x104)(self, b27At<uint32_t>(entry, 0x2a24));
-            remaining -= vslot<Convert>(self, 0x104)(self, b27At<uint32_t>(entry, 0x2a20));
+            remaining -= excalibur::asCamera(self)->convertRatioToDecibel(__builtin_bit_cast(float, record->unk_14));
+            remaining -= excalibur::asCamera(self)->convertRatioToDecibel(__builtin_bit_cast(float, record->unk_1c));
+            remaining -= excalibur::asCamera(self)->convertRatioToDecibel(__builtin_bit_cast(float, record->unk_18));
             const uint32_t sum = threshold28 + threshold1c + threshold24;
             if (remaining > sum) {
                 excess = static_cast<double>(remaining - sum);
@@ -204,7 +209,7 @@ extern "C" void b27p6GetGain(uint8_t* self, int type, const uint8_t* setting, ui
         }
     }
     using Ratio = float (*)(void*, double);
-    const float ratio = vslot<Ratio>(self, 0x100)(self, excess);
+    const float ratio = excalibur::asCamera(self)->convertDecibelToRatio(excess);
     *excessRatio = vget_lane_f32(vmax_f32(vdup_n_f32(ratio), vdup_n_f32(1.0f)), 0);
     uint32_t lower = 0;
     if (remaining >= threshold28) {
@@ -217,20 +222,21 @@ extern "C" void b27p6GetGain(uint8_t* self, int type, const uint8_t* setting, ui
             remaining -= knee;
         }
     }
-    *first = vslot<Ratio>(self, 0x100)(self, static_cast<double>(lower));
-    *second = vslot<Ratio>(self, 0x100)(self, static_cast<double>(remaining));
+    *first = excalibur::asCamera(self)->convertDecibelToRatio(static_cast<double>(lower));
+    *second = excalibur::asCamera(self)->convertDecibelToRatio(static_cast<double>(remaining));
     if (type <= 1 && report != 0) {
         const float scaledLower = static_cast<float>(lower) * 1.52587890625e-05f;
         const float scaledRemaining = static_cast<float>(remaining) * 1.52587890625e-05f;
-        vslot<void (*)(void*, int, float, float)>(self, 0xec)(self, type, scaledLower, scaledRemaining);
+        excalibur::asCamera(self)->onSetSensorGainDbForDebug(type, scaledLower, scaledRemaining);
     }
     const uint32_t zeros = b27p6Nlz(*gain);
     const uint32_t bits =
-        b27At<uint16_t>(static_cast<uint8_t*>(F(self)->deviceInfo), static_cast<uint32_t>(type) * 0x54 + 0x100);
+        b27At<uint16_t>(static_cast<uint8_t*>(F(self)->deviceInfo), static_cast<uint32_t>(type) * sizeof(excalibur_layout::CamDevInfoTypeFields) +
+                        offsetof(excalibur_layout::DbCamDevInfoItemFields, type) + offsetof(excalibur_layout::CamDevInfoTypeFields, unk_0));
     float actual = total;
     if (zeros < bits) {
         const uint32_t masked = (0xffff0000U >> zeros) & *gain;
-        actual = *reinterpret_cast<float*>(entry + 0x2a28) * static_cast<float>(masked);
+        actual = record->unk_20 * static_cast<float>(masked);
     }
     if (rescale != 0) {
         *second = *second * total / actual;

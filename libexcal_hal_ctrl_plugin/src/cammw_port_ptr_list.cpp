@@ -1,3 +1,5 @@
+#include "../include/excal_vtbl.h"
+
 extern "C" void* image_node_new(unsigned int) asm("_Znwj");
 extern "C" void image_node_delete(void*) asm("_ZdlPv");
 
@@ -72,7 +74,7 @@ void remove_node(ImageList* list, ImageNode* node) {
     if (node->previous) node->previous->next = node->next;
     if (node->next) node->next->previous = node->previous;
     --list->count;
-    reinterpret_cast<void (*)(ImageNode*)>(node->vtable[1])(node);
+    reinterpret_cast<excalibur::PalPtrListNode*>(node)->destroyDeleting_();
 }
 
 void remove_all(ImageList* list) {

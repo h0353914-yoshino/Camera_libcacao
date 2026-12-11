@@ -1,5 +1,8 @@
 // ReqCtrl::makeCapRequestResultInfo：由要求的設定與影格狀態整理結果資訊。
 #include "req_p3_objects.h"
+#include "req_ctrl_layout.h"
+#include "req_p3_views.h"
+using excalibur::rcf;
 
 namespace excalibur {
 
@@ -37,23 +40,23 @@ REQ_VT(vtCommonObjectTrackStatusItem, "_ZTVN9excalibur27CommonObjectTrackStatusI
 REQ_VT(vtTransCoordinationMetadata, "_ZTVN9excalibur25TransCoordinationMetadataE");
 
 struct SrInfoItem {
-    alignas(8) uint8_t b[0x310];
+    SrInfoItemView v;
     SrInfoItem() {
-        initObject(b, vtDBItemBase, vtCommonSrInfoItem);
-        PAL_MemSet(b + 0xa8, 0, 0x268);
-        at(b, 0x308) = 0xa838;
+        initObject(v.raw, vtDBItemBase, vtCommonSrInfoItem);
+        PAL_MemSet(v.sceneStatus, 0, sizeof(SrInfoItemView) - 0xa8);
+        v.unk_308 = 0xa838;
     }
-    ~SrInfoItem() { ObjectBase_dtor(b); }
+    ~SrInfoItem() { ObjectBase_dtor(v.raw); }
 };
 struct ObjectTrackStatusItem {
-    alignas(8) uint8_t b[0x250];
+    ObjectTrackStatusItemView v;
     ObjectTrackStatusItem() {
-        initObject(b, vtDBItemBase, vtCommonObjectTrackStatusItem);
-        PAL_MemSet(b + 0xa8, 0, 0x1a8);
-        at<uint8_t>(b, 0xe4) = 1;
-        at<uint8_t>(b, 0xd0) = 1;
+        initObject(v.raw, vtDBItemBase, vtCommonObjectTrackStatusItem);
+        PAL_MemSet(v.trackStatus, 0, sizeof(ObjectTrackStatusItemView) - 0xa8);
+        v.unk_e4 = 1;
+        v.unk_d0 = 1;
     }
-    ~ObjectTrackStatusItem() { ObjectBase_dtor(b); }
+    ~ObjectTrackStatusItem() { ObjectBase_dtor(v.raw); }
 };
 struct TransCoordinationMetadata {
     alignas(8) uint8_t b[0x204];
@@ -71,143 +74,146 @@ void ReqCtrl::makeCapRequestResultInfo(CaptureReq* req, ImageBuf* buf) {
     if (req != nullptr && buf != nullptr) {
         out = static_cast<uint8_t*>(PAL_MemAllocEx(0, 0x8460, REQ_SRC, 0x1df9, 0));
         if (out != nullptr) {
-            vcall<void>(req, 0x54, out);
+            req->getInfo(out);
         }
     }
-    if (out == nullptr || out[0] != 0) {
+    auto* O = reinterpret_cast<CaptureResultInfoView*>(out);
+    if (out == nullptr || O->valid != 0) {
         PAL_MemFreeEx(out, 0);
         return;
     }
 
     alignas(8) uint8_t s[0x6ef0];
-    vcall<void>(req, 0x40, static_cast<void*>(s));
+    auto* S = reinterpret_cast<BaseSettingFields*>(s);
+    req->getBaseSetting(static_cast<void*>(s));
     const uint8_t* frame = nullptr;
     {
         FrameStatus fs;
-        if (vcall<int>(buf, 0x84, &fs) >= 0) frame = vcall<const uint8_t*>(&fs, 0x2c);
+        if (excalibur::asImageBuf(buf)->getSharedData(excalibur::asSharedData(&fs)) >= 0) frame = excalibur::asSharedData(&fs)->getAddress();
     }
-    at(out, 4) = vcall<uint32_t>(buf, 0x44);
+    const auto* F = reinterpret_cast<const CaptureFrameStatusView*>(frame);
+    O->frameId = buf->getFrameId();
 
-    const Rect* crop = as<const Rect>(s + 4);
+    const Rect* crop = reinterpret_cast<const Rect*>(&S->zoom);
 
     // 鏡頭資訊
-    if (frame != nullptr && frame[0x1868] != 0 && frame[0xae8] != 0) {
-        const float distance = at(s, 0x198) != 0
-                                   ? ParamUtil::getFocusDistance(at(this, 0x424), at(frame, 0xaec))
-                                   : at<float>(s, 0x15a8);
-        InfoMaker::makeLensInfo(as<AfStatus>(frame + 0x1870), distance, as<LensInfo>(out + 0x37c));
-        const uint32_t count = at(s, 0x1a0);
-        at(out, 0x384) = count;
+    if (frame != nullptr && F->afGate != 0 && F->lensGate != 0) {
+        const float distance = S->lens.afMode != 0
+                                   ? ParamUtil::getFocusDistance(rcf(this)->cameraId, F->focusPosition)
+                                   : S->lens.focusDistance;
+        InfoMaker::makeLensInfo(&F->afStatus, distance, &O->lens);
+        const uint32_t count = S->lens.unk_8;
+        O->lens.regionCount = count;
         if (count != 0) {
             uint32_t i = 0;
             do {
-                InfoMaker::roundRegionInfo(crop, as<Region>(s + 0x1a4 + i * 0x14), as<Region>(out + 0x388 + i * 0x14));
-            } while (++i < at(out, 0x384));
+                InfoMaker::roundRegionInfo(crop, &S->lens.afRegion + i, &O->lens.afRegion + i);
+            } while (++i < O->lens.regionCount);
         }
     } else {
-        out[0x37c] = 0;
+        O->lens.valid = 0;
     }
 
-    if (frame != nullptr && frame[0x1a78] != 0) {
-        InfoMaker::makeFaceDetectionInfo(as<FaceDetectStatus>(frame + 0x1a80), as<FaceDetectionSettings>(s + 0x168),
-                                         as<FaceDetectionInfo>(out + 0x1c));
+    if (frame != nullptr && F->faceGate != 0) {
+        InfoMaker::makeFaceDetectionInfo(&F->faceStatus, &S->face,
+                                         &O->face);
     } else {
-        out[0x1c] = 0;
+        O->face.enabled = 0;
     }
 
     {
         SrInfoItem item;
-        storeGet(this, item.b, -1);
-        InfoMaker::makeSceneDetectionInfo(as<SceneDetectStatus>(item.b + 0xa8), as<SceneDetectionSettings>(s + 0x17c),
-                                          as<SceneDetectionInfo>(out + 0x348));
+        storeGet(this, item.v.raw, -1);
+        InfoMaker::makeSceneDetectionInfo(as<SceneDetectStatus>(item.v.sceneStatus), &S->scene,
+                                          &O->scene);
     }
     {
         CommonLcInfoItem item;
         storeGet(this, item.b, -1);
-        InfoMaker::makeTofMeasureInfo(as<TofData>(item.b + 0xe8), as<TofMeasureSettings>(s + 0x180),
-                                      as<TofSensorInfo>(out + 0x703c));
+        InfoMaker::makeTofMeasureInfo(as<TofData>(item.b + 0xe8), &S->tof,
+                                      &O->tof);
     }
     {
         ObjectTrackStatusItem status;
-        storeGet(this, status.b, -1);
+        storeGet(this, status.v.raw, -1);
         CommonObjectTrackSettingItem setting;
         storeGet(this, setting.b, -1);
-        InfoMaker::makeObjectTrackingInfo(as<ObjectTrackStatus>(status.b + 0xa8),
-                                          as<ObjectTrackingSettings>(s + 0x184), setting.b[0xa4],
-                                          as<ObjectTrackingInfo>(out + 0x358));
+        InfoMaker::makeObjectTrackingInfo(as<ObjectTrackStatus>(status.v.trackStatus),
+                                          &S->objectTrack, setting.b[0xa4],
+                                          &O->objectTrack);
     }
     {
         CommonAwbStatusItem item;
         storeGet(this, item.b, -1);
-        InfoMaker::makeRgbcirSensorInfo(as<AwbStatus>(item.b + 0xa8), as<RgbcirSensorInfo>(out + 0x8444));
+        InfoMaker::makeRgbcirSensorInfo(as<AwbStatus>(item.b + 0xa8), &O->rgbcir);
     }
 
     {
         Rect rect;
-        if (at<uint8_t>(at<void*>(this, 0x13550), 0xf8db) != 0) {
-            __builtin_memcpy(&rect, s + 4, sizeof(rect));
+        if (at<uint8_t>(rcf(this)->sensorInfo, 0xf8db) != 0) {
+            __builtin_memcpy(&rect, &S->zoom, sizeof(rect));
         } else {
             TransCoordinationMetadata metadata;
-            vcall<void>(buf, 0x78, static_cast<void*>(metadata.b));
-            const Rect area = vcall<Rect>(buf, 0x34);
+            buf->getMetadata(static_cast<void*>(metadata.b));
+            const Rect area = buf->getImageRect();
             TcUtil::convertRectToActiveArraySize(as<TransCoordinationData>(metadata.b + 0xa4), area, &rect);
         }
-        InfoMaker::makeScalerInfo(&rect, as<ScalerInfo>(out + 8));
+        InfoMaker::makeScalerInfo(&rect, &O->scaler);
     }
 
     // 曝光資訊
-    if (frame != nullptr && frame[0x1820] != 0) {
-        InfoMaker::makeFlickerDetectionInfo(as<AeStatus>(frame + 0x1828), as<FlickerDetectionInfo>(out + 0x374));
-        if (frame[0xb78] != 0 && frame[0x6dc] != 0 && frame[0x180] != 0) {
-            InfoMaker::makeExposureInfo(as<AeStatus>(frame + 0x1828), as<FlashLighting>(frame + 0xb80),
-                                        as<ExposureFrameStatus>(frame + 0x6dc), at(frame, 0x1e8),
-                                        as<ExposureInfo>(out + 0x1798));
-            if (at(s, 0x15b0) == 0) {
+    if (frame != nullptr && F->flickerGate != 0) {
+        InfoMaker::makeFlickerDetectionInfo(&F->aeStatus, &O->flicker);
+        if (F->exposureFlashGate != 0 && F->exposureFrame.valid != 0 && F->exposureGate != 0) {
+            InfoMaker::makeExposureInfo(&F->aeStatus, &F->flashLighting,
+                                        &F->exposureFrame, F->exposureParam,
+                                        &O->exposure);
+            if (S->exposure.aeMode == 0) {
                 const unsigned long long limit = at<unsigned long long>(s, 0x2a10);
-                if (limit < at<unsigned long long>(out, 0x2bb0)) at<unsigned long long>(out, 0x2bb0) = limit;
-                if (at(out, 0x2bc0) > at(s, 0x2a20)) at(out, 0x2bc0) = at(s, 0x2a20);
+                if (limit < O->exposure.frameExposureTimeNs) O->exposure.frameExposureTimeNs = limit;
+                if (O->exposure.unk_1428 > S->exposure.unk_1470) O->exposure.unk_1428 = S->exposure.unk_1470;
             }
-            const uint32_t count = at(s, 0x15c4);
-            at(out, 0x17a4) = count;
+            const uint32_t count = S->exposure.unk_14;
+            O->exposure.regionCount = count;
             if (count != 0) {
                 uint32_t i = 0;
                 do {
-                    InfoMaker::roundRegionInfo(crop, as<Region>(s + 0x15c8 + i * 0x14),
-                                               as<Region>(out + 0x17a8 + i * 0x14));
-                } while (++i < at(out, 0x17a4));
+                    InfoMaker::roundRegionInfo(crop, &S->exposure.aeRegion + i,
+                                               &O->exposure.aeRegion + i);
+                } while (++i < O->exposure.regionCount);
             }
-            at(out, 0x2bc4) = at(s, 0x15b0) == 0 ? at(s, 0x2a24) : at(at<void*>(this, 0x13550), 0x15c);
+            O->exposure.unk_142c = S->exposure.aeMode == 0 ? at(s, 0x2a24) : at(rcf(this)->sensorInfo, 0x15c);
         } else {
-            out[0x1798] = 0;
+            O->exposure.valid = 0;
         }
     } else {
-        out[0x1798] = 0;
-        out[0x374] = 0;
+        O->exposure.valid = 0;
+        O->flicker.valid = 0;
     }
 
     // 色彩資訊
-    if (frame != nullptr && frame[0x19c0] != 0) {
-        InfoMaker::makeColorInfo(as<AwbStatus>(frame + 0x19c8), as<ColorInfo>(out + 0x2bc8));
-        const uint32_t count = at(s, 0x2a30);
-        at(out, 0x2bd0) = count;
+    if (frame != nullptr && F->awbGate != 0) {
+        InfoMaker::makeColorInfo(&F->awbStatus, &O->color);
+        const uint32_t count = S->color.unk_8;
+        O->color.regionCount = count;
         if (count != 0) {
             uint32_t i = 0;
             do {
-                InfoMaker::roundRegionInfo(crop, as<Region>(s + 0x2a34 + i * 0x14), as<Region>(out + 0x2bd4 + i * 0x14));
-            } while (++i < at(out, 0x2bd0));
+                InfoMaker::roundRegionInfo(crop, &S->color.awbRegion + i, &O->color.awbRegion + i);
+            } while (++i < O->color.regionCount);
         }
     } else {
-        out[0x2bc8] = 0;
+        O->color.valid = 0;
     }
 
-    if (frame != nullptr && frame[0xb98] != 0) {
-        InfoMaker::makeIqInfo(as<ToneMap>(s + 0x3ec0), s[0x6ec4], as<IqInfo>(out + 0x402c));
+    if (frame != nullptr && F->iqGate != 0) {
+        InfoMaker::makeIqInfo(reinterpret_cast<ToneMap*>(&S->iq.toneMapMode), S->iq.unk_3028, &O->iq);
     } else {
-        out[0x402c] = 0;
+        O->iq.valid = 0;
     }
 
-    out[0] = 1;
-    vcall<void>(req, 0x50, out);
+    O->valid = 1;
+    req->setInfo(out);
     PAL_MemFreeEx(out, 0);
 }
 

@@ -3,6 +3,8 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_param_a.h"
 
 extern "C" {
 float cammwGetWeightOffset(void* self, uint32_t w, uint32_t h, uint32_t type)
@@ -20,11 +22,17 @@ inline excalibur_layout::CammwCameraBayerBaseFields* F(void* p) {
     return static_cast<excalibur_layout::CammwCameraBayerBaseFields*>(p);
 }
 
+// ispParamData.weightTable[type] 內的位移（ip = self + type*0x280 + useCase*0x28 為執行期基底，因此以位移讀取）。
+using Fields = excalibur_layout::CammwCameraBayerBaseFields;
+constexpr int32_t kMultiplier = offsetof(Fields, ispParamData.weightTable[0].multiplier);  // 0xceec
+constexpr int32_t kGain = offsetof(Fields, ispParamData.weightTable[0].gain);              // 0xd02c
+static_assert(kMultiplier == 0xceec && kGain == 0xd02c);
+
 }  // namespace
 
 // ---- CammwCameraBayerBase::getWeightOffset(w, h, type)（0x33924）----
 // 面積 = w * h；依 (面積, 表 A*B) 找出 i（0..9），再依 self+0x2cb8 與 self+0x2de8 的比例，
-// 在 self+0xcec4 的門檻表中做分段線性內插，最後乘上 ip+0xceec+4*i。
+// 在 weightThreshold（self+0xcec4）中做分段線性內插 weightTable[type].gain，最後乘上 weightTable[type].multiplier[useCase][i]。
 extern "C" float cammwGetWeightOffset(void* self, uint32_t w, uint32_t h, uint32_t type) {
 #pragma clang fp contract(off)
     const uint32_t area = w * h;
@@ -54,7 +62,7 @@ extern "C" float cammwGetWeightOffset(void* self, uint32_t w, uint32_t h, uint32
         s0 = 1.0f;
     } else {
         void* p = reinterpret_cast<void*>(static_cast<uintptr_t>(F(self)->deviceInfo));
-        s0 = static_cast<float>(at<uint32_t>(p, 0xd0)) / static_cast<float>(d);
+        s0 = static_cast<float>(excalibur_layout::asCamDevInfo(p)->activeArrayWidth) / static_cast<float>(d);
     }
 
     const uint32_t idx = F(self)->iqCondition.useCase;
@@ -62,22 +70,22 @@ extern "C" float cammwGetWeightOffset(void* self, uint32_t w, uint32_t h, uint32
 
     float s2;
     if (s0 < F(self)->ispParamData.weightThreshold[0]) {
-        s2 = at<float>(ip, 0xd02c);
+        s2 = at<float>(ip, kGain);  // gain[useCase][0]
     } else {
-        s2 = at<float>(ip, 0xd050);
+        s2 = at<float>(ip, kGain + 4 * 9);  // gain[useCase][9]
         for (int32_t k = 0; k < 9; ++k) {
-            const float tk1 = at<float>(self, 0xcec4 + 4 * (k + 1));
+            const float tk1 = F(self)->ispParamData.weightThreshold[k + 1];
             if (s0 < tk1) {
-                const float tk = at<float>(self, 0xcec4 + 4 * k);
+                const float tk = at<float>(self, offsetof(Fields, ispParamData.weightThreshold) + 4 * k);  // weightThreshold[k]（下標寫法會改變機器碼）
                 const float diff = tk1 - tk;
-                const float gk = at<float>(ip, 0xd030 + 4 * k);
+                const float gk = at<float>(ip, kGain + 4 + 4 * k);  // gain[useCase][k + 1]
                 if (!(diff > 0.0f)) {
                     s2 = gk;
                 } else {
                     const float ratio = (s0 - tk) / diff;
                     const double om = 1.0 - static_cast<double>(ratio);
                     const float tg = ratio * gk;
-                    const float gkm1 = at<float>(ip, 0xd030 + 4 * k - 4);
+                    const float gkm1 = at<float>(ip, kGain + 4 + 4 * k - 4);  // gain[useCase][k]
                     double d18 = static_cast<double>(tg);
                     d18 = d18 + om * static_cast<double>(gkm1);
                     s2 = static_cast<float>(d18);
@@ -87,6 +95,6 @@ extern "C" float cammwGetWeightOffset(void* self, uint32_t w, uint32_t h, uint32
         }
     }
 
-    const float mult = at<float>(ip, static_cast<int32_t>(0xceec + 4 * i));
+    const float mult = at<float>(ip, static_cast<int32_t>(kMultiplier + 4 * i));  // multiplier[useCase][i]
     return s2 * mult;
 }

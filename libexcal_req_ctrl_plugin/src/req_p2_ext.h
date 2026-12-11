@@ -12,32 +12,10 @@ IMPORT void MetadataBase_ctor(void*) SYM("_ZN9excalibur12MetadataBaseC2Ev");
 IMPORT void MetadataBase_dtor(void*) SYM("_ZN9excalibur12MetadataBaseD2Ev");
 IMPORT void FrameStatus_ctor(void*) SYM("_ZN9excalibur11FrameStatusC1Ev");
 IMPORT void FrameStatus_dtor(void*) SYM("_ZN9excalibur11FrameStatusD1Ev");
-IMPORT void CompOutPort_resetSharedPort(void*) SYM("_ZN9excalibur11CompOutPort15resetSharedPortEv");
-IMPORT void CompPortBase_clearAllTraceBufs(void*) SYM("_ZN9excalibur12CompPortBase17clearAllTraceBufsEv");
-IMPORT void* System_getDebugMgr(uint32_t) SYM("_ZN9excalibur6System11getDebugMgrEj");
-IMPORT int32_t System_isDDSEnabled(uint32_t) SYM("_ZN9excalibur6System12isDDSEnabledEj");
-IMPORT int32_t System_updateCamDevInfo(uint32_t, int) SYM("_ZN9excalibur6System16updateCamDevInfoEjNS_13OperationModeE");
 IMPORT int32_t CompBase_notifyEvent(void*, void*) SYM("_ZN9excalibur8CompBase11notifyEventEPNS_11CompEvtBaseE");
 IMPORT int32_t CompBase_sendCommand(void*, void*) SYM("_ZN9excalibur8CompBase11sendCommandEPNS_11CompCmdBaseE");
-IMPORT int32_t CompBase_stop(void*) SYM("_ZN9excalibur8CompBase4stopEv");
-IMPORT int32_t CompBase_start(void*, uint8_t) SYM("_ZN9excalibur8CompBase5startEh");
 IMPORT void* CompBase_getPort(void*, uint32_t) SYM("_ZN9excalibur8CompBase7getPortEj");
-IMPORT int32_t CompBase_openPort(void*, uint32_t, void*) SYM("_ZN9excalibur8CompBase8openPortEjPN9excal_pal5ArrayIPNS_8ImageBufEEE");
-IMPORT int32_t CompBase_closePort(void*, uint32_t) SYM("_ZN9excalibur8CompBase9closePortEj");
-IMPORT int32_t CompBase_getConfig(void*, void*) SYM("_ZN9excalibur8CompBase9getConfigEPNS_14CompConfigBaseE");
 IMPORT int32_t CompBase_setConfig(void*, void*) SYM("_ZN9excalibur8CompBase9setConfigEPNS_14CompConfigBaseE");
-IMPORT int32_t DebugMgr_isRawEnabled(void*) SYM("_ZN9excalibur8DebugMgr12isRawEnabledEv");
-IMPORT int32_t DebugMgr_getRawCameraType(void*) SYM("_ZN9excalibur8DebugMgr16getRawCameraTypeEv");
-IMPORT int32_t TypeUtil_VideoHdrMode(uint32_t) SYM("_ZN9excalibur8TypeUtil7convertENS_12VideoHdrModeE");
-IMPORT int32_t TypeUtil_RecordingHint(uint32_t) SYM("_ZN9excalibur8TypeUtil7convertENS_13RecordingHintE");
-IMPORT int32_t TypeUtil_VideoStabMode(uint32_t) SYM("_ZN9excalibur8TypeUtil7convertENS_13VideoStabModeE");
-IMPORT int32_t TypeUtil_PowerSave(uint32_t) SYM("_ZN9excalibur8TypeUtil7convertENS_9PowerSaveE");
-IMPORT int32_t TypeUtil_VideoMode(uint32_t) SYM("_ZN9excalibur8TypeUtil7convertENS_9VideoModeE");
-IMPORT int32_t TypeUtil_VideoStab(uint32_t) SYM("_ZN9excalibur8TypeUtil7convertENS_9VideoStabE");
-IMPORT int32_t ParamUtil_getStreamingInfo(uint32_t, void*, int64_t) SYM("_ZN9excalibur9ParamUtil16getStreamingInfoEjPNS_13StreamingInfoEx");
-IMPORT int32_t ParamUtil_getStreamingInfoWithoutDB(uint32_t, const void*, const void*, const void*, const void*, const void*,
-                                                   const void*, const void*, void*)
-    SYM("_ZN9excalibur9ParamUtil25getStreamingInfoWithoutDBEjPKNS_17BaseStreamSettingEPKNS_16StreamingSettingEPKNS_9AeSettingEPKNS_10CamDevInfoEPKNS_19ImageQualitySettingEPKNS_6EcInfoEPKNS_11ZoomSettingEPNS_13StreamingInfoE");
 
 // ── 其他分份的 ReqCtrl 函式 ──
 IMPORT int32_t ReqCtrl_requestSync(void*, int, int) SYM("_ZN9excalibur7ReqCtrl11requestSyncENS0_6SyncIdENS0_10SyncCompIdE");

@@ -1,6 +1,8 @@
 // ReqCtrl 的 FSM 事件函式：makeFsmEvtRequestCmd、makeFsmEvtPendingRequest、makeFsmEvtPendingRequestOnPreparing。
 // 狀態於 +0x4ee0（0..3）；每個狀態的資料區段大小 0x74（起於 +0x4ee4 為目前請求，+0x4eec 為 4 筆、每筆 0x1c）。
 #include "req_h2_common.h"
+#include "req_ctrl_layout.h"
+using excalibur::rcf;
 
 namespace {
 struct H2SyncBaseCap;
@@ -34,19 +36,20 @@ extern "C" {
 // makeFsmEvtRequestCmd(MsgBase*)
 __attribute__((visibility("default"))) int32_t ReqCtrl_makeFsmEvtRequestCmd(void* self, void* msg)
     __asm__("_ZN9excalibur7ReqCtrl20makeFsmEvtRequestCmdEPNS_7MsgBaseE");
-int32_t ReqCtrl_makeFsmEvtRequestCmd(void* self, void* msg) {
+__attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::makeFsmEvtRequestCmd(excalibur::MsgBase* msg) {
+    void* self = this;
     void* req = at<void*>(msg, 0xb0);
     if (req == nullptr) return -1;
     const bool found =
-        req_h2::lockListGet<H2SyncBaseCap>(ptr(self, 0x5294), 0, ReqCtrl_matchSyncBaseCapture, req) != nullptr ||
-        req_h2::lockListGet<H2SyncPostCap>(ptr(self, 0x5334), 0, ReqCtrl_matchSyncPostCapture, req) != nullptr ||
-        req_h2::lockListGet<H2ReqBase>(ptr(self, 0x515c), 0, ReqCtrl_matchRequest, req) != nullptr ||
-        req_h2::lockListGet<H2ReqBase>(ptr(self, 0x51f8), 0, ReqCtrl_matchRequest, req) != nullptr;
+        req_h2::lockListGet<H2SyncBaseCap>(&rcf(self)->baseCapList, 0, ReqCtrl_matchSyncBaseCapture, req) != nullptr ||
+        req_h2::lockListGet<H2SyncPostCap>(&rcf(self)->postCapList, 0, ReqCtrl_matchSyncPostCapture, req) != nullptr ||
+        req_h2::lockListGet<H2ReqBase>(&rcf(self)->pendingReqList, 0, ReqCtrl_matchRequest, req) != nullptr ||
+        req_h2::lockListGet<H2ReqBase>(&rcf(self)->reqPtrList, 0, ReqCtrl_matchRequest, req) != nullptr;
     if (!found) return -1;
 
-    const int32_t st = at<int32_t>(self, 0x4ee0);
+    const int32_t st = rcf(self)->mExecSyncId;
     if (st <= 3 && curReq(self, st) == req) return -1;
-    if (excalibur::vcall<uint32_t>(req, 0x20) > 2) return -1;
+    if (excalibur::asReq(req)->getType() > 2) return -1;
     if (ReqCtrl_execRequest(self) < 0) return -1;
     return 2;
 }
@@ -54,14 +57,15 @@ int32_t ReqCtrl_makeFsmEvtRequestCmd(void* self, void* msg) {
 // makeFsmEvtPendingRequest(MsgBase*)
 __attribute__((visibility("default"))) int32_t ReqCtrl_makeFsmEvtPendingRequest(void* self, void* msg)
     __asm__("_ZN9excalibur7ReqCtrl24makeFsmEvtPendingRequestEPNS_7MsgBaseE");
-int32_t ReqCtrl_makeFsmEvtPendingRequest(void* self, void* msg) {
+__attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::makeFsmEvtPendingRequest(excalibur::MsgBase* msg) {
+    void* self = this;
     (void)msg;
     int32_t result = -1;
-    const uint32_t st = at<uint32_t>(self, 0x4ee0);
+    const uint32_t st = rcf(self)->mExecSyncIdU;
     if (st <= 3) {
         void* cur = curReq(self, static_cast<int32_t>(st));
         if (cur != nullptr) {
-            const uint32_t ret = excalibur::vcall<uint32_t>(cur, 0x20);
+            const uint32_t ret = excalibur::asReq(cur)->getType();
             const uint32_t idx = ret < 3 ? ret : 4;
             const uint32_t base = idx * 0x74 + 0x4eec;
             bool hit = false;
@@ -78,7 +82,7 @@ int32_t ReqCtrl_makeFsmEvtPendingRequest(void* self, void* msg) {
             } else {
                 int32_t type = 4;
                 if (ReqCtrl_isForceStopNeeded(self, &type) != 0) {
-                    ReqCtrl_forceStopSync(self, at<int32_t>(self, 0x4ee0), 2);
+                    ReqCtrl_forceStopSync(self, rcf(self)->mExecSyncId, 2);
                 }
             }
         }

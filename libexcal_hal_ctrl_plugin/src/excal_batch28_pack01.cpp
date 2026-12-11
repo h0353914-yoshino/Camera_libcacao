@@ -3,6 +3,9 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_param_a.h"
+#include "../include/excal_vtbl.h"
 
 extern "C" void PAL_LogPrint(const char*, int, int, int, const char*, ...);
 
@@ -19,7 +22,7 @@ inline T vslot(void* object, uint32_t offset) {
 }
 
 inline void* loggerOf(void* self) {
-    return vslot<void* (*)(void*)>(self, 0x1c)(self);
+    return excalibur::asObject(self)->getLogger();
 }
 
 void logLightSourceNotFound(void* self, uint32_t source) {
@@ -29,15 +32,15 @@ void logLightSourceNotFound(void* self, uint32_t source) {
         return;
     }
     void* enabled = loggerOf(self);
-    if (vslot<int (*)(void*, uint32_t, uint32_t)>(enabled, 8)(enabled, 1, 0) == 0) {
+    if (excalibur::asLogger(enabled)->isLogEnabled(1, 0) == 0) {
         return;
     }
     void* first = loggerOf(self);
-    void* a = vslot<void* (*)(void*, uint32_t)>(first, 0x14)(first, 0);
+    const char* a = excalibur::asLogger(first)->getModuleName(0);
     void* second = loggerOf(self);
-    void* b = vslot<void* (*)(void*)>(second, 0xc)(second);
+    const char* b = excalibur::asLogger(second)->getLogName();
     void* third = loggerOf(self);
-    const uint32_t c = vslot<uint32_t (*)(void*)>(third, 0x10)(third);
+    const uint32_t c = excalibur::asLogger(third)->getInstanceId();
     PAL_LogPrint(kFile, 0x16c, 0x200, 1, "[%-4.4s] [%-15.15s %03u] Not Found Light Src %d", a, b, c, source);
 }
 
@@ -105,31 +108,37 @@ extern "C" float bayerBaseGetSuppressLevel(uint32_t enable, uint32_t value, cons
     return static_cast<float>(fpMaxNumZero(r));
 }
 
+constexpr uint32_t kChannelStride = sizeof(excalibur_layout::LscBaseSetFields::channel[0]) / sizeof(float);
+
 // ---- CammwCameraBayerBase::getLscBaseData(LscBaseData*)（0x33540）----
 // LscBaseData：+0 欄數、+4 列數；+0x758 起 3 組、每組 0x750 bytes（4 個通道各 0x75 個 float）；+0x1d48 旗標。
-extern "C" int bayerBaseGetLscBaseData(void* self, void* out)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase14getLscBaseDataEPNS_11LscBaseDataE");
-extern "C" int bayerBaseGetLscBaseData(void* self, void* out) {
+int excalibur::CammwCameraBayerBase::getLscBaseData(LscBaseData* outArg) {
+    void* self = this;
+    (void)self;
+    void* out = (void*)outArg;
+    excalibur_layout::LscBaseDataFields* const lsc = excalibur_layout::asLscBaseData(outArg);
     if (out == nullptr) {
         return -0x67;
     }
-    at<int32_t>(out, 0) = *reinterpret_cast<const int8_t*>(F(self)->deviceInfo + 0xa15);
-    at<int32_t>(out, 4) = *reinterpret_cast<const int8_t*>(F(self)->deviceInfo + 0xa16);
-    uint8_t* table = static_cast<uint8_t*>(out) + 0x758;
+    lsc->columns = *reinterpret_cast<const int8_t*>(F(self)->deviceInfo + 0xa15);
+    lsc->rows = *reinterpret_cast<const int8_t*>(F(self)->deviceInfo + 0xa16);
+    excalibur_layout::LscBaseSetFields* table = &lsc->set[1];
     if (*reinterpret_cast<const uint32_t*>(F(self)->deviceInfo + 0xfc) == 1) {
-        for (uint32_t set = 1; set != 4; ++set, table += 0x750) {
-            for (uint32_t row = 0; row < at<uint32_t>(out, 4); ++row) {
-                const uint32_t columns = at<uint32_t>(out, 0);
+        for (uint32_t set = 1; set != 4; ++set, ++table) {
+            for (uint32_t row = 0; row < static_cast<uint32_t>(lsc->rows); ++row) {
+                const uint32_t columns = static_cast<uint32_t>(lsc->columns);
                 if (columns == 0) {
                     continue;
                 }
                 uint32_t column = 0;
                 do {
                     for (uint32_t channel = 0; channel != 4; ++channel) {
-                        at<float>(table, channel * 0x1d4 + (row * at<uint32_t>(out, 0) + column) * 4) = 1.0f;
+                        // 通道步幅以位元組運算：陣列下標寫法會改變位址運算而 DIFF。
+                        *reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(table->channel) + channel * sizeof(table->channel[0]) +
+                                                  (row * static_cast<uint32_t>(lsc->columns) + column) * 4) = 1.0f;
                     }
                     ++column;
-                } while (column < at<uint32_t>(out, 0));
+                } while (column < static_cast<uint32_t>(lsc->columns));
             }
         }
     } else {
@@ -137,7 +146,7 @@ extern "C" int bayerBaseGetLscBaseData(void* self, void* out) {
         const uint8_t* greenRed = nullptr;
         const uint8_t* blue = nullptr;
         const uint8_t* greenBlue = nullptr;
-        for (uint32_t set = 1; set != 4; ++set, table += 0x750) {
+        for (uint32_t set = 1; set != 4; ++set, ++table) {
             switch (set & 0x7fffffff) {
                 case 1: {
                     const uint32_t chromatix = F(self)->deviceInfo;
@@ -172,20 +181,20 @@ extern "C" int bayerBaseGetLscBaseData(void* self, void* out) {
             float greenBlueMax = 0.0f;
             float blueMax = 0.0f;
             if (red != nullptr && greenRed != nullptr && blue != nullptr && greenBlue != nullptr) {
-                for (uint32_t row = 0; row < at<uint32_t>(out, 4); ++row) {
-                    const uint32_t columns = at<uint32_t>(out, 0);
+                for (uint32_t row = 0; row < static_cast<uint32_t>(lsc->rows); ++row) {
+                    const uint32_t columns = static_cast<uint32_t>(lsc->columns);
                     if (columns == 0) {
                         continue;
                     }
                     uint32_t column = 0;
                     do {
                         // 欄數每次重讀（原廠於寫入後重新載入）。
-                        const uint32_t index = column + row * at<uint32_t>(out, 0);
-                        uint8_t* cell = table + index * 4;
+                        const uint32_t index = column + row * static_cast<uint32_t>(lsc->columns);
+                        float* const cell = &table->channel[0][index];  // 其他通道為 cell[通道 * kChannelStride]
                         const float r = static_cast<float>(red[index]) * (1.0f / 128.0f);
-                        at<float>(cell, 0) = r;
+                        cell[0] = r;
                         const float b = static_cast<float>(blue[index]) * (1.0f / 128.0f);
-                        at<float>(cell, 0x57c) = b;
+                        cell[kChannelStride * 3] = b;
                         const uint8_t raw = greenBlue[index];
                         float gb = static_cast<float>(raw) * (1.0f / 128.0f);
                         const float gr = static_cast<float>(greenRed[index]) * (1.0f / 128.0f);
@@ -199,17 +208,17 @@ extern "C" int bayerBaseGetLscBaseData(void* self, void* out) {
                         float first = gr * gb;
                         first = (first + first) / sum;
                         const float second = (gr + gr) / sum;
-                        at<float>(cell, 0x3a8) = first;
-                        at<float>(cell, 0x1d4) = second;
+                        cell[kChannelStride * 2] = first;
+                        cell[kChannelStride] = second;
                         redMax = r > redMax ? r : redMax;
                         blueMax = b > blueMax ? b : blueMax;
                         greenBlueMax = first > greenBlueMax ? first : greenBlueMax;
                         greenRedMax = second > greenRedMax ? second : greenRedMax;
                         ++column;
-                    } while (column < at<uint32_t>(out, 0));
+                    } while (column < static_cast<uint32_t>(lsc->columns));
                 }
             }
-            if (at<uint32_t>(out, 0) * at<uint32_t>(out, 4) != 0) {
+            if (static_cast<uint32_t>(lsc->columns) * static_cast<uint32_t>(lsc->rows) != 0) {
                 if (blueMax == 0.0f) {
                     blueMax = 1.0f;
                 }
@@ -224,7 +233,7 @@ extern "C" int bayerBaseGetLscBaseData(void* self, void* out) {
                 }
                 uint32_t i = 0;
                 do {
-                    uint8_t* cell = table + i * 4;
+                    uint8_t* cell = reinterpret_cast<uint8_t*>(table) + i * 4;
                     const float r = at<float>(cell, 0) / redMax;
                     const float gr = at<float>(cell, 0x1d4) / greenRedMax;
                     const float gb = at<float>(cell, 0x3a8) / greenBlueMax;
@@ -233,7 +242,7 @@ extern "C" int bayerBaseGetLscBaseData(void* self, void* out) {
                     at<float>(cell, 0x3a8) = gb;
                     at<float>(cell, 0x57c) = at<float>(cell, 0x57c) / blueMax;
                     ++i;
-                } while (i < at<uint32_t>(out, 0) * at<uint32_t>(out, 4));
+                } while (i < static_cast<uint32_t>(lsc->columns) * static_cast<uint32_t>(lsc->rows));
             }
         }
     }
@@ -245,6 +254,6 @@ extern "C" int bayerBaseGetLscBaseData(void* self, void* out) {
             flag = 1;
         }
     }
-    at<uint8_t>(out, 0x1d48) = flag;
+    lsc->flag = flag;
     return 0;
 }

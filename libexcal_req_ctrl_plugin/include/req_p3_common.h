@@ -3,6 +3,8 @@
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
+#include "req_ctrl_vtbl.h"
+#include "req_ctrl_settings.h"
 
 enum PAL_Err_t : int32_t {};
 
@@ -18,8 +20,6 @@ void PAL_LogPrint(const char* file, uint32_t line, uint32_t group, uint32_t leve
 #define REQ_HELPER __attribute__((always_inline)) inline
 
 namespace excalibur {
-struct ImageSize { uint32_t w, h; };
-struct Rect { uint32_t v[4]; };
 }
 
 namespace excal_pal {
@@ -37,8 +37,6 @@ template <typename T> struct __attribute__((visibility("hidden"))) PtrLockList {
 
 namespace excalibur {
 
-class ImageBuf;
-class ILogger;
 struct StreamingInfo;
 struct CompInfo;
 class CompConfigBase;
@@ -55,11 +53,8 @@ struct ScalerInfo; struct AeStatus; struct FlickerDetectionInfo; struct FlashLig
 struct ExposureInfo; struct ColorInfo; struct ToneMap; struct IqInfo; struct TransCoordinationData;
 class ReqCtrlProgressEvt { public: enum ProgressType : int {}; };
 
-class ReqBase { public: struct BaseSetting; };
-class CaptureReq;
-class AutoLockReq;
 
-class ReqCtrl {
+class ReqCtrl : public CtrlBase {
 public:
     enum SyncId : int {};
     enum SyncCompId : int {};
@@ -134,12 +129,6 @@ template <typename T = uint32_t> REQ_HELPER const T& at(const void* p, uint32_t 
 REQ_HELPER uint8_t* ptr(const void* p, uint32_t off) {
     return const_cast<uint8_t*>(reinterpret_cast<const uint8_t*>(p)) + off;
 }
-// 虛擬呼叫：off 是 vtable 內的位元組偏移
-template <typename R = int32_t, typename... A> REQ_HELPER R vcall(const void* obj, uint32_t off, A... args) {
-    using F = R (*)(void*, A...);
-    void* o = const_cast<void*>(obj);
-    return (*reinterpret_cast<F**>(o))[off / 4](o, args...);
-}
 
 }  // namespace excalibur
 
@@ -149,12 +138,12 @@ template <typename R = int32_t, typename... A> REQ_HELPER R vcall(const void* ob
 // 原廠 log 巨集：有 logger 時先查是否啟用並加上前綴。group 在 logger 路徑固定 0x200。
 #define REQ_LOG_(self, nogroup, level, line, fmt, ...)                                                          \
     do {                                                                                                        \
-        if (vcall<void*>(self, 0x1c) == nullptr) {                                                              \
+        if (::excalibur::asObject(self)->getLogger() == nullptr) {                                              \
             PAL_LogPrint(REQ_SRC, line, nogroup, level, fmt, ##__VA_ARGS__);                                    \
-        } else if (vcall<int>(vcall<void*>(self, 0x1c), 0x8, static_cast<uint32_t>(level), 0u) != 0) {           \
-            const uint32_t t0_ = vcall<uint32_t>(vcall<void*>(self, 0x1c), 0x14, 0u);                           \
-            const uint32_t t1_ = vcall<uint32_t>(vcall<void*>(self, 0x1c), 0xc);                                \
-            const uint32_t t2_ = vcall<uint32_t>(vcall<void*>(self, 0x1c), 0x10);                               \
+        } else if (::excalibur::asObject(self)->getLogger()->isLogEnabled(static_cast<uint32_t>(level), 0u) != 0) { \
+            const uint32_t t0_ = reinterpret_cast<uint32_t>(::excalibur::asObject(self)->getLogger()->getModuleName(0u)); \
+            const uint32_t t1_ = reinterpret_cast<uint32_t>(::excalibur::asObject(self)->getLogger()->getLogName());     \
+            const uint32_t t2_ = ::excalibur::asObject(self)->getLogger()->getInstanceId();                      \
             PAL_LogPrint(REQ_SRC, line, 0x200, level, "[%-4.4s] [%-15.15s %03u] " fmt, t0_, t1_, t2_,           \
                          ##__VA_ARGS__);                                                                        \
         }                                                                                                       \

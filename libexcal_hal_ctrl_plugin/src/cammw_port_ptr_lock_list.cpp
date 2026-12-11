@@ -1,3 +1,5 @@
+#include "../include/excal_vtbl.h"
+
 struct ImageNode {
     void** vtable;
     void* image;
@@ -34,7 +36,7 @@ static void locked_remove_all(LockedImageList* list) {
     alignas(4) unsigned char lock[8];
     auto_lock_ctor(lock, list->mutex);
     while (list->list.root) {
-        reinterpret_cast<void (*)(LockedImageList*, ImageNode*)>(list->vtable[2])(list, list->list.root);
+        reinterpret_cast<excalibur::PalPtrLockList*>(list)->removeNode(list->list.root);
     }
     auto_lock_dtor(lock);
 }
@@ -142,8 +144,8 @@ static int get_nodes(LockedImageList* list, int position, bool (*predicate)(void
     unsigned int count = list->list.count;
     if (!maximum) maximum = count;
     if (!output) return -103;
-    reinterpret_cast<void (*)(NodeArray*)>(output->vtable[3])(output);
-    int result = reinterpret_cast<int (*)(NodeArray*, unsigned int)>(output->vtable[2])(output, maximum);
+    reinterpret_cast<excalibur::PalArray*>(output)->free();
+    int result = reinterpret_cast<excalibur::PalArray*>(output)->alloc(maximum);
     if (result < 0) return result;
     if (!count) return 0;
     ImageNode* node = position == 0 ? list->list.root : list->list.tail;
@@ -169,8 +171,8 @@ int locked_pop_many(LockedImageList* list, int position, bool (*predicate)(void*
         int found = get_nodes(list, position, predicate, context, maximum, &nodes);
         result = found;
         if (found > 0) {
-            reinterpret_cast<void (*)(ImageArray*)>(output->vtable[3])(output);
-            result = reinterpret_cast<int (*)(ImageArray*, unsigned int)>(output->vtable[2])(output, found);
+            reinterpret_cast<excalibur::PalArray*>(output)->free();
+            result = reinterpret_cast<excalibur::PalArray*>(output)->alloc(found);
             if (result >= 0) {
                 for (int i = 0; i < found; ++i) {
                     ImageNode* node = nodes.items[i];

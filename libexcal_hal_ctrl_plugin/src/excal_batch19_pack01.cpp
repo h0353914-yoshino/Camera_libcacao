@@ -2,6 +2,7 @@
 // 寫法同 excal_batch16_pack01.cpp：extern "C" + __asm__ 指定原廠 mangled 名稱，以位元組偏移直接存取。
 // 回傳為 24 位元組結構（sret 於 r0）；結構欄位以位元組偏移寫入。
 #include <stdint.h>
+#include "../include/excal_classes.h"
 
 namespace {
 

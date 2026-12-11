@@ -2,6 +2,7 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
 
 extern "C" void aeabiMemcpy4(void*, const void*, uint32_t) __asm__("__aeabi_memcpy4");
 
@@ -12,9 +13,11 @@ inline T& at(void* base, uint32_t offset) {
 }
 }
 
-extern "C" void bayerPlatformApplyIirFilter(void*, uint32_t, void*)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform14applyIirFilterENS_23HalCtrl_PlatformIirTypeEP37cammw_camera_vfe_mesh_rolloff_array_t");
-extern "C" void bayerPlatformApplyIirFilter(void* self, uint32_t type, void* array) {
+void excalibur::CammwCameraBayerPlatform::applyIirFilter(HalCtrl_PlatformIirType typeArg, cammw_camera_vfe_mesh_rolloff_array_t* arrayArg) {
+    void* self = this;
+    (void)self;
+    uint32_t type = (uint32_t)typeArg;
+    void* array = (void*)arrayArg;
     using namespace excalibur_layout;
     constexpr uint32_t iirBase = offsetof(CammwCameraBayerPlatformFields, iirState);
     constexpr uint32_t meshBase = iirBase + offsetof(IirStateFields, mesh);

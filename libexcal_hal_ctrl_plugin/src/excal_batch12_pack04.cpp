@@ -2,16 +2,10 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
 
 extern "C" {
-float getWeightOffset(void*, uint32_t, uint32_t, uint32_t)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase15getWeightOffsetENS_9ImageSizeENS_26HalCtrl_PlatformWeightTypeE");
 struct ResolutionInterpolation { uint32_t lower; uint32_t upper; float ratio; };
-ResolutionInterpolation* getResolutionInterpolation(ResolutionInterpolation*, uint32_t, uint32_t,
-                                                     uint32_t, const uint32_t*, uint32_t)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase18getResoInterpRatioENS0_11IqOperationEjPKNS_35HalCtrl_PlatformNreeResoTableThreshEj");
-float interpolateResoValue(float, float, float)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase20interpolateResoValueEfff");
 void aeabiMemcpy4(void*, const void*, uint32_t) __asm__("__aeabi_memcpy4");
 void PAL_MemCopy(void*, const void*, uint32_t);
 int32_t PAL_MemCmp(const void*, const void*, uint32_t);
@@ -37,13 +31,13 @@ extern "C" int32_t bayerPlatformUpdateGreenImbalanceCorrection(void*, uint32_t, 
 extern "C" int32_t bayerPlatformUpdateGreenImbalanceCorrection(void* self, uint32_t operation,
                                                              uint32_t resolution,
                                                              uint32_t width, uint32_t height) {
-    auto* current = F(self)->ispBank[0].greenImbalanceCorrection;
-    F(self)->ispBank[1].greenImbalanceCorrection[1] = 0;
-    F(self)->ispBank[0].greenImbalanceCorrection[1] = 0;
+    auto* current = &F(self)->ispBank[0].greenImbalanceCorrection;
+    F(self)->ispBank[1].greenImbalanceCorrection.updated = 0;
+    F(self)->ispBank[0].greenImbalanceCorrection.updated = 0;
     if ((operation & 0xff) != 0) {
-        const float weight = getWeightOffset(self, width, height, 3);
-        alignas(4) uint8_t result[0x1a4];
-        aeabiMemcpy4(result, current, sizeof(result));
+        const float weight = static_cast<excalibur::CammwCameraBayerBase*>(self)->getWeightOffset(excalibur::ImageSize{width, height}, static_cast<excalibur::HalCtrl_PlatformWeightType>(3));
+        alignas(4) excalibur_layout::IspGreenImbalanceCorrectionRecord result;
+        aeabiMemcpy4(&result, current, sizeof(result));
 
         const uint32_t mode = F(self)->iqCondition.useCase;
         const uint32_t area = width * height;
@@ -57,8 +51,7 @@ extern "C" int32_t bayerPlatformUpdateGreenImbalanceCorrection(void* self, uint3
         if (tableSelector > 0x10) tableSelector = 0;
         const auto* thresholdTable = F(self)->ispParamData.nreeResoThresh[tableSelector];
         ResolutionInterpolation ratio;
-        getResolutionInterpolation(&ratio, operation, resolution, F(self)->f_b5c,
-                                   thresholdTable, 100);
+        reinterpret_cast<excalibur::CammwCameraBayerBase*>(&ratio)->getResoInterpRatio(excalibur::CammwCameraBayerBase::IqOperation{operation, resolution}, F(self)->f_b5c, reinterpret_cast<excalibur::HalCtrl_PlatformNreeResoTableThresh const*>(thresholdTable), 100);
         F(self)->greenImbalanceCorrectionReso.resolution = F(self)->f_b5c;
         F(self)->greenImbalanceCorrectionReso.lower = ratio.lower;
         F(self)->greenImbalanceCorrectionReso.upper = ratio.upper;
@@ -66,45 +59,33 @@ extern "C" int32_t bayerPlatformUpdateGreenImbalanceCorrection(void* self, uint3
 
         const uint32_t lowerBase = 0xe8340 + ratio.lower * 0x1a4;
         const uint32_t upperBase = 0xe8340 + ratio.upper * 0x1a4;
-        const float first = interpolateResoValue(
-            static_cast<float>(at<uint32_t>(self, lowerBase + 4)),
-            static_cast<float>(at<uint32_t>(self, upperBase + 4)), ratio.ratio);
-        at<uint32_t>(result, 4) = floatToU32(first);
+        const float first = excalibur::CammwCameraBayerBase::interpolateResoValue(static_cast<float>(at<uint32_t>(self, lowerBase + 4)), static_cast<float>(at<uint32_t>(self, upperBase + 4)), ratio.ratio);
+        result.unk_4 = floatToU32(first);
         for (uint32_t i = 0; i < 64; ++i) {
-            const float value = interpolateResoValue(
-                static_cast<float>(at<uint32_t>(self, lowerBase + 8 + i * 4)),
-                static_cast<float>(at<uint32_t>(self, upperBase + 8 + i * 4)), ratio.ratio);
-            at<uint32_t>(result, 8 + i * 4) = floatToU32(value);
+            const float value = excalibur::CammwCameraBayerBase::interpolateResoValue(static_cast<float>(at<uint32_t>(self, lowerBase + 8 + i * 4)), static_cast<float>(at<uint32_t>(self, upperBase + 8 + i * 4)), ratio.ratio);
+            result.table[i] = floatToU32(value);
         }
-        const float center = interpolateResoValue(
-            static_cast<float>(at<uint32_t>(self, lowerBase + 0x108)),
-            static_cast<float>(at<uint32_t>(self, upperBase + 0x108)), ratio.ratio);
-        at<uint32_t>(result, 0x108) = floatToU32(center);
-        const float weighted = interpolateResoValue(
-            at<float>(self, lowerBase + 0x10c), at<float>(self, upperBase + 0x10c), ratio.ratio);
-        at<float>(result, 0x10c) = weight * weighted;
-        at<float>(result, 0x110) = interpolateResoValue(
-            at<float>(self, lowerBase + 0x110), at<float>(self, upperBase + 0x110), ratio.ratio);
+        const float center = excalibur::CammwCameraBayerBase::interpolateResoValue(static_cast<float>(at<uint32_t>(self, lowerBase + 0x108)), static_cast<float>(at<uint32_t>(self, upperBase + 0x108)), ratio.ratio);
+        result.center = floatToU32(center);
+        const float weighted = excalibur::CammwCameraBayerBase::interpolateResoValue(at<float>(self, lowerBase + 0x10c), at<float>(self, upperBase + 0x10c), ratio.ratio);
+        result.weighted = weight * weighted;
+        result.f_110 = excalibur::CammwCameraBayerBase::interpolateResoValue(at<float>(self, lowerBase + 0x110), at<float>(self, upperBase + 0x110), ratio.ratio);
         for (uint32_t i = 0; i < 33; ++i) {
-            const float value = interpolateResoValue(
-                static_cast<float>(at<uint32_t>(self, lowerBase + 0x114 + i * 4)),
-                static_cast<float>(at<uint32_t>(self, upperBase + 0x114 + i * 4)), ratio.ratio);
-            at<uint32_t>(result, 0x114 + i * 4) = floatToU32(value);
+            const float value = excalibur::CammwCameraBayerBase::interpolateResoValue(static_cast<float>(at<uint32_t>(self, lowerBase + 0x114 + i * 4)), static_cast<float>(at<uint32_t>(self, upperBase + 0x114 + i * 4)), ratio.ratio);
+            result.table2[i] = floatToU32(value);
         }
         for (uint32_t i = 0; i < 3; ++i) {
             const uint32_t offset = 0x198 + i * 4;
-            const float value = interpolateResoValue(
-                static_cast<float>(at<uint32_t>(self, lowerBase + offset)),
-                static_cast<float>(at<uint32_t>(self, upperBase + offset)), ratio.ratio);
-            at<uint32_t>(result, offset) = floatToU32(value);
+            const float value = excalibur::CammwCameraBayerBase::interpolateResoValue(static_cast<float>(at<uint32_t>(self, lowerBase + offset)), static_cast<float>(at<uint32_t>(self, upperBase + offset)), ratio.ratio);
+            result.tail[i] = floatToU32(value);
         }
-        if (PAL_MemCmp(result, current, sizeof(result)) != 0) {
-            result[1] = 1;
-            aeabiMemcpy4(current, result, sizeof(result));
+        if (PAL_MemCmp(&result, current, sizeof(result)) != 0) {
+            result.updated = 1;
+            aeabiMemcpy4(current, &result, sizeof(result));
         }
     }
-    *current = static_cast<uint8_t>(operation);
+    current->operation = static_cast<uint8_t>(operation);
     F(self)->greenImbalanceCorrectionOperationDebug = static_cast<uint8_t>(operation);
-    F(self)->ispBank[1].greenImbalanceCorrection[0] = 0;
+    F(self)->ispBank[1].greenImbalanceCorrection.operation = 0;
     return 0;
 }

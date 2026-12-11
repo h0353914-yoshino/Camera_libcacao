@@ -157,7 +157,7 @@ __attribute__((noinline)) inline void listRemoveNode(List* l, Node* node) {
     if (node->prev) node->prev->next = node->next;
     if (node->next) node->next->prev = node->prev;
     l->count--;
-    vc<void>(node, 4);
+    excalibur::asPalListNode(node)->destroyDeleting_();
 }
 
 // PtrLockList<T>::getRoot（0x2238c）
@@ -213,14 +213,14 @@ __attribute__((noinline)) inline int32_t lockRemove(void* list, int reverse, Mat
     AutoLock lock(ptr(list, 4));
     Node* n = listFind(list, reverse, fn, arg);
     if (!n) return -104;
-    vc<void>(list, 8, n);
+    excalibur::asPalPtrLockList(list)->removeNode(n);
     return 0;
 }
 
 // PtrLockList<T>::removeAll（0x1b8fc）
 __attribute__((noinline)) inline void lockRemoveAll(void* list) {
     AutoLock lock(ptr(list, 4));
-    while (listOf(list)->head) vc<void>(list, 8, listOf(list)->head);
+    while (listOf(list)->head) excalibur::asPalPtrLockList(list)->removeNode(listOf(list)->head);
 }
 
 // PtrLockList<T>::getNodes（0x28b88）
@@ -229,8 +229,8 @@ __attribute__((noinline)) inline int32_t listGetNodes(void* list, int reverse, M
     uint32_t count = listOf(list)->count;
     if (max == 0) max = count;
     if (!out) return -103;
-    vc<void>(out, 0xc);
-    int32_t err = vc<int32_t>(out, 8, max);
+    excalibur::asPalArray(out)->free();
+    int32_t err = excalibur::asPalArray(out)->alloc(max);
     if (err < 0) return err;
     if (count == 0) return 0;
     Node** slot = reverse ? &listOf(list)->tail : &listOf(list)->head;
@@ -262,8 +262,8 @@ __attribute__((noinline)) inline int32_t lockGetArray(void* list, int reverse, M
         int32_t n = listGetNodes(list, reverse, fn, arg, max, &nodes);
         ret = n;
         if (n > 0) {
-            vc<void>(out, 0xc);
-            int32_t err = vc<int32_t>(out, 8, static_cast<uint32_t>(n));
+            excalibur::asPalArray(out)->free();
+            int32_t err = excalibur::asPalArray(out)->alloc(static_cast<uint32_t>(n));
             if (err >= 0) {
                 int32_t i = 0;
                 do {

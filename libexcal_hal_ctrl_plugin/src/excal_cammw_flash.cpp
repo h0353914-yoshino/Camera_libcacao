@@ -1,5 +1,6 @@
 #include <stddef.h>
 #include <stdint.h>
+#include "../include/excal_classes.h"
 
 extern "C" void PAL_MemFreeEx(void*, uint32_t);
 
@@ -95,14 +96,13 @@ static_assert(sizeof(LedDevice) == 12);
 static_assert(sizeof(LedCaps) == 100);
 static_assert(offsetof(CammwFlashDevicePrefix, currentDevice) == 0xac);
 
-extern "C" int ledGetCaps(LedCaps*) __asm__("_ZN9excalibur3Led7getCapsEPNS0_4CapsE");
 extern "C" int cammwFlashGetDeviceCaps(CammwFlashDevicePrefix*, uint32_t, LedDevice*)
     __asm__("_ZN9excalibur10CammwFlash13getDeviceCapsEjPNS_3Led6DeviceE");
 
 extern "C" int cammwFlashGetDeviceCaps(
     CammwFlashDevicePrefix* flash, uint32_t id, LedDevice* device) {
     LedCaps caps;
-    const int result = ledGetCaps(&caps);
+    const int result = excalibur::Led::getCaps(reinterpret_cast<excalibur::Led::Caps*>(&caps));
     if (result < 0) {
         return result;
     }
@@ -116,8 +116,6 @@ extern "C" int cammwFlashGetDeviceCaps(
     return -106;
 }
 
-extern "C" int ledDeinit(uint32_t, uint32_t, uint8_t)
-    __asm__("_ZN9excalibur3Led6deinitEjNS_6LedMgr13LedDeviceTypeEh");
 extern "C" int cammwFlashClose(CammwFlashDevicePrefix*)
     __asm__("_ZN9excalibur10CammwFlash5closeEv");
 
@@ -125,7 +123,7 @@ extern "C" int cammwFlashClose(CammwFlashDevicePrefix* flash) {
     LedDevice device;
     const int result = cammwFlashGetDeviceCaps(flash, flash->currentDevice, &device);
     if (result >= 0) {
-        ledDeinit(flash->currentDevice, device.type, 1);
+        excalibur::Led::deinit(flash->currentDevice, static_cast<excalibur::LedMgr::LedDeviceType>(device.type), 1);
     }
     flash->state = 0;
     flash->currentDevice = 0;

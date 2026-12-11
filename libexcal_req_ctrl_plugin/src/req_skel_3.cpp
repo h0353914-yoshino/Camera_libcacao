@@ -2,6 +2,8 @@
 // 函式名稱尾碼為原廠位址。由反組譯逐指令轉寫（呼叫、讀、寫順序與原廠相同），固定次數迴圈收合成 for。
 #include "req_skel.h"
 #include "req_skel_hand.h"
+#include "req_ctrl_layout.h"
+using excalibur::rcf;
 
 extern "C" {
 uint32_t xPAL_MemAllocEx(uint32_t, uint32_t, uint32_t, uint32_t, uint32_t) __asm__("PAL_MemAllocEx");
