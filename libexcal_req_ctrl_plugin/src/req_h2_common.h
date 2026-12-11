@@ -29,7 +29,6 @@ void* CompBase_DebugBase_ctor(void* self, void* comp) __asm__("_ZN9excalibur8Com
 void* CompBase_DebugBase_dtor(void* self) __asm__("_ZN9excalibur8CompBase9DebugBaseD2Ev");
 void* CtrlBase_dump(void* self, uint32_t fd) __asm__("_ZN9excalibur8CtrlBase4dumpEj");
 void* ReqCtrlFactory_ctor(void* self) __asm__("_ZN9excalibur14ReqCtrlFactoryC1Ev");
-int32_t CompMgr_registerComp(void* factory) __asm__("_ZN9excalibur7CompMgr12registerCompEPNS_15CompFactoryBaseE");
 
 }  // extern "C"
 

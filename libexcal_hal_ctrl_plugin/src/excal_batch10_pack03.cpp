@@ -2,6 +2,7 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
 
 namespace {
 inline excalibur_layout::CammwCameraBayerPlatformFields* F(void* p) {
@@ -11,22 +12,37 @@ inline excalibur_layout::CammwCameraBayerPlatformFields* F(void* p) {
 
 extern "C" void updateIspSettings(void*, uint32_t, uint32_t, uint8_t)
     __asm__("_ZN9excalibur24CammwCameraBayerPlatform17updateIspSettingsENS_9ImageSizeEh");
-extern "C" void getIqOperation(uint32_t*, uint8_t, uint8_t)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase14getIqOperationEhh");
-extern "C" void resetLocalToneMapping(void*, uint32_t, uint32_t)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform21resetLocalToneMappingENS_20CammwCameraBayerBase11IqOperationE");
 
-extern "C" int resetIspSettings(uint8_t*, uint32_t, uint32_t)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform16resetIspSettingsENS_9ImageSizeE");
 
-extern "C" int resetIspSettings(uint8_t* self, uint32_t width, uint32_t height) {
+int excalibur::CammwCameraBayerPlatform::resetIspSettings(ImageSize widthArg) {
+    uint8_t* self = reinterpret_cast<uint8_t*>(this);
+    (void)self;
+    uint32_t width = widthArg.width;
+    uint32_t height = widthArg.height;
     const auto mode = F(self)->iqCondition.useCase;
-    updateIspSettings(self, width, height, 1);
+    ::updateIspSettings(self, width, height, 1);
 
+    // 兩個 bank 各記錄的 updated 位元組（原廠位址表：0xfca77、0xfc9ed、0xfca85… 即 ispBank + 各記錄 +1）
+    constexpr unsigned kIspBank = offsetof(excalibur_layout::CammwCameraBayerPlatformFields, ispBank);
     constexpr unsigned offsets[] = {
-        0xfca77, 0xfc9ed, 0xfca85, 0xfd85d, 0xfd9e9, 0xfda19, 0xfe61d,
-        0xfe655, 0xfe669, 0xfe691, 0xfe7a5, 0xfe7ad, 0xfe809, 0xfe9ad,
-        0x1001c9, 0x10016d, 0x1001d9, 0x1001ed,
+        kIspBank + offsetof(excalibur_layout::IspBankFields, defectPixelCorrection.updated),
+        kIspBank + offsetof(excalibur_layout::IspBankFields, blackLevelCorrection.updated),
+        kIspBank + offsetof(excalibur_layout::IspBankFields, lensShading.header[1]),
+        kIspBank + offsetof(excalibur_layout::IspBankFields, noiseReduction.updated),
+        kIspBank + offsetof(excalibur_layout::IspBankFields, colorMatrix.updated),
+        kIspBank + offsetof(excalibur_layout::IspBankFields, gamma.updated),
+        kIspBank + offsetof(excalibur_layout::IspBankFields, colorConversion.updated),
+        kIspBank + offsetof(excalibur_layout::IspBankFields, channelBalanceGain.updated),
+        kIspBank + offsetof(excalibur_layout::IspBankFields, memColorEnhancement.updated),
+        kIspBank + offsetof(excalibur_layout::IspBankFields, skinColorEnhancement.updated),
+        kIspBank + offsetof(excalibur_layout::IspBankFields, chromaSuppression.updated),
+        kIspBank + offsetof(excalibur_layout::IspBankFields, demosaic.updated),
+        kIspBank + offsetof(excalibur_layout::IspBankFields, greenImbalanceCorrection.updated),
+        kIspBank + offsetof(excalibur_layout::IspBankFields, localToneMapping.updated),
+        kIspBank + offsetof(excalibur_layout::IspBankFields, chromatixCac2.updated),
+        kIspBank + offsetof(excalibur_layout::IspBankFields, skinNoiseReduction.updated),
+        kIspBank + offsetof(excalibur_layout::IspBankFields, colorSpaceTransform.updated),
+        kIspBank + offsetof(excalibur_layout::IspBankFields, blackLevelSubtraction.updated),
     };
     for (unsigned bank = 0; bank < 2; ++bank) {
         for (unsigned offset : offsets) {
@@ -35,8 +51,8 @@ extern "C" int resetIspSettings(uint8_t* self, uint32_t width, uint32_t height) 
     }
 
     uint32_t operation[2];
-    getIqOperation(operation, F(self)->ispParamData.localToneMappingOperation, mode == 3 || mode == 6);
-    resetLocalToneMapping(self, operation[0], operation[1]);
+    reinterpret_cast<excalibur::CammwCameraBayerBase*>(operation)->getIqOperation(F(self)->ispParamData.localToneMappingOperation, mode == 3 || mode == 6);
+    reinterpret_cast<excalibur::CammwCameraBayerPlatform*>(self)->resetLocalToneMapping(excalibur::CammwCameraBayerBase::IqOperation{operation[0], operation[1]});
     return 0;
 }
 

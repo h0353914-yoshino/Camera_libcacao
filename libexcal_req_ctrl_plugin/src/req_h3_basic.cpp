@@ -1,41 +1,45 @@
 // ReqCtrl：onInit 與 makeFsmEvtBaseStreamSettingChange（h3 重建，依原廠反組譯逐條對照）。
 #include "req_h3_common.h"
+#include "req_ctrl_layout.h"
+using excalibur::rcf;
 
 // ── ReqCtrl::onInit ──
-H3_EXPORT int32_t h3_onInit(void* self) H3_SYM("_ZN9excalibur7ReqCtrl6onInitEv");
-int32_t h3_onInit(void* self) {
+// 第十輪：成員化（CompBase::onInit 的覆寫；mangled 名稱與原 SYM 相同）
+__attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::onInit() {
+    void* self = this;
     using namespace req_h3;
-    CompPortBase_setRootFlag(CompBase_getPort(self, 0xb), 0);
-    CompPortBase_setRootFlag(CompBase_getPort(self, 0xd), 0);
-    CompPortBase_setRootFlag(CompBase_getPort(self, 0xc), 0);
-    CompPortBase_setRootFlag(CompBase_getPort(self, 0xe), 0);
-    vcall<void>(at<void*>(self, 0x76c), 0xac, P(self, 0xa54));
-    vcall<void>(at<void*>(self, 0x76c), 0xac, P(self, 0x3a84));
+    excalibur::asPort(excalibur::asComp(self)->getPort(0xb))->setRootFlag(0);
+    excalibur::asPort(excalibur::asComp(self)->getPort(0xd))->setRootFlag(0);
+    excalibur::asPort(excalibur::asComp(self)->getPort(0xc))->setRootFlag(0);
+    excalibur::asPort(excalibur::asComp(self)->getPort(0xe))->setRootFlag(0);
+    excalibur::asParamMgr(rcf(self)->unk_076c)->getParam(P(self, 0xa54));
+    excalibur::asParamMgr(rcf(self)->unk_076c)->getParam(P(self, 0x3a84));
 
     void* obj = PAL_MemAllocEx(0, 0xf8e4, H3_CORE_H, 0x339, 0);
     initCommonCamDevInfoItem(obj);
-    at<void*>(self, 0x13550) = obj;
+    rcf(self)->sensorInfo = obj;
     if (obj == nullptr) return -102;
-    vcall<void>(at<void*>(self, 0x768), 0xb0, obj, static_cast<int64_t>(-1));
+    excalibur::asDB(rcf(self)->settingDb)->getDBItem(obj, static_cast<int64_t>(-1));
 
     int32_t ret = ReqCtrl_resetSettings(self);
     if (ret < 0) goto fail;
     ret = ReqCtrl_resetConfigs(self);
     if (ret < 0) goto fail;
     __aeabi_memcpy8(P(self, 0x55b8), P(self, 0xc550), 0x6ef0);
-    ret = arrayAllocU32(P(self, 0x13574), 1);
+    ret = arrayAllocU32(rcf(self)->heldRawBufs, 1);
     if (ret < 0) goto fail;
-    arrayAtU32(P(self, 0x13574), 0) = 0;
+    arrayAtU32(rcf(self)->heldRawBufs, 0) = 0;
     return ret;
 
 fail:
-    if (void* o = at<void*>(self, 0x13550)) vcall<void>(o, 0xc);
+    if (void* o = rcf(self)->sensorInfo) excalibur::asObject(o)->destroyDeleting_();
     return ret;
 }
 
 // ── ReqCtrl::makeFsmEvtBaseStreamSettingChange（引數未使用）──
 H3_EXPORT int32_t h3_makeFsmEvtBaseStreamSettingChange(void* self, void* msg) H3_SYM("_ZN9excalibur7ReqCtrl33makeFsmEvtBaseStreamSettingChangeEPNS_7MsgBaseE");
-int32_t h3_makeFsmEvtBaseStreamSettingChange(void* self, void* msg) {
+__attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::makeFsmEvtBaseStreamSettingChange(excalibur::MsgBase* msg) {
+    void* self = this;
     using namespace req_h3;
     (void)msg;
     void* evt = PAL_MemAllocEx(0, 0xf8, H3_CORE_H, 0x339, 0);
@@ -43,21 +47,21 @@ int32_t h3_makeFsmEvtBaseStreamSettingChange(void* self, void* msg) {
     if (evt == nullptr) return -1;
 
     int32_t type = 0;
-    vcall<void>(at<void*>(self, 0x768), 0xb0, evt, static_cast<int64_t>(-1));
-    void* req = lockGet(P(self, 0x51f8), 0, reinterpret_cast<MatchFn>(ReqCtrl_matchReqType), &type);
+    excalibur::asDB(rcf(self)->settingDb)->getDBItem(evt, static_cast<int64_t>(-1));
+    void* req = lockGet(rcf(self)->reqPtrList, 0, reinterpret_cast<MatchFn>(ReqCtrl_matchReqType), &type);
 
     int32_t r5;
     if (req == nullptr || at<uint8_t>(evt, 0xa4) == 0) {
         r5 = -1;
     } else if (ReqCtrl_prepareBaseInternal(self, req, 0) < 0) {
         r5 = -1;
-    } else if (at<int32_t>(self, 0x4eec) == 3 && at<int32_t>(self, 0x4f24) == 3 && at<int32_t>(self, 0x4f40) == 3) {
+    } else if (rcf(self)->unk_4eecS == 3 && rcf(self)->streamingReadyStateS == 3 && rcf(self)->unk_4f40S == 3) {
         r5 = -1;
     } else {
-        at<int32_t>(self, 0x4ee0) = 0;
-        at<void*>(self, 0x4ee4) = req;
+        rcf(self)->mExecSyncId = 0;
+        rcf(self)->mExecReq = req;
         r5 = 2;
     }
-    vcall<void>(evt, 0xc);
+    excalibur::asObject(evt)->destroyDeleting_();
     return r5;
 }

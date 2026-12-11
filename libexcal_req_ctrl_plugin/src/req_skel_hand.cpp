@@ -1,6 +1,8 @@
 // 原廠本地函式中含迴圈的部分：excal_pal 串列樣板成員與 StreamReq 的少數成員。
 // PtrList 佈局：+4 count、+8 head、+0xc tail；Node：+4 value、+8 next、+0xc prev。
 #include "req_skel_hand.h"
+#include "req_ctrl_layout.h"
+using excalibur::rcf;
 
 extern "C" {
 void reqSkelAutoLock(void* storage, uint32_t mutex) __asm__("_ZN9excal_pal8AutoLockC1ERNS_5MutexE");

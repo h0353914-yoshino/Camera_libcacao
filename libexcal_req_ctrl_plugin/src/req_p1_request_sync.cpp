@@ -2,12 +2,14 @@
 //   +0x4ee8 完成參數、+0x4eec 狀態、+0x4ef0 旗標、+0x4ef8 元件、+0x4efc 命令物件
 #include "req_p2_items.h"
 #include "req_p2_list.h"
+#include "req_ctrl_layout.h"
+#include "req_ctrl_sync_cap.h"
+using excalibur::rcf;
 
 using namespace req_p2;
 
-EXPORT int32_t ReqCtrl_requestSync_(void* self, int sync, int comp)
-    SYM("_ZN9excalibur7ReqCtrl11requestSyncENS0_6SyncIdENS0_10SyncCompIdE");
-int32_t ReqCtrl_requestSync_(void* self, int sync, int comp) {
+__attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::requestSync(SyncId sync, SyncCompId comp) {
+    void* self = this;
     uint8_t* e = static_cast<uint8_t*>(self) + sync * 0x74 + comp * 0x1c;
     if (u32(e, 0x4eec) != 0) {
         RLOG(self, 0x1caf, 0x200, 1, "Processing(%d) is busy. component(%d)", sync, comp);
@@ -17,14 +19,14 @@ int32_t ReqCtrl_requestSync_(void* self, int sync, int comp) {
     if (void* target = obj(e, 0x4ef8)) {
         if (void* cmd = obj(e, 0x4efc)) {
             u8(e, 0x4ef0) = 0;
-            err = CompBase_sendCommand(target, cmd);
+            err = excalibur::asComp(target)->sendCommand(reinterpret_cast<excalibur::CompCmdBase*>(static_cast<void*>(cmd)));
             if (err < 0) {
                 RLOG(self, 0x1cab, 0x200, 1, "Processing(%d) request  comp(%d) is failed.", sync, comp);
-                s32(e, 0x4ee8) = -0x6f;
+                syncEntry(e)->err = static_cast<uint32_t>(-0x6f);
                 return err;
             }
         }
     }
-    u32(e, 0x4eec) = 1;
+    syncEntry(e)->state = 1;
     return err;
 }

@@ -2,13 +2,15 @@
 #include <stdint.h>
 
 #include "excal_batch13_poplist.h"
+#include "../include/excal_classes.h"
 
 extern "C" int cammw_camera_port_queue_buf(void*, void*, void*);
 extern "C" void* const imageNodeVtable[] __asm__("_ZTVN9excal_pal7PtrListI17cammw_image_buf_tE4NodeE");
 
-extern "C" int onReceiveShadingStats(void*, void*)
-    __asm__("_ZN9excalibur15CammwCameraBase21onReceiveShadingStatsEP17cammw_image_buf_t");
-extern "C" int onReceiveShadingStats(void* self, void* buffer) {
+int excalibur::CammwCameraBase::onReceiveShadingStats(cammw_image_buf_t* bufferArg) {
+    void* self = this;
+    (void)self;
+    void* buffer = (void*)bufferArg;
     if (!buffer) {
         return -103;
     }

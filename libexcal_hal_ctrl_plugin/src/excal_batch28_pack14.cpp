@@ -1,6 +1,7 @@
 // 第 28 批：CammwCameraBayerBase::calcLscPosInfo（0x34a3c）。
 // 依影像大小與網格格數，計算每個網格點的座標。
 #include <stdint.h>
+#include "../include/excal_classes.h"
 
 namespace {
 

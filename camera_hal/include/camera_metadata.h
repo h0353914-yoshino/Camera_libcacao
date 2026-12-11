@@ -67,7 +67,8 @@ private:
     bool mValid;
     camera_metadata_t* mMetadata;
     CacheEntry mCache[kCachedTagCount];  // 0x0c
-    uint8_t mData[0xcae0 - 0x14fc];      // 0x14fc（資料區自 0x1500 起）
+    uint8_t mDataPad14fc[4];             // 0x14fc
+    CameraMetadataStorage mStorage;      // 0x1500（儲存區，具名成員見 camera_metadata_types.h）
 };
 static_assert(sizeof(CameraMetadata) == 0xcae0, "CameraMetadata 大小");
 

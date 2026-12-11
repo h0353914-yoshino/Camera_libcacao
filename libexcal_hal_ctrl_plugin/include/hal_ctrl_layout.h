@@ -379,6 +379,42 @@ static_assert(offsetof(HalCtrlScanAfFrameRateInfoConfigFields, logger) == 0x4);
 static_assert(offsetof(HalCtrlScanAfFrameRateInfoConfigFields, frameRateInfo) == 0xa4);
 static_assert(sizeof(HalCtrlScanAfFrameRateInfoConfigFields) == 0xac);
 
+// HalCtrl 內的 ExposureCtrlConfig（大小 0x468，建構於 HalCtrlFields::exposureCtrlConfig）。
+// 推測：兩個 0x1dc 位元組的區塊位於 0xa4 與 0x280（與 HalCtrl 內 0xb04／0xce0 的 memcpy 位置一致）；
+// 區塊內欄位位置取自 validateExposureCtrlConfig 的存取（相對區塊起點）：+0x4、+0x8、+0x28 為有號上限檢查，+0x1d0／+0x1d4 為成對比較。
+// 欄位名稱暫定，未確認用途。
+struct HalCtrlExposureCtrlBlockFields {
+    uint8_t pad_0[0x4];
+    uint32_t f_4;  // 有號比較 <= 2（validate）
+    uint32_t f_8;  // 有號比較 <= 4（validate）
+    uint8_t pad_c[0x1c];
+    uint32_t f_28;  // 有號比較 <= 1（validate）
+    uint8_t pad_2c[0x1a4];
+    uint32_t f_1d0;  // 與 f_1d4 成對比較（validate：f_1d4 < f_1d0 則失敗）
+    uint32_t f_1d4;
+    uint8_t pad_1d8[0x4];
+};
+static_assert(offsetof(HalCtrlExposureCtrlBlockFields, f_4) == 0x4);
+static_assert(offsetof(HalCtrlExposureCtrlBlockFields, f_8) == 0x8);
+static_assert(offsetof(HalCtrlExposureCtrlBlockFields, f_28) == 0x28);
+static_assert(offsetof(HalCtrlExposureCtrlBlockFields, f_1d0) == 0x1d0);
+static_assert(offsetof(HalCtrlExposureCtrlBlockFields, f_1d4) == 0x1d4);
+static_assert(sizeof(HalCtrlExposureCtrlBlockFields) == 0x1dc);
+
+struct HalCtrlExposureCtrlConfigFields {
+    void* vptr;
+    void* logger;  // ObjectBase::logger
+    uint8_t pad_8[0x9c];
+    HalCtrlExposureCtrlBlockFields block[2];  // 0xa4、0x280
+    uint8_t pad_45c[0x4];
+    uint32_t f_460;  // HalCtrl 內為 0xec0；config 形式以 at<uint32_t>(cfg, 0x460) 讀取
+    uint32_t f_464;  // HalCtrl 內為 0xec4
+};
+static_assert(offsetof(HalCtrlExposureCtrlConfigFields, block) == 0xa4);
+static_assert(offsetof(HalCtrlExposureCtrlConfigFields, f_460) == 0x460);
+static_assert(offsetof(HalCtrlExposureCtrlConfigFields, f_464) == 0x464);
+static_assert(sizeof(HalCtrlExposureCtrlConfigFields) == 0x468);
+
 // HalCtrlParam（資料區 0xa4 起共 0x78 位元組）；大小 0x11c 取自原廠 clone 的 PAL_MemAllocEx
 struct HalCtrlParamFields {
     void* vptr;
@@ -428,7 +464,7 @@ struct HalCtrlFields {
     void* vptrFrameListenerIf;  // 次級介面 vptr，thunk 調整量 2644；取址傳給 camera init
     void* vptrEventListenerIf;  // thunk 調整量 2648；取址傳給 camera init
     uint8_t pad_a5c[0x4];
-    uint8_t exposureCtrlConfig[0x468];  // ExposureCtrlConfig（非本批類別）；內部偏移 0xa4／0x280 的 0x1dc 區塊與 0x460／0x464 由 HalCtrl 直接存取
+    HalCtrlExposureCtrlConfigFields exposureCtrlConfig;  // 區塊與 0x460／0x464 由 HalCtrl 直接存取
     HalCtrlFlashCtrlConfigFields flashCtrlConfig;
     HalCtrlTorchCtrlConfigFields torchCtrlConfig;
     HalCtrlTestPatternConfigFields testPatternConfig;

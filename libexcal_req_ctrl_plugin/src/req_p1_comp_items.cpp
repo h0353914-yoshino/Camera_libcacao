@@ -1,6 +1,8 @@
 // ReqCtrl::COMP_ITEMS 的載入期初始化（原廠 .init_array 0x10650）。
 // 資料本體（260 bytes，.bss）定義於 req_vt_tables.S。
 #include <stdint.h>
+#include "req_ctrl_layout.h"
+using excalibur::rcf;
 
 struct ReqCompItem {
     uint32_t id;

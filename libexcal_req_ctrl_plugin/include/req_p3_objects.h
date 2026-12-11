@@ -38,6 +38,7 @@ REQ_HELPER void initObject(void* p, const uint8_t* base, const uint8_t* derived)
     struct __attribute__((visibility("hidden"))) Name {                           \
         static constexpr uint32_t kSize = SIZE;                                   \
         alignas(8) uint8_t b[SIZE];                                               \
+        template <typename T> T* payload() { return reinterpret_cast<T*>(b + BEGIN); } \
         static void construct(void* p) {                                          \
             initObject(p, vtDBItemBase, vt##Name);                                \
             PAL_MemSet(ptr(p, BEGIN), 0, SIZE - BEGIN);                           \
@@ -153,15 +154,6 @@ struct FrameStatus {
     ~FrameStatus();
 };
 
-class CompPortBase {};
-class CompBase {
-public:
-    struct DebugBase { void start(void* arg); };
-    int32_t sendCommand(CompCmdBase* cmd);
-    int32_t setConfig(CompConfigBase* config);
-    CompPortBase* getPort(uint32_t index);
-    int32_t notifyEvent(CompEvtBase* evt);
-};
 class TimestampUtil {
 public:
     static long long convert(long long ts, uint32_t type);
@@ -187,10 +179,10 @@ REQ_HELPER int32_t setCompConfig(void* self, uint32_t index, void* config) {
 namespace excalibur {
 // this+0x768 的設定資料庫：0xac 寫入、0xb0 讀取
 REQ_HELPER int32_t storeSet(void* self, void* item, long long reqId) {
-    return vcall<int32_t>(at<void*>(self, 0x768), 0xac, item, reqId);
+    return asDB(at<void*>(self, 0x768))->setDBItem(item, reqId);
 }
 REQ_HELPER int32_t storeGet(void* self, void* item, long long reqId) {
-    return vcall<int32_t>(at<void*>(self, 0x768), 0xb0, item, reqId);
+    return asDB(at<void*>(self, 0x768))->getDBItem(item, reqId);
 }
-REQ_HELPER long long reqIdOf(void* req) { return vcall<long long>(req, 0x30); }
+REQ_HELPER long long reqIdOf(void* req) { return asReq(req)->getId(); }
 }  // namespace excalibur

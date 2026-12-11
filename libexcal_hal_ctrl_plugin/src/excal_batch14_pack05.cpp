@@ -4,12 +4,14 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_param_b.h"
+#include "../include/excal_vtbl.h"
 
 extern "C" {
 void PAL_MemSet(void*, int, uint32_t) __asm__("PAL_MemSet");
 void objectBaseC2(void*) __asm__("_ZN9excalibur10ObjectBaseC2Ev");
 void objectBaseD2(void*) __asm__("_ZN9excalibur10ObjectBaseD2Ev");
-void objectBaseRegisterClass(void*) __asm__("_ZN9excalibur10ObjectBase13registerClassEv");
 void cammwCameraBaseGetThresholdGainDb(void*, uint32_t, uint32_t*, uint32_t*, uint32_t*, uint32_t*)
     __asm__("_ZN9excalibur15CammwCameraBase18getThresholdGainDbENS_12SensorIqModeEPjS2_S2_S2_");
 extern uint8_t dbItemBaseVtable[] __asm__("_ZTVN9excalibur10DBItemBaseE");
@@ -35,36 +37,39 @@ inline Fn vslot(void* object, uint32_t offset) {
 // 原廠 0x4364c：CommonPowerSaveModeItem 建構（ObjectBase 建構、vptr、registerClass、0xa4 清零 4 位元組）。
 void* constructPowerSaveModeItem(void* obj) {
     objectBaseC2(obj);
-    at<void*>(obj, 0) = static_cast<uint8_t*>(static_cast<void*>(dbItemBaseVtable)) + 8;
-    objectBaseRegisterClass(obj);
-    at<void*>(obj, 0) = static_cast<uint8_t*>(static_cast<void*>(powerSaveModeItemVtable)) + 8;
-    PAL_MemSet(static_cast<uint8_t*>(obj) + 0xa4, 0, 4);
+    excalibur_param::asPowerSaveModeItem(obj)->base.vptr = static_cast<uint8_t*>(static_cast<void*>(dbItemBaseVtable)) + 8;
+    static_cast<excalibur::ObjectBase*>(obj)->registerClass();
+    excalibur_param::asPowerSaveModeItem(obj)->base.vptr = static_cast<uint8_t*>(static_cast<void*>(powerSaveModeItemVtable)) + 8;
+    PAL_MemSet(&excalibur_param::asPowerSaveModeItem(obj)->powerSaveMode, 0, 4);
     return obj;
 }
 
 }  // namespace
 
 // ---- CammwCameraBayerPlatform::onGetSensorIqMode(DualSensorType, SensorIqMode*)（0x4346c）----
-extern "C" int32_t halCtrlB14OnGetSensorIqMode(void* self, int32_t sensor, uint32_t* out)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform17onGetSensorIqModeENS_14DualSensorTypeEPNS_12SensorIqModeE");
-extern "C" int32_t halCtrlB14OnGetSensorIqMode(void* self, int32_t sensor, uint32_t* out) {
+int32_t excalibur::CammwCameraBayerPlatform::onGetSensorIqMode(DualSensorType sensorArg, SensorIqMode* outArg) {
+    void* self = this;
+    (void)self;
+    int32_t sensor = (int32_t)sensorArg;
+    uint32_t* out = (uint32_t*)outArg;
     if (F(self)->f_36a8 == 0) return -101;
 
     uint8_t* table = F(self)->f_36b0;
-    uint8_t* entry = table + static_cast<uint32_t>(sensor) * 0x1dc;
-    uint32_t threshold6 = at<uint32_t>(entry, 0x1d0);
+    excalibur_param::SensorIqEntryFields* entry =
+        excalibur_param::asSensorIqEntry(table + static_cast<uint32_t>(sensor) * 0x1dc);
+    uint32_t threshold6 = entry->threshold6;
 
     uint8_t obj[0xa8] __attribute__((aligned(8)));
     constructPowerSaveModeItem(obj);
     void* camera = F(self)->camera;
-    vslot<void (*)(void*, void*, int32_t, int32_t)>(camera, 0xb0)(camera, obj, -1, -1);
+    excalibur::asDB(camera)->getDBItem(obj, -1LL);
 
     uint32_t mode = 0;
     bool useMain = false;
     {
         uint8_t* p = at<uint8_t*>(self, 0x2de8);
-        if (at<uint8_t>(p, 0x299a) != 0 && at<uint8_t>(p, 0xf8df) != 0 &&
-            at<uint32_t>(obj, 0xa4) != 2 &&
+        if (excalibur_param::asDevInfo(p)->unk_299a != 0 && excalibur_param::asDevInfo(p)->unk_f8df != 0 &&
+            excalibur_param::asPowerSaveModeItem(obj)->powerSaveMode != 2 &&
             (uint32_t)(threshold6 * 100u) >> 8 <= F(self)->f_900) {
             useMain = true;
         }
@@ -73,7 +78,7 @@ extern "C" int32_t halCtrlB14OnGetSensorIqMode(void* self, int32_t sensor, uint3
     if (useMain) {
         uint32_t r7 = F(self)->f_2dd0;
         if (r7 <= 8) {
-            uint32_t iVar7 = at<uint32_t>(entry, 4);
+            uint32_t iVar7 = entry->type;
             uint32_t cs = 8;
             switch (r7) {
                 case 0: {
@@ -109,10 +114,11 @@ extern "C" int32_t halCtrlB14OnGetSensorIqMode(void* self, int32_t sensor, uint3
                 }
             }
             if (cs != 0xffffffffu) {
-                uint8_t* slot = static_cast<uint8_t*>(self) + cs * 8;
-                uint32_t a = at<uint32_t>(slot, 0x2d530);
+                uint8_t* slot8 = static_cast<uint8_t*>(self) + cs * 8;
+                excalibur_param::IqModeThresholdFields* slot = excalibur_param::asIqModeThreshold(slot8);
+                uint32_t a = slot->upper;
                 if (F(self)->f_b5c < a) {
-                    uint32_t b = at<uint32_t>(slot, 0x2d52c);
+                    uint32_t b = slot->lower;
                     mode = (F(self)->f_b5c >= b) ? 1u : 0u;
                 } else {
                     mode = 2;
@@ -123,27 +129,28 @@ extern "C" int32_t halCtrlB14OnGetSensorIqMode(void* self, int32_t sensor, uint3
     *out = mode;
 
     uint32_t A = 0, B = 0, C = 0, D = 0;
-    cammwCameraBaseGetThresholdGainDb(self, *out, &D, &C, &B, &A);
+    static_cast<excalibur::CammwCameraBase*>(self)->getThresholdGainDb(static_cast<excalibur::SensorIqMode>(*out), static_cast<unsigned int*>(&D), static_cast<unsigned int*>(&C), static_cast<unsigned int*>(&B), static_cast<unsigned int*>(&A));
 
     if (*out != 0) {
         bool fail = false;
-        uint32_t type = at<uint32_t>(entry, 4);
+        uint32_t type = entry->type;
         if (type == 2) {
-            uint32_t n = at<uint32_t>(entry, 0xac);
+            uint32_t n = entry->typeTwoCount;
+            uint8_t* elemBase = reinterpret_cast<uint8_t*>(entry);
             for (uint32_t i = 0; n != 0 && i < n; ++i) {
-                if (at<uint32_t>(entry, 0xc4 + i * 0x24) < B) {
+                if (at<uint32_t>(elemBase, offsetof(excalibur_param::SensorIqEntryFields, typeTwoElems) + i * sizeof(excalibur_param::SensorIqTypeTwoElemFields)) < B) {
                     fail = true;
                     break;
                 }
             }
         } else if (type == 1) {
-            if (at<uint32_t>(entry, 0x64) < B) {
+            if (entry->thresholdType1First < B) {
                 fail = true;
-            } else if (at<uint32_t>(entry, 0x40) < B) {
+            } else if (entry->thresholdType1Second < B) {
                 fail = true;
             }
         } else if (type == 0) {
-            if (at<uint32_t>(entry, 0x1c) < B) fail = true;
+            if (entry->thresholdType0 < B) fail = true;
         }
         if (fail) *out = 0;
     }
@@ -159,16 +166,10 @@ extern "C" int32_t halCtrlB14OnGetSensorIqMode(void* self, int32_t sensor, uint3
 extern "C" {
 void* aeabiMemcpy4(void*, const void*, uint32_t) __asm__("__aeabi_memcpy4");
 int32_t palMemCmp(const void*, const void*, uint32_t) __asm__("PAL_MemCmp");
-void lscConventional(void*, uint32_t, uint32_t, void*)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform42updateLensShadingCorrectionForConventionalENS_20CammwCameraBayerBase11IqOperationEP37cammw_camera_vfe_mesh_rolloff_array_t");
-void lscTintless(void*, uint32_t, uint32_t, void*, uint32_t)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform38updateLensShadingCorrectionForTintlessENS_20CammwCameraBayerBase11IqOperationEP37cammw_camera_vfe_mesh_rolloff_array_tP42cammw_camera_vfe_lens_shading_correction_t");
 void lscFluorescentForFlash(void*, uint32_t, uint32_t, void*)
     __asm__("_ZN9excalibur24CammwCameraBayerPlatform25getFluorescentLSCForFlashENS_20CammwCameraBayerBase11IqOperationEP37cammw_camera_vfe_mesh_rolloff_array_t");
 void lscBlendForFlash(void*, void*, void*)
     __asm__("_ZN9excalibur24CammwCameraBayerPlatform21blendLscTableForFlashEP37cammw_camera_vfe_mesh_rolloff_array_tS2_");
-void lscApplyIirFilter(void*, uint32_t, void*)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform14applyIirFilterENS_23HalCtrl_PlatformIirTypeEP37cammw_camera_vfe_mesh_rolloff_array_t");
 void* lscSuppressTable2(void*, void*)
     __asm__("_ZN9excalibur24CammwCameraBayerPlatform17suppressLscTable2EP37cammw_camera_vfe_mesh_rolloff_array_t");
 void lscClipGain(void*, void*) __asm__("_ZN9excalibur24CammwCameraBayerPlatform16clipLscTableGainEP37cammw_camera_vfe_mesh_rolloff_array_t");
@@ -181,28 +182,28 @@ extern "C" int32_t halCtrlB14UpdateLensShadingCorrection(void* self, uint32_t a1
                                                          uint32_t s0, uint32_t s1) {
     alignas(8) uint8_t fb[0xdd8];
     alignas(8) uint8_t tbuf[0xdd8];
-    // 鏡頭陰影記錄起點在 ispBank[0].lensShadingUpdated 前一位元組（0xfca84）
-    uint8_t* mesh = &F(self)->ispBank[0].lensShadingUpdated - 1;
+    // 鏡頭陰影記錄（cammw_camera_vfe_lens_shading_correction_t，0xdd8）：header[0]=operation、header[1]=updated
+    uint8_t* mesh = F(self)->ispBank[0].lensShading.header;
 
-    F(self)->ispBank[0].lensShadingUpdated = 0;
+    F(self)->ispBank[0].lensShading.header[1] = 0;
     aeabiMemcpy4(fb, mesh, 0xdd8);
     uint8_t* fb4 = fb + 4;
-    lscConventional(self, a1, a2, fb4);
+    reinterpret_cast<excalibur::CammwCameraBayerPlatform*>(self)->updateLensShadingCorrectionForConventional(excalibur::CammwCameraBayerBase::IqOperation{a1, a2}, reinterpret_cast<cammw_camera_vfe_mesh_rolloff_array_t*>(fb4));
     aeabiMemcpy4(&F(self)->debug.calibratedLscBlock, fb, 0xdd8);
 
     if (F(self)->ispParamDataPlatform.tintlessEnabled != 0) {
         void* r4 = F(self)->f_36c8;
-        lscTintless(self, a3, s0, fb4, s1);
+        reinterpret_cast<excalibur::CammwCameraBayerPlatform*>(self)->updateLensShadingCorrectionForTintless(excalibur::CammwCameraBayerBase::IqOperation{a3, s0}, reinterpret_cast<cammw_camera_vfe_mesh_rolloff_array_t*>(fb4), reinterpret_cast<cammw_camera_vfe_lens_shading_correction_t*>(s1));
         if (at<uint8_t>(r4, 0) != 0 && F(self)->ispParamDataPlatform.f_fba5c != 0) {
             aeabiMemcpy4(tbuf, mesh, 0xdd8);
             uint8_t* t4 = tbuf + 4;
             lscFluorescentForFlash(self, a3, s0, t4);
-            lscBlendForFlash(self, t4, fb4);
+            static_cast<excalibur::CammwCameraBayerPlatform*>(self)->blendLscTableForFlash(reinterpret_cast<cammw_camera_vfe_mesh_rolloff_array_t*>(t4), reinterpret_cast<cammw_camera_vfe_mesh_rolloff_array_t*>(fb4));
         }
     }
-    lscApplyIirFilter(self, 2, fb4);
+    reinterpret_cast<excalibur::CammwCameraBayerPlatform*>(self)->applyIirFilter(static_cast<excalibur::HalCtrl_PlatformIirType>(2), reinterpret_cast<cammw_camera_vfe_mesh_rolloff_array_t*>(fb4));
     void* ret = lscSuppressTable2(self, fb4);
-    lscClipGain(ret, fb4);
+    static_cast<excalibur::CammwCameraBayerPlatform*>(ret)->clipLscTableGain(reinterpret_cast<cammw_camera_vfe_mesh_rolloff_array_t*>(fb4));
 
     if (F(self)->f_b38 == 0 && at<uint32_t>(fb, 4) != 0) {
         uint32_t count = at<uint32_t>(fb, 4);

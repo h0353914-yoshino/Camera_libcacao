@@ -73,8 +73,8 @@ inline T& at(void* object, uint32_t offset) {
 
 inline List* inner(uint8_t* lockList) { return reinterpret_cast<List*>(lockList + 0x8c); }
 
-inline excalibur_layout::CammwLockListFields* F(uint8_t* p) {
-    return reinterpret_cast<excalibur_layout::CammwLockListFields*>(p);
+inline excalibur_layout::PalLockListFields* F(uint8_t* p) {
+    return reinterpret_cast<excalibur_layout::PalLockListFields*>(p);
 }
 
 // 原廠 0x2786e。

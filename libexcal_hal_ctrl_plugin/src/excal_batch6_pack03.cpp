@@ -3,13 +3,11 @@
 #include <stdint.h>
 
 #include "../include/cammw_camera_base_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
 
 extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
-uint32_t cammwCameraConvert(uint32_t) __asm__("_ZN9excalibur15CammwCameraBase7convertENS_18CammwCamera_PortIdE");
-int32_t cammwPortUnregisterBuf(void*, void*) __asm__("_ZN9excalibur9CammwPort13unregisterBufEPNS_8ImageBufE");
-int32_t cammwPortUnregisterAllBufs(void*, void*)
-    __asm__("_ZN9excalibur9CammwPort17unregisterAllBufsEPN9excal_pal5ArrayIPNS_8ImageBufEEE");
 }
 
 namespace {
@@ -33,23 +31,23 @@ inline Fn vslot(void* object, uint32_t offset) {
 }
 
 inline void* baseLogger(void* self) {
-    return vslot<void* (*)(void*)>(self, 0x1c)(self);
+    return excalibur::asObject(self)->getLogger();
 }
 
 struct LogPrefix {
-    void* a;
-    void* b;
+    const char* a;
+    const char* b;
     uint32_t c;
 };
 
 // 呼叫順序與原廠相同：vt14(0)、vt0c()、vt10()，每次都重新取 logger。
 inline LogPrefix basePrefix(void* self) {
     void* first = baseLogger(self);
-    void* a = vslot<void* (*)(void*, uint32_t)>(first, 0x14)(first, 0);
+    const char* a = excalibur::asLogger(first)->getModuleName(0);
     void* second = baseLogger(self);
-    void* b = vslot<void* (*)(void*)>(second, 0xc)(second);
+    const char* b = excalibur::asLogger(second)->getLogName();
     void* third = baseLogger(self);
-    uint32_t c = vslot<uint32_t (*)(void*)>(third, 0x10)(third);
+    uint32_t c = excalibur::asLogger(third)->getInstanceId();
     return LogPrefix{a, b, c};
 }
 
@@ -68,7 +66,7 @@ int32_t baseStateError(void* self, uint32_t line) {
         return -0x65;
     }
     void* enabled = baseLogger(self);
-    if (vslot<int32_t (*)(void*, uint32_t, uint32_t)>(enabled, 8)(enabled, 1, 0) == 0) {
+    if (excalibur::asLogger(enabled)->isLogEnabled(1, 0) == 0) {
         return -0x65;
     }
     BASE_PREFIXED_LOG(self, kBaseFile, line, 0x200, 1, "State Error %d", F(self)->state);
@@ -100,16 +98,18 @@ void** arrayIndex(void* arr, uint32_t idx) {
 }  // namespace
 
 // ---- CammwCameraBase::unregisterBuf(CammwCamera_PortId, ImageBuf*)（0x29f24）----
-extern "C" int32_t halCtrlBaseUnregisterBuf(void* self, uint32_t port, void* buf)
-    __asm__("_ZN9excalibur15CammwCameraBase13unregisterBufENS_18CammwCamera_PortIdEPNS_8ImageBufE");
-extern "C" int32_t halCtrlBaseUnregisterBuf(void* self, uint32_t port, void* buf) {
+int32_t excalibur::CammwCameraBase::unregisterBuf(CammwCamera_PortId portArg, ImageBuf* bufArg) {
+    void* self = this;
+    (void)self;
+    uint32_t port = (uint32_t)portArg;
+    void* buf = (void*)bufArg;
     if (port > 0x15) {
         return -0x67;
     }
     if (F(self)->state != 0) {
-        uint32_t idx = cammwCameraConvert(port);
+        uint32_t idx = excalibur::CammwCameraBase::convert(static_cast<excalibur::CammwCamera_PortId>(port));
         void* node = *arrayIndex(&F(self)->ports, idx);
-        return cammwPortUnregisterBuf(node, buf);
+        return static_cast<excalibur::CammwPort*>(node)->unregisterBuf(static_cast<excalibur::ImageBuf*>(buf));
     }
     return baseStateError(self, 0x3cb);
 }
@@ -122,17 +122,17 @@ extern "C" int32_t halCtrlBaseUnregisterAllBufs(void* self, uint32_t port, void*
         return -0x67;
     }
     if (F(self)->state != 0) {
-        uint32_t idx = cammwCameraConvert(port);
+        uint32_t idx = excalibur::CammwCameraBase::convert(static_cast<excalibur::CammwCamera_PortId>(port));
         void* node = *arrayIndex(&F(self)->ports, idx);
-        return cammwPortUnregisterAllBufs(node, bufs);
+        return static_cast<excalibur::CammwPort*>(node)->unregisterAllBufs(static_cast<excal_pal::Array<excalibur::ImageBuf*>*>(bufs));
     }
     return baseStateError(self, 0x3e2);
 }
 
 // ---- CammwCameraBase::getCapDoneTriggerCount()（0x2a8a4）----
-extern "C" uint32_t halCtrlBaseGetCapDoneTriggerCount(void* self)
-    __asm__("_ZN9excalibur15CammwCameraBase22getCapDoneTriggerCountEv");
-extern "C" uint32_t halCtrlBaseGetCapDoneTriggerCount(void* self) {
+uint32_t excalibur::CammwCameraBase::getCapDoneTriggerCount() {
+    void* self = this;
+    (void)self;
     void* arr = &F(self)->ports;
     void* n9 = *arrayIndex(arr, 9);
     void* n8 = *arrayIndex(arr, 8);

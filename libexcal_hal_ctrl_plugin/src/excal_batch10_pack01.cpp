@@ -1,4 +1,13 @@
 #include <stdint.h>
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
+#include "../include/cammw_bayer_layout.h"
+
+namespace {
+inline excalibur_layout::CammwCameraBayerPlatformFields* asBayer(void* p) {
+    return static_cast<excalibur_layout::CammwCameraBayerPlatformFields*>(p);
+}
+}  // namespace
 
 #define BAYER_ZERO_RETURN(name, symbol, args) \
     extern "C" int name args __asm__(symbol); \
@@ -19,17 +28,20 @@ extern "C" uint8_t* bayer_base_ctor(uint8_t*) __asm__("_ZN9excalibur20CammwCamer
 extern "C" uint8_t* bayer_base_ctor(uint8_t* self) {
     camera_base_ctor(self);
     *reinterpret_cast<const uint8_t**>(self) = bayer_vtable + 8;
-    PAL_MemSet(self + 0x5158, 0, 0x3758);
-    PAL_MemSet(self + 0x88b0, 0, 0x3758);
-    PAL_MemSet(self + 0xc008, 0, 0x10);
-    PAL_MemSet(self + 0xc018, 0, 0x1e6c);
+    PAL_MemSet(reinterpret_cast<uint8_t*>(&asBayer(self)->lscInfoStaging), 0, 0x3758);
+    PAL_MemSet(reinterpret_cast<uint8_t*>(&asBayer(self)->lscInfo), 0, 0x3758);
+    PAL_MemSet(reinterpret_cast<uint8_t*>(&asBayer(self)->lscCrop), 0, 0x10);
+    PAL_MemSet(reinterpret_cast<uint8_t*>(&asBayer(self)->ispParamData), 0, 0x1e6c);
     return self;
 }
 extern "C" uint8_t* bayer_base_ctor_complete(uint8_t*) __asm__("_ZN9excalibur20CammwCameraBayerBaseC1Ev")
     __attribute__((alias("_ZN9excalibur20CammwCameraBayerBaseC2Ev")));
 
-extern "C" int bayer_update_snapshot_debug(void*, unsigned, uint8_t, void*) __asm__("_ZN9excalibur20CammwCameraBayerBase23updateSnapshotDebugDataENS_18DebugDataTraceTypeEhPNS_8ImageBufE");
-extern "C" int bayer_update_snapshot_debug(void* self, unsigned type, uint8_t index, void* image) {
+int excalibur::CammwCameraBayerBase::updateSnapshotDebugData(DebugDataTraceType typeArg, uint8_t index, ImageBuf* imageArg) {
+    void* self = this;
+    (void)self;
+    unsigned type = (unsigned)typeArg;
+    void* image = (void*)imageArg;
     using Update = int (*)(void*, unsigned, uint8_t, void*);
-    return (*reinterpret_cast<Update**>(self))[0x114 / 4](self, type, index, image);
+    return excalibur::asBayerCamera(self)->onUpdateSnapshotDebugData(type, index, image);
 }

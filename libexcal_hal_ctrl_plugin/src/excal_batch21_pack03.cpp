@@ -3,11 +3,10 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
 
 extern "C" {
 void aeabiMemcpy4(void*, const void*, uint32_t) __asm__("__aeabi_memcpy4");
-float calcBlendRatioForLscTable(uint32_t, uint32_t, const void*)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase25calcBlendRatioForLscTableEjjPKNS_32HalCtrl_PlatformEcccLscBlendInfoE");
 }
 
 namespace {
@@ -50,9 +49,11 @@ inline uint32_t f64ToU32(double d) {
 
 // ---- CammwCameraBayerPlatform::blendLscTableForFlash(src, dst)（0x4a70c）----
 // 原廠堆疊金絲雀的檢查結束時 r0 = 0，回傳值恆為 0，故列為 void。
-extern "C" void halCtrlB21BlendLscTableForFlash(void* self, const void* src, void* dst)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform21blendLscTableForFlashEP37cammw_camera_vfe_mesh_rolloff_array_tS2_");
-extern "C" void halCtrlB21BlendLscTableForFlash(void* self, const void* src, void* dst) {
+void excalibur::CammwCameraBayerPlatform::blendLscTableForFlash(cammw_camera_vfe_mesh_rolloff_array_t* srcArg, cammw_camera_vfe_mesh_rolloff_array_t* dstArg) {
+    void* self = this;
+    (void)self;
+    const void* src = (const void*)srcArg;
+    void* dst = (void*)dstArg;
     // 原廠 sp+0x10 存放 4 個原始位元（閾值表的值），sp+0 存放 4 個原始位元（閾值表的鍵）。
     uint32_t vals[4];
     uint32_t keys[4];
@@ -98,7 +99,7 @@ extern "C" void halCtrlB21BlendLscTableForFlash(void* self, const void* src, voi
         }
     }
 
-    if (at<uint32_t>(dst, 0) == 0) {
+    if (static_cast<excalibur_layout::LscMeshFields*>(dst)->count == 0) {
         return;
     }
     const double keep = 1.0 - static_cast<double>(fv);
@@ -108,23 +109,24 @@ extern "C" void halCtrlB21BlendLscTableForFlash(void* self, const void* src, voi
         dstv = static_cast<float>(t);
     };
     uint32_t cnt = 0;
-    const uint8_t* sp = static_cast<const uint8_t*>(src);
-    uint8_t* dp = static_cast<uint8_t*>(dst);
+    const float* s0 = static_cast<const excalibur_layout::LscMeshFields*>(src)->channel[0];
+    float* d0 = static_cast<excalibur_layout::LscMeshFields*>(dst)->channel[0];
     do {
         cnt++;
-        blend(at<float>(sp, 4), at<float>(dp, 4));
-        blend(at<float>(sp, 0x378), at<float>(dp, 0x378));
-        blend(at<float>(sp, 0x6ec), at<float>(dp, 0x6ec));
-        blend(at<float>(sp, 0xa60), at<float>(dp, 0xa60));
-        sp += 4;
-        dp += 4;
-    } while (cnt < at<uint32_t>(dst, 0));
+        blend(s0[0], d0[0]);
+        blend(s0[0xdd], d0[0xdd]);
+        blend(s0[2 * 0xdd], d0[2 * 0xdd]);
+        blend(s0[3 * 0xdd], d0[3 * 0xdd]);
+        s0 += 1;
+        d0 += 1;
+    } while (cnt < static_cast<excalibur_layout::LscMeshFields*>(dst)->count);
 }
 
 // ---- CammwCameraBayerPlatform::suppressLscTable2(table)（0x4a9f0）----
-extern "C" void halCtrlB21SuppressLscTable2(void* self, void* dst)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform17suppressLscTable2EP37cammw_camera_vfe_mesh_rolloff_array_t");
-extern "C" void halCtrlB21SuppressLscTable2(void* self, void* dst) {
+void excalibur::CammwCameraBayerPlatform::suppressLscTable2(cammw_camera_vfe_mesh_rolloff_array_t* dstArg) {
+    void* self = this;
+    (void)self;
+    void* dst = (void*)dstArg;
     const float fv9s = static_cast<float>(F(self)->iqCondition.suppressInput);
     const double t = (static_cast<double>(fv9s) * 1024.0 * 0x1p-16) / 6.0;
     const uint32_t uVar3 = f64ToU32(t);
@@ -167,22 +169,22 @@ extern "C" void halCtrlB21SuppressLscTable2(void* self, void* dst) {
         fv9 = fv9 - (fVar11 / fVar10) * fVar12;
     }
     const float s16 = fv9 / 100.0f;
-    if (at<uint32_t>(dst, 0) != 0) {
+    if (static_cast<excalibur_layout::LscMeshFields*>(dst)->count != 0) {
         const double k = static_cast<double>(s16);
         uint32_t cnt = 0;
-        uint8_t* p = static_cast<uint8_t*>(dst) + 0x6ec;
+        float* p = static_cast<excalibur_layout::LscMeshFields*>(dst)->channel[2];
         do {
             cnt++;
-            const double s4 = static_cast<double>(at<float>(p, -0x374));
-            const double s0 = static_cast<double>(at<float>(p, 0));
-            const double s2 = static_cast<double>(at<float>(p, 0x374));
-            const double s6 = static_cast<double>(at<float>(p, -0x6e8));
-            at<float>(p, -0x374) = static_cast<float>(1.0 + (s4 - 1.0) * k);
-            at<float>(p, 0) = static_cast<float>(1.0 + (s0 - 1.0) * k);
-            at<float>(p, 0x374) = static_cast<float>(1.0 + (s2 - 1.0) * k);
-            at<float>(p, -0x6e8) = static_cast<float>(1.0 + (s6 - 1.0) * k);
-            p += 4;
-        } while (cnt < at<uint32_t>(dst, 0));
+            const double s4 = static_cast<double>(p[-0xdd]);
+            const double s0 = static_cast<double>(p[0]);
+            const double s2 = static_cast<double>(p[0xdd]);
+            const double s6 = static_cast<double>(p[-2 * 0xdd]);
+            p[-0xdd] = static_cast<float>(1.0 + (s4 - 1.0) * k);
+            p[0] = static_cast<float>(1.0 + (s0 - 1.0) * k);
+            p[0xdd] = static_cast<float>(1.0 + (s2 - 1.0) * k);
+            p[-2 * 0xdd] = static_cast<float>(1.0 + (s6 - 1.0) * k);
+            p += 1;
+        } while (cnt < static_cast<excalibur_layout::LscMeshFields*>(dst)->count);
     }
     F(self)->debug.suppressData2 = s16;
     aeabiMemcpy4(&F(self)->debug.suppressData2Mesh, dst, 0xdd4);

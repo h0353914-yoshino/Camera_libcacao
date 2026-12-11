@@ -3,13 +3,12 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
 
 extern "C" {
 void PAL_MemSet(void*, int, uint32_t);
 void PAL_MemCopy(void*, const void*, uint32_t);
 int32_t PAL_MemCmp(const void*, const void*, uint32_t);
-float bayerGetSuppressLevel(uint32_t, uint32_t, const void*)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase16getSuppressLevelEhjPKNS_29HalCtrl_PlatformSuppressLevelE");
 void aeabiMemcpy4(void*, const void*, uint32_t) __asm__("__aeabi_memcpy4");
 }
 
@@ -27,16 +26,17 @@ inline excalibur_layout::CammwCameraBayerPlatformFields* F(void* p) {
 }  // namespace
 
 // ---- CammwCameraBayerPlatform::onGetIqParameterDebugData(CammwCameraBase::DebugData*)（0x430fc）----
-extern "C" int32_t halCtrlBayerPlatformOnGetIqParameterDebugData(void* self, void* dbg)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform25onGetIqParameterDebugDataEPNS_15CammwCameraBase9DebugDataE");
-extern "C" int32_t halCtrlBayerPlatformOnGetIqParameterDebugData(void* self, void* dbg) {
+int32_t excalibur::CammwCameraBayerPlatform::onGetIqParameterDebugData(CammwCameraBase::DebugData* dbgArg) {
+    void* self = this;
+    (void)self;
+    void* dbg = (void*)dbgArg;
     int32_t r4;
     if (dbg == nullptr) {
         r4 = -0x67;
     } else {
         PAL_MemSet(dbg, 0, 0x11804);
         r4 = 0;
-        PAL_MemCopy(dbg, reinterpret_cast<uint8_t*>(&F(self)->ispBank[0].blackLevelCorrection[0]), 0x7058);
+        PAL_MemCopy(dbg, &F(self)->ispBank, sizeof(F(self)->ispBank));
         PAL_MemCopy(static_cast<uint8_t*>(dbg) + 0x7058, static_cast<uint8_t*>(self) + 0x10481c, 0xe34);
         at<uint32_t>(dbg, 0x11800) = 0x7e8c;
     }
@@ -45,22 +45,24 @@ extern "C" int32_t halCtrlBayerPlatformOnGetIqParameterDebugData(void* self, voi
 
 // ---- CammwCameraBayerPlatform::updateDemosaic(IqOperation)（0x47fa4）----
 // 回傳 void：r0 僅為常數 0／1（未承載呼叫結果）。
-extern "C" void halCtrlBayerPlatformUpdateDemosaic(void* self, uint32_t iq)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform14updateDemosaicENS_20CammwCameraBayerBase11IqOperationE");
-extern "C" void halCtrlBayerPlatformUpdateDemosaic(void* self, uint32_t iq) {
-    at<uint16_t>(self, 0xfe7ac) = 0;
-    at<uint16_t>(self, 0x101fd8) = 0;
+void excalibur::CammwCameraBayerPlatform::updateDemosaic(CammwCameraBayerBase::IqOperation iqArg) {
+    void* self = this;
+    (void)self;
+    uint32_t iq = iqArg.word0;
+    // 兩個 bank 的 demosaic 記錄開頭 operation／updated 兩位元組以 u16 一次清零
+    at<uint16_t>(&F(self)->ispBank[0].demosaic, 0) = 0;
+    at<uint16_t>(&F(self)->ispBank[1].demosaic, 0) = 0;
     if ((iq & 0xff) == 0) {
         F(self)->demosaicOperationDebug = 0;
         return;
     }
-    void* dst = reinterpret_cast<uint8_t*>(&F(self)->ispBank[0].demosaic[4]);
+    void* dst = &F(self)->ispBank[0].demosaic.data;
     const void* src = reinterpret_cast<uint8_t*>(&F(self)->ispParamDataPlatform.demosaicBlock[4]);
     if (PAL_MemCmp(dst, src, 0x48) != 0) {
         aeabiMemcpy4(dst, src, 0x48);
-        F(self)->ispBank[0].demosaic[1] = 1;
+        F(self)->ispBank[0].demosaic.updated = 1;
     }
-    F(self)->ispBank[0].demosaic[0] = 1;
+    F(self)->ispBank[0].demosaic.operation = 1;
     F(self)->demosaicOperationDebug = 1;
 }
 
@@ -69,10 +71,11 @@ extern "C" void halCtrlBayerPlatformUpdateDemosaic(void* self, uint32_t iq) {
 
 // ---- CammwCameraBayerPlatform::updateColorSpaceTransform(IqOperation)（0x44f80）----
 // 回傳 void：結尾 r0 僅為堆疊保護用的 guard 值。
-extern "C" void halCtrlBayerPlatformUpdateColorSpaceTransform(void* self, uint32_t iq)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform25updateColorSpaceTransformENS_20CammwCameraBayerBase11IqOperationE");
-extern "C" void halCtrlBayerPlatformUpdateColorSpaceTransform(void* self, uint32_t iq) {
-    uint8_t* r6 = reinterpret_cast<uint8_t*>(&F(self)->ispBank[0].colorSpaceTransform[0]);
+void excalibur::CammwCameraBayerPlatform::updateColorSpaceTransform(CammwCameraBayerBase::IqOperation iqArg) {
+    void* self = this;
+    (void)self;
+    uint32_t iq = iqArg.word0;
+    uint8_t* r6 = reinterpret_cast<uint8_t*>(&F(self)->ispBank[0].colorSpaceTransform);
     const uint8_t* fp = static_cast<const uint8_t*>(self) + 0x8afc8;
     uint8_t buf[40];
     for (uint32_t sb = 0; sb < 2; ++sb) {
@@ -100,40 +103,42 @@ extern "C" void halCtrlBayerPlatformUpdateColorSpaceTransform(void* self, uint32
 
 // ---- CammwCameraBayerPlatform::updateChromaSuppression(IqOperation)（0x470f6）----
 // 回傳 void：結尾 r0 為常數位址計算結果，無呼叫結果。
-extern "C" void halCtrlBayerPlatformUpdateChromaSuppression(void* self, uint32_t iq)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform23updateChromaSuppressionENS_20CammwCameraBayerBase11IqOperationE");
-extern "C" void halCtrlBayerPlatformUpdateChromaSuppression(void* self, uint32_t iq) {
-    F(self)->ispBank[1].chromaSuppression[1] = 0;
-    F(self)->ispBank[0].chromaSuppression[1] = 0;
+void excalibur::CammwCameraBayerPlatform::updateChromaSuppression(CammwCameraBayerBase::IqOperation iqArg) {
+    void* self = this;
+    (void)self;
+    uint32_t iq = iqArg.word0;
+    F(self)->ispBank[1].chromaSuppression.updated = 0;
+    F(self)->ispBank[0].chromaSuppression.updated = 0;
     if ((iq & 0xff) != 0) {
-        float f = bayerGetSuppressLevel(1, F(self)->iqCondition.suppressInput, reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[6].suppressLevel[0]));
+        float f = excalibur::CammwCameraBayerBase::getSuppressLevel(1, F(self)->iqCondition.suppressInput, reinterpret_cast<excalibur::HalCtrl_PlatformSuppressLevel const*>(reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[6].suppressLevel[0])));
         uint32_t lvl = static_cast<uint32_t>(f);
         if (lvl > 4) {
             lvl = 0;
         }
         F(self)->chromaSuppressionLevel = static_cast<uint8_t>(lvl);
-        uint8_t* r6 = reinterpret_cast<uint8_t*>(&F(self)->ispBank[0].chromaSuppression[2]);
+        uint8_t* r6 = F(self)->ispBank[0].chromaSuppression.lumaThreshold;
         const uint8_t* r7 = static_cast<const uint8_t*>(self) + lvl * 6 + 0x8adf4;
         if (PAL_MemCmp(r6, r7, 6) != 0) {
-            F(self)->ispBank[0].chromaSuppression[1] = 1;
+            F(self)->ispBank[0].chromaSuppression.updated = 1;
             for (uint32_t k = 0; k < 6; ++k) {
                 r6[k] = r7[k];
             }
         }
     }
-    F(self)->ispBank[1].chromaSuppression[0] = 0;
-    F(self)->ispBank[0].chromaSuppression[0] = static_cast<uint8_t>(iq);
+    F(self)->ispBank[1].chromaSuppression.operation = 0;
+    F(self)->ispBank[0].chromaSuppression.operation = static_cast<uint8_t>(iq);
     F(self)->chromaSuppressionOperation = static_cast<uint8_t>(iq);
 }
 
 // ---- CammwCameraBayerPlatform::updateWhiteBalanceGain(IqOperation)（0x48508）----
 // 回傳 void：結尾 r0 僅為堆疊保護用的 guard 值。
-extern "C" void halCtrlBayerPlatformUpdateWhiteBalanceGain(void* self, uint32_t iq)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform22updateWhiteBalanceGainENS_20CammwCameraBayerBase11IqOperationE");
-extern "C" void halCtrlBayerPlatformUpdateWhiteBalanceGain(void* self, uint32_t iq) {
-    F(self)->ispBank[1].whiteBalanceGain[1] = 0;
-    F(self)->ispBank[0].whiteBalanceGain[1] = 0;
-    uint8_t* r6 = reinterpret_cast<uint8_t*>(&F(self)->ispBank[0].whiteBalanceGain[0]);
+void excalibur::CammwCameraBayerPlatform::updateWhiteBalanceGain(CammwCameraBayerBase::IqOperation iqArg) {
+    void* self = this;
+    (void)self;
+    uint32_t iq = iqArg.word0;
+    F(self)->ispBank[1].whiteBalanceGain.updated = 0;
+    F(self)->ispBank[0].whiteBalanceGain.updated = 0;
+    uint8_t* r6 = reinterpret_cast<uint8_t*>(&F(self)->ispBank[0].whiteBalanceGain);
     if ((iq & 0xff) != 0) {
         uint8_t buf[16];
         for (uint32_t k = 0; k < 4; ++k) {
@@ -153,5 +158,5 @@ extern "C" void halCtrlBayerPlatformUpdateWhiteBalanceGain(void* self, uint32_t 
         }
     }
     r6[0] = static_cast<uint8_t>(iq);
-    F(self)->ispBank[1].whiteBalanceGain[0] = 0;
+    F(self)->ispBank[1].whiteBalanceGain.operation = 0;
 }

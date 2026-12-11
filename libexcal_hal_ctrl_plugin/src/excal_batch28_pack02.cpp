@@ -3,11 +3,13 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
+#include "../include/excal_param_a.h"
 
 extern "C" {
 void PAL_MemSet(void*, int, uint32_t);
 void objectBaseCtor(void*) __asm__("_ZN9excalibur10ObjectBaseC2Ev");
-void objectBaseRegisterClass(void*) __asm__("_ZN9excalibur10ObjectBase13registerClassEv");
 void bayerBaseCtor(void*) __asm__("_ZN9excalibur20CammwCameraBayerBaseC2Ev");
 void bayerPlatformDebugCtor(void*, void*) __asm__("_ZN9excalibur24CammwCameraBayerPlatform5DebugC2EPS0_");
 extern const uint8_t bayerPlatformVtable[] __asm__("_ZTVN9excalibur24CammwCameraBayerPlatformE");
@@ -35,10 +37,10 @@ inline uint8_t* offsetOf(void* base, uint32_t offset) {
 // 各 HalCtrlPlatform*Param 建構子（本庫無名內部函式 0x4154c～0x416d4），僅 vtable 與清除大小不同。
 inline void constructParam(void* self, const uint8_t* vtable, uint32_t size) {
     objectBaseCtor(self);
-    at<const uint8_t*>(self, 0) = compParamBaseVtable + 8;
-    objectBaseRegisterClass(self);
-    at<const uint8_t*>(self, 0) = vtable + 8;
-    PAL_MemSet(offsetOf(self, 0xa4), 0, size);
+    excalibur_layout::asDbItem(self)->vptr = compParamBaseVtable + 8;
+    static_cast<excalibur::ObjectBase*>(self)->registerClass();
+    excalibur_layout::asDbItem(self)->vptr = vtable + 8;
+    PAL_MemSet(excalibur_layout::asDbItem(self)->payload, 0, size);
 }
 
 inline excalibur_layout::CammwCameraBayerPlatformFields* F(void* p) {
@@ -51,7 +53,7 @@ inline excalibur_layout::CammwCameraBayerPlatformFields* F(void* p) {
 extern "C" void* bayerPlatformCtorC2(void* self) __asm__("_ZN9excalibur24CammwCameraBayerPlatformC2Ev");
 extern "C" void* bayerPlatformCtorC2(void* self) {
     bayerBaseCtor(self);
-    at<const uint8_t*>(self, 0) = bayerPlatformVtable + 8;
+    F(self)->vptr = const_cast<uint8_t*>(bayerPlatformVtable + 8);
     constructParam(reinterpret_cast<uint8_t*>(&F(self)->ecccFile), ecccParamVtable, 0x663c);
     constructParam(reinterpret_cast<uint8_t*>(&F(self)->nreeFile), nreeParamVtable, 0x18f6c);
     constructParam(reinterpret_cast<uint8_t*>(&F(self)->abfFile), abfParamVtable, 0x9930);
@@ -61,15 +63,15 @@ extern "C" void* bayerPlatformCtorC2(void* self) {
     constructParam(reinterpret_cast<uint8_t*>(&F(self)->ltmFile), ltmParamVtable, 0xf7c);
     bayerPlatformDebugCtor(reinterpret_cast<uint8_t*>(&F(self)->debug), self);
     PAL_MemSet(reinterpret_cast<uint8_t*>(&F(self)->ispParamDataPlatform), 0, 0x75e98);
-    PAL_MemSet(reinterpret_cast<uint8_t*>(&F(self)->ispBank), 0, 0x7058);
+    PAL_MemSet(&F(self)->ispBank, 0, sizeof(F(self)->ispBank));
     PAL_MemSet(reinterpret_cast<uint8_t*>(&F(self)->lscCorrection), 0, 0xdd8);
     PAL_MemSet(reinterpret_cast<uint8_t*>(&F(self)->pprocCfg), 0, 0xe34);
     PAL_MemSet(reinterpret_cast<uint8_t*>(&F(self)->tintlessResult), 0, 0xde8);
     PAL_MemSet(reinterpret_cast<uint8_t*>(&F(self)->iirState), 0, 0x2988);
     PAL_MemSet(reinterpret_cast<uint8_t*>(&F(self)->colorMatrixAdjusted), 0, 0x48);
     PAL_MemSet(reinterpret_cast<uint8_t*>(&F(self)->f_108e08), 0, 0xc);
-    at<uint32_t>(self, 0xb48) = 0;
-    at<uint32_t>(self, 0xb4c) = 0;
+    reinterpret_cast<uint32_t*>(&F(self)->lscScale)[0] = 0;
+    reinterpret_cast<uint32_t*>(&F(self)->lscScale)[1] = 0;
     return self;
 }
 extern "C" void* bayerPlatformCtorC1(void* self) __asm__("_ZN9excalibur24CammwCameraBayerPlatformC1Ev")

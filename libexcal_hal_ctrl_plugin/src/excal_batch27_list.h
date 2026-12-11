@@ -3,6 +3,8 @@
 #include <stdint.h>
 
 #include "excal_batch9_locklist.h"
+#include "../include/excal_vtbl.h"
+#include "../include/excal_param_a.h"
 
 extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
@@ -20,34 +22,37 @@ inline T& b27At(void* object, uint32_t offset) {
 
 // 原廠 0x2786e（原廠為獨立函式）：自內部清單摘下節點，再呼叫節點的刪除虛擬函式（vtable+4）。
 __attribute__((noinline, unused)) void listRemoveNode(uint8_t* list, uint8_t* node) {
+    using namespace excalibur_layout;
     if (node == nullptr) {
         return;
     }
-    if (b27At<uint8_t*>(list, 8) == node) {
-        b27At<uint8_t*>(list, 8) = b27At<uint8_t*>(node, 8);
+    PalListFields* const owner = asList(list);
+    PalListNodeFields* const target = asListNode(node);
+    if (owner->head == target) {
+        owner->head = target->next;
     }
-    if (b27At<uint8_t*>(list, 0xc) == node) {
-        b27At<uint8_t*>(list, 0xc) = b27At<uint8_t*>(node, 0xc);
+    if (owner->tail == target) {
+        owner->tail = target->prev;
     }
-    if (uint8_t* previous = b27At<uint8_t*>(node, 0xc)) {
-        b27At<uint8_t*>(previous, 8) = b27At<uint8_t*>(node, 8);
+    if (PalListNodeFields* previous = target->prev) {
+        previous->next = target->next;
     }
-    if (uint8_t* next = b27At<uint8_t*>(node, 8)) {
-        b27At<uint8_t*>(next, 0xc) = b27At<uint8_t*>(node, 0xc);
+    if (PalListNodeFields* next = target->next) {
+        next->prev = target->prev;
     }
-    --b27At<uint32_t>(list, 4);
-    using Delete = void (*)(void*);
-    (*reinterpret_cast<Delete**>(node))[4 / 4](node);
+    --owner->count;
+    reinterpret_cast<excalibur::PalPtrListNode*>(node)->destroyDeleting_();
 }
 
 // 原廠 0x275c0：鎖住後取出表頭節點的內容（無節點時為 0）。
 inline void* lockedPopRoot(uint8_t* list) {
+    using namespace excalibur_layout;
     uint32_t lock[2];
-    batch9AutoLockConstructor(lock, list + 4);
+    batch9AutoLockConstructor(lock, excalibur_layout::asLockList(list)->mutex);
     void* value = nullptr;
-    if (uint8_t* head = b27At<uint8_t*>(list, 0x94)) {
-        value = b27At<void*>(head, 4);
-        listRemoveNode(list + 0x8c, head);
+    if (PalListNodeFields* head = asLockList(list)->list.head) {
+        value = head->value;
+        listRemoveNode(reinterpret_cast<uint8_t*>(&asLockList(list)->list), reinterpret_cast<uint8_t*>(head));
     }
     batch9AutoLockDestructor(lock);
     return value;
@@ -81,11 +86,11 @@ inline void destroyArray(B27Array* array, void* const* vtable) {
 
 // 虛擬函式 vtable+0xc：釋放；vtable+8：配置。
 inline void arrayFree(B27Array* array) {
-    reinterpret_cast<void (*)(B27Array*)>(array->vtable[3])(array);
+    reinterpret_cast<excalibur::PalArray*>(array)->free();
 }
 
 inline int arrayAllocate(B27Array* array, uint32_t count) {
-    return reinterpret_cast<int (*)(B27Array*, uint32_t)>(array->vtable[2])(array, count);
+    return reinterpret_cast<excalibur::PalArray*>(array)->alloc(count);
 }
 
 // 原廠 0x27530／0x29790：excal_pal::Array<T>::operator[]。
@@ -110,7 +115,7 @@ using B27Match = int (*)(void*, void*);
 // 原廠 0x27a18／0x32b00：蒐集清單節點。
 __attribute__((noinline, unused)) int getNodes(uint8_t* list, uint32_t position, B27Match match, void* context,
                                        uint32_t maximum, B27Array* nodes) {
-    const uint32_t count = b27At<uint32_t>(list, 0x90);
+    const uint32_t count = excalibur_layout::asLockList(list)->list.count;
     if (maximum == 0) {
         maximum = count;
     }
@@ -125,19 +130,20 @@ __attribute__((noinline, unused)) int getNodes(uint8_t* list, uint32_t position,
     if (count == 0) {
         return 0;
     }
-    uint8_t** link = reinterpret_cast<uint8_t**>(list + (position == 0 ? 0x94 : 0x98));
+    excalibur_layout::PalListNodeFields** link = position == 0 ? &excalibur_layout::asLockList(list)->list.head
+                                                               : &excalibur_layout::asLockList(list)->list.tail;
     uint32_t found = 0;
     uint32_t visited = 0;
     do {
-        uint8_t* const node = *link;
-        if (match == nullptr || match(b27At<void*>(node, 4), context) != 0) {
+        excalibur_layout::PalListNodeFields* const node = *link;
+        if (match == nullptr || match(node->value, context) != 0) {
             *arrayAt(nodes, found) = node;
             ++found;
             if (found >= maximum) {
                 break;
             }
         }
-        link = reinterpret_cast<uint8_t**>(node + (position == 0 ? 8 : 0xc));
+        link = position == 0 ? &node->next : &node->prev;
         ++visited;
     } while (visited < count);
     return static_cast<int>(found);
@@ -148,7 +154,7 @@ template <void* const* NodeArrayVtable>
 __attribute__((noinline)) int getItems(uint8_t* list, uint32_t position, B27Match match, void* context,
                                        uint32_t maximum, B27Array* items) {
     uint32_t lock[2];
-    batch9AutoLockConstructor(lock, list + 4);
+    batch9AutoLockConstructor(lock, excalibur_layout::asLockList(list)->mutex);
     B27Array nodes;
     constructArray(&nodes, NodeArrayVtable);
     int result = -103;
@@ -162,7 +168,7 @@ __attribute__((noinline)) int getItems(uint8_t* list, uint32_t position, B27Matc
             } else {
                 const uint32_t total = static_cast<uint32_t>(result);
                 for (uint32_t index = 0; index != total; ++index) {
-                    void* const value = b27At<void*>(*arrayAt(&nodes, index), 4);
+                    void* const value = excalibur_layout::asListNode(*arrayAt(&nodes, index))->value;
                     *arrayAt(items, index) = value;
                 }
             }
@@ -175,33 +181,35 @@ __attribute__((noinline)) int getItems(uint8_t* list, uint32_t position, B27Matc
 
 // 原廠 0x27680／0x32c50／0x32fe4：配置節點並接到清單尾端。
 template <void* const* NodeVtable>
-__attribute__((noinline)) int listPushLast(uint8_t* list, void* value) {
+__attribute__((noinline)) int listPushLast(uint8_t* ownerBase, void* value) {
+    excalibur_layout::PalListFields* const owner = excalibur_layout::asList(ownerBase);
     if (value == nullptr) {
         return -103;
     }
-    auto* node = static_cast<void**>(b27New(0x10));
-    node[1] = value;
-    node[2] = nullptr;
-    node[3] = nullptr;
-    node[0] = const_cast<void**>(NodeVtable + 2);
-    auto& count = b27At<uint32_t>(list, 4);
-    auto& head = b27At<void*>(list, 8);
-    auto& tail = b27At<void*>(list, 0xc);
+    using namespace excalibur_layout;
+    auto* node = static_cast<PalListNodeFields*>(b27New(0x10));
+    node->value = value;
+    node->next = nullptr;
+    node->prev = nullptr;
+    node->vptr = const_cast<void**>(NodeVtable + 2);
+    auto& count = owner->count;
+    auto& head = owner->head;
+    auto& tail = owner->tail;
     if (count == 0) {
         if (head == nullptr) {
             head = node;
             tail = node;
         } else {
-            b27At<void*>(node, 8) = head;
-            b27At<void*>(head, 0xc) = node;
+            node->next = head;
+            head->prev = node;
             head = node;
         }
     } else {
         if (tail == nullptr) {
             head = node;
         } else {
-            b27At<void*>(node, 0xc) = tail;
-            b27At<void*>(tail, 8) = node;
+            node->prev = tail;
+            tail->next = node;
         }
         tail = node;
     }
@@ -213,7 +221,7 @@ __attribute__((noinline)) int listPushLast(uint8_t* list, void* value) {
 template <void* const* NodeVtable>
 inline void pushLast(uint8_t* list, void* value) {
     uint32_t lock[2];
-    batch9AutoLockConstructor(lock, list + 4);
+    batch9AutoLockConstructor(lock, excalibur_layout::asLockList(list)->mutex);
     listPushLast<NodeVtable>(list + 0x8c, value);
     batch9AutoLockDestructor(lock);
 }

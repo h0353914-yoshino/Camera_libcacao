@@ -3,10 +3,9 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
 
 extern "C" {
-float calcBlendRatioForLscTable(uint32_t, uint32_t, const void*)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase25calcBlendRatioForLscTableEjjPKNS_32HalCtrl_PlatformEcccLscBlendInfoE");
 }
 
 namespace {
@@ -38,14 +37,15 @@ inline uint32_t floatBits(float v) {
 
 // ---- CammwCameraBayerPlatform::blendLscTable(src, dst)（0x4b1dc）----
 // 無元素時 r0 為 calcBlendRatio 的浮點位元；否則 r0 為迴圈計數。
-extern "C" uint32_t halCtrlB21BlendLscTable(void* self, const void* src, void* dst)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform13blendLscTableEPK37cammw_camera_vfe_mesh_rolloff_array_tPS1_");
-extern "C" uint32_t halCtrlB21BlendLscTable(void* self, const void* src, void* dst) {
-    float ratio = calcBlendRatioForLscTable(F(self)->iqCondition.aeValue, F(self)->iqCondition.ctValue,
-                                            F(self)->ispParamDataPlatform.lscBlendThresh);
+uint32_t excalibur::CammwCameraBayerPlatform::blendLscTable(const cammw_camera_vfe_mesh_rolloff_array_t* srcArg, cammw_camera_vfe_mesh_rolloff_array_t* dstArg) {
+    void* self = this;
+    (void)self;
+    const void* src = (const void*)srcArg;
+    void* dst = (void*)dstArg;
+    float ratio = excalibur::CammwCameraBayerBase::calcBlendRatioForLscTable(F(self)->iqCondition.aeValue, F(self)->iqCondition.ctValue, reinterpret_cast<excalibur::HalCtrl_PlatformEcccLscBlendInfo const*>(F(self)->ispParamDataPlatform.lscBlendThresh));
     F(self)->debug.lscBlendRatio = ratio;
     F(self)->lscBlendRatio = ratio;
-    if (at<uint32_t>(dst, 0) == 0) {
+    if (static_cast<excalibur_layout::LscMeshFields*>(dst)->count == 0) {
         return floatBits(ratio);
     }
     const double keep = 1.0 - static_cast<double>(ratio);
@@ -55,24 +55,28 @@ extern "C" uint32_t halCtrlB21BlendLscTable(void* self, const void* src, void* d
         dstv = static_cast<float>(t);
     };
     uint32_t cnt = 0;
-    const uint8_t* sp = static_cast<const uint8_t*>(src);
-    uint8_t* dp = static_cast<uint8_t*>(dst);
+    const auto* sp = static_cast<const excalibur_layout::LscMeshFields*>(src);
+    auto* dp = static_cast<excalibur_layout::LscMeshFields*>(dst);
+    const float* s0 = sp->channel[0];
+    float* d0 = dp->channel[0];
     do {
         cnt++;
-        blend(at<float>(sp, 4), at<float>(dp, 4));
-        blend(at<float>(sp, 0x378), at<float>(dp, 0x378));
-        blend(at<float>(sp, 0x6ec), at<float>(dp, 0x6ec));
-        blend(at<float>(sp, 0xa60), at<float>(dp, 0xa60));
-        sp += 4;
-        dp += 4;
-    } while (cnt < at<uint32_t>(dst, 0));
+        blend(s0[0], d0[0]);
+        blend(s0[0xdd], d0[0xdd]);
+        blend(s0[2 * 0xdd], d0[2 * 0xdd]);
+        blend(s0[3 * 0xdd], d0[3 * 0xdd]);
+        s0 += 1;
+        d0 += 1;
+    } while (cnt < static_cast<excalibur_layout::LscMeshFields*>(dst)->count);
     return cnt;
 }
 
 // ---- CammwCameraBayerPlatform::selectMinLscTable(src, dst)（0x4b6f8）----
-extern "C" void halCtrlB21SelectMinLscTable(void* self, const void* src, void* dst)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform17selectMinLscTableEPK37cammw_camera_vfe_mesh_rolloff_array_tPS1_");
-extern "C" void halCtrlB21SelectMinLscTable(void* self, const void* src, void* dst) {
+void excalibur::CammwCameraBayerPlatform::selectMinLscTable(const cammw_camera_vfe_mesh_rolloff_array_t* srcArg, cammw_camera_vfe_mesh_rolloff_array_t* dstArg) {
+    void* self = this;
+    (void)self;
+    const void* src = (const void*)srcArg;
+    void* dst = (void*)dstArg;
     (void)self;
     float a0 = 0.0f, a2 = 0.0f, a4 = 0.0f, a6 = 0.0f;
     const uint8_t* r = static_cast<const uint8_t*>(src) + 0x730;
@@ -130,7 +134,7 @@ extern "C" void halCtrlB21SelectMinLscTable(void* self, const void* src, void* d
         sel = static_cast<const uint8_t*>(src) + 0x378;
     }
 
-    at<uint32_t>(dst, 0) = 0;
+    static_cast<excalibur_layout::LscMeshFields*>(dst)->count = 0;
     uint8_t* d = static_cast<uint8_t*>(dst) + 0x6ec;
     for (int k = 0; k < 221; k++) {
         at<uint32_t>(d, -0x6e8) = at<uint32_t>(sel, 4 * k);

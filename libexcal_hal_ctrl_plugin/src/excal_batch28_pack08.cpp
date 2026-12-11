@@ -3,16 +3,12 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
 
 extern "C" {
 // LightSrc、AE 值、色溫、AE 門檻表、色溫門檻表；回傳 3 個 double 的結構（以 r0 指向輸出）。
-void bayerBaseGetColorBlendRatio(double* out, uint32_t lightSrc, uint32_t ae, uint32_t ct, const void* aeThresh,
-                                 const void* ctThresh)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase18getColorBlendRatioENS_8LightSrcEjjPKNS_24HalCtrl_PlatformAeThreshEPKNS_24HalCtrl_PlatformCtThreshE");
 void bayerPlatformApplyIirFilter(void* self, uint32_t type, void* mesh)
     __asm__("_ZN9excalibur24CammwCameraBayerPlatform14applyIirFilterENS_23HalCtrl_PlatformIirTypeEP37cammw_camera_vfe_mesh_rolloff_array_t");
-void bayerPlatformSuppressLscTable(void* self, uint32_t iq0, uint32_t iq1, uint32_t module, void* mesh)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform16suppressLscTableENS_20CammwCameraBayerBase11IqOperationENS_33HalCtrl_PlatformAllIspColorModuleEP37cammw_camera_vfe_mesh_rolloff_array_t");
 }
 
 namespace {
@@ -31,18 +27,19 @@ inline excalibur_layout::CammwCameraBayerPlatformFields* F(void* p) {
 // ---- CammwCameraBayerPlatform::compensateLscGain(IqOperation, cammw_camera_vfe_mesh_rolloff_array_t*)（0x4afd4）----
 // IqOperation 為 8 位元組結構，以值傳遞佔 r1、r2；mesh 於 r3。
 // mesh 布局：[0] 為元素數 n；各通道 float 陣列位於 +0x4、+0x378、+0x6ec、+0xa60。
-extern "C" void bayerPlatformCompensateLscGain(void* self, uint32_t iq0, uint32_t iq1, void* mesh)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform17compensateLscGainENS_20CammwCameraBayerBase11IqOperationEP37cammw_camera_vfe_mesh_rolloff_array_t");
-extern "C" void bayerPlatformCompensateLscGain(void* self, uint32_t iq0, uint32_t iq1, void* mesh) {
+void excalibur::CammwCameraBayerPlatform::compensateLscGain(CammwCameraBayerBase::IqOperation iq0Arg, cammw_camera_vfe_mesh_rolloff_array_t* meshArg) {
+    void* self = this;
+    (void)self;
+    uint32_t iq0 = iq0Arg.word0;
+    uint32_t iq1 = iq0Arg.word1;
+    void* mesh = (void*)meshArg;
     double ratio[3];
-    bayerBaseGetColorBlendRatio(ratio, F(self)->iqCondition.lightSource, F(self)->iqCondition.aeValue,
-                                F(self)->iqCondition.ctValue, reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[1].aeThresh[0]),
-                                reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[1].ctThresh[0]));
+    reinterpret_cast<excalibur::CammwCameraBayerBase*>(ratio)->getColorBlendRatio(static_cast<excalibur::LightSrc>(F(self)->iqCondition.lightSource), F(self)->iqCondition.aeValue, F(self)->iqCondition.ctValue, reinterpret_cast<excalibur::HalCtrl_PlatformAeThresh const*>(reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[1].aeThresh[0])), reinterpret_cast<excalibur::HalCtrl_PlatformCtThresh const*>(reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[1].ctThresh[0])));
     F(self)->lscCompensateBlendRatio[0] = ratio[0];
     F(self)->lscCompensateBlendRatio[1] = ratio[1];
     F(self)->lscCompensateBlendRatio[2] = ratio[2];
-    bayerPlatformApplyIirFilter(self, 0, mesh);
-    if (at<uint32_t>(mesh, 0) != 0) {
+    static_cast<excalibur::CammwCameraBayerPlatform*>(self)->applyIirFilter(static_cast<excalibur::HalCtrl_PlatformIirType>(0), static_cast<cammw_camera_vfe_mesh_rolloff_array_t*>(mesh));
+    if (static_cast<excalibur_layout::LscMeshFields*>(mesh)->count != 0) {
         const double a = ratio[0];
         const double b = ratio[1];
         const double c = ratio[2];
@@ -52,12 +49,12 @@ extern "C" void bayerPlatformCompensateLscGain(void* self, uint32_t iq0, uint32_
             const float p1 = at<float>(self, 0xb5ac + o);
             const float p2 = at<float>(self, 0xb920 + o);
             const float q1 = at<float>(self, 0x9a04 + o);
-            const float q2 = at<float>(self, 0x9d78 + o);
+            const float q2 = F(self)->lscInfo.tableA[1][i];
             const float r1 = at<float>(self, 0xa7d8 + o);
-            const float r2 = at<float>(self, 0xab4c + o);
-            const float g1 = at<float>(mesh, 0x378 + o);
-            const float g2 = at<float>(mesh, 0x6ec + o);
-            const uint32_t mode = at<uint32_t>(self, 0xfac40);
+            const float r2 = F(self)->lscInfo.tableB[1][i];
+            const float g1 = static_cast<excalibur_layout::LscMeshFields*>(mesh)->channel[1][i];
+            const float g2 = static_cast<excalibur_layout::LscMeshFields*>(mesh)->channel[2][i];
+            const uint32_t mode = static_cast<uint32_t>(F(self)->ispParamDataPlatform.lscSourceIndex);
             double x1;
             double x2;
             if (mode == 2) {
@@ -72,14 +69,14 @@ extern "C" void bayerPlatformCompensateLscGain(void* self, uint32_t iq0, uint32_
             }
             const float n1 = static_cast<float>(x1);
             const float n2 = static_cast<float>(x2);
-            at<float>(mesh, 0x378 + o) = n1;
-            at<float>(mesh, 0x6ec + o) = n2;
+            static_cast<excalibur_layout::LscMeshFields*>(mesh)->channel[1][i] = n1;
+            static_cast<excalibur_layout::LscMeshFields*>(mesh)->channel[2][i] = n2;
             const float k = (n2 + n1) / (g1 + g2);
-            at<float>(mesh, 0x4 + o) = at<float>(mesh, 0x4 + o) * k;
+            static_cast<excalibur_layout::LscMeshFields*>(mesh)->channel[0][i] = static_cast<excalibur_layout::LscMeshFields*>(mesh)->channel[0][i] * k;
             at<float>(mesh, 0xa60 + o) = k * at<float>(mesh, 0xa60 + o);
             ++i;
-        } while (i < at<uint32_t>(mesh, 0));
+        } while (i < static_cast<excalibur_layout::LscMeshFields*>(mesh)->count);
     }
-    bayerPlatformSuppressLscTable(self, iq0, iq1, 1, mesh);
-    bayerPlatformApplyIirFilter(self, 1, mesh);
+    static_cast<excalibur::CammwCameraBayerPlatform*>(self)->suppressLscTable(excalibur::CammwCameraBayerBase::IqOperation{iq0, iq1}, static_cast<excalibur::HalCtrl_PlatformAllIspColorModule>(1), static_cast<cammw_camera_vfe_mesh_rolloff_array_t*>(mesh));
+    static_cast<excalibur::CammwCameraBayerPlatform*>(self)->applyIirFilter(static_cast<excalibur::HalCtrl_PlatformIirType>(1), static_cast<cammw_camera_vfe_mesh_rolloff_array_t*>(mesh));
 }

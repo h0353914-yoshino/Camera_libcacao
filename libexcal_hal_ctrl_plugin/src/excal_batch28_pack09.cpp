@@ -3,19 +3,13 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
 
 extern "C" {
 void __aeabi_memcpy4(void*, const void*, uint32_t);
 void PAL_MemSet(void*, int, uint32_t);
 int PAL_MemCmp(const void*, const void*, uint32_t);
-void bayerBaseGetColorBlendRatio(double* out, uint32_t lightSrc, uint32_t ae, uint32_t ct, const void* aeThresh,
-                                 const void* ctThresh)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase18getColorBlendRatioENS_8LightSrcEjjPKNS_24HalCtrl_PlatformAeThreshEPKNS_24HalCtrl_PlatformCtThreshE");
-int bayerBaseCalcLscInterpolation(const void* source, void* destination)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase20calcLscInterpolationEPKNS0_16LscInterpolationEPS1_");
 void __aeabi_memcpy4(void*, const void*, uint32_t);
-void bayerPlatformSuppressLscTable(void* self, uint32_t iq0, uint32_t iq1, uint32_t module, void* mesh)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform16suppressLscTableENS_20CammwCameraBayerBase11IqOperationENS_33HalCtrl_PlatformAllIspColorModuleEP37cammw_camera_vfe_mesh_rolloff_array_t");
 }
 
 namespace {
@@ -50,9 +44,12 @@ inline excalibur_layout::CammwCameraBayerPlatformFields* F(void* p) {
 }  // namespace
 
 // ---- CammwCameraBayerPlatform::updateLensShadingCorrectionForConventional(IqOperation, mesh*)（0x49fc0）----
-extern "C" void bayerPlatformUpdateLscForConventional(void* self, uint32_t iq0, uint32_t iq1, void* mesh)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform42updateLensShadingCorrectionForConventionalENS_20CammwCameraBayerBase11IqOperationEP37cammw_camera_vfe_mesh_rolloff_array_t");
-extern "C" void bayerPlatformUpdateLscForConventional(void* self, uint32_t iq0, uint32_t iq1, void* mesh) {
+void excalibur::CammwCameraBayerPlatform::updateLensShadingCorrectionForConventional(CammwCameraBayerBase::IqOperation iq0Arg, cammw_camera_vfe_mesh_rolloff_array_t* meshArg) {
+    void* self = this;
+    (void)self;
+    uint32_t iq0 = iq0Arg.word0;
+    uint32_t iq1 = iq0Arg.word1;
+    void* mesh = (void*)meshArg;
     const uint32_t sensor = F(self)->deviceInfo;
     const uint32_t mode0 = F(self)->f_2dd0;
     const uint32_t mode1 = F(self)->f_2dd4;
@@ -106,7 +103,7 @@ extern "C" void bayerPlatformUpdateLscForConventional(void* self, uint32_t iq0, 
                 to.field[1] = height;
                 to.field[3] = ((0x6400 - width) >> 1) & 0x7ffffffe;
                 to.field[4] = ((0x6400 - height) >> 1) & 0x7ffffffe;
-                if (bayerBaseCalcLscInterpolation(&from, &to) < 0) {
+                if (excalibur::CammwCameraBayerBase::calcLscInterpolation(reinterpret_cast<excalibur::CammwCameraBayerBase::LscInterpolation const*>(&from), reinterpret_cast<excalibur::CammwCameraBayerBase::LscInterpolation*>(&to)) < 0) {
                     F(self)->lscConventionalOperation = static_cast<uint8_t>(iq0);
                     return;
                 }
@@ -121,8 +118,7 @@ extern "C" void bayerPlatformUpdateLscForConventional(void* self, uint32_t iq0, 
             __aeabi_memcpy4(reinterpret_cast<uint8_t*>(&F(self)->lscInfo.gridWidth), table, 0x3758);
         }
         double ratio[3];
-        bayerBaseGetColorBlendRatio(ratio, F(self)->iqCondition.lightSource, F(self)->iqCondition.aeValue,
-                                    F(self)->iqCondition.ctValue, reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[0].aeThresh[0]), offsetOf(self, 0xc084));
+        reinterpret_cast<excalibur::CammwCameraBayerBase*>(ratio)->getColorBlendRatio(static_cast<excalibur::LightSrc>(F(self)->iqCondition.lightSource), F(self)->iqCondition.aeValue, F(self)->iqCondition.ctValue, reinterpret_cast<excalibur::HalCtrl_PlatformAeThresh const*>(reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[0].aeThresh[0])), reinterpret_cast<excalibur::HalCtrl_PlatformCtThresh const*>(offsetOf(self, 0xc084)));
         const double first = ratio[0];
         const double second = ratio[1];
         const double third = ratio[2];
@@ -130,7 +126,7 @@ extern "C" void bayerPlatformUpdateLscForConventional(void* self, uint32_t iq0, 
         F(self)->lscConventionalBlendRatio[1] = second;
         F(self)->lscConventionalBlendRatio[2] = third;
         const uint32_t count = F(self)->ispParamDataPlatform.f_894d0;
-        at<uint32_t>(mesh, 0) = count;
+        static_cast<excalibur_layout::LscMeshFields*>(mesh)->count = count;
         if (count != 0) {
             uint32_t i = 0;
             do {
@@ -145,9 +141,9 @@ extern "C" void bayerPlatformUpdateLscForConventional(void* self, uint32_t iq0, 
                     }
                 }
                 ++i;
-            } while (i < at<uint32_t>(mesh, 0));
+            } while (i < static_cast<excalibur_layout::LscMeshFields*>(mesh)->count);
         }
-        bayerPlatformSuppressLscTable(self, iq0, iq1, 0, mesh);
+        static_cast<excalibur::CammwCameraBayerPlatform*>(self)->suppressLscTable(excalibur::CammwCameraBayerBase::IqOperation{iq0, iq1}, static_cast<excalibur::HalCtrl_PlatformAllIspColorModule>(0), static_cast<cammw_camera_vfe_mesh_rolloff_array_t*>(mesh));
     }
     F(self)->lscConventionalOperation = static_cast<uint8_t>(iq0);
 }

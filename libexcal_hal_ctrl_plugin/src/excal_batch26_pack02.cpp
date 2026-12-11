@@ -1,10 +1,12 @@
 // HalCtrl 第 26 批第 2 包還原（原廠 poplar 版 libexcal_hal_ctrl_plugin.so，Thumb-2）。
 // 寫法同 excal_batch6_pack07.cpp：extern "C" + __asm__ 指定原廠 mangled 名稱，以位元組偏移直接存取，不宣告類別。
 #include <stdint.h>
+#include "../include/excal_classes.h"
+#include "../include/excal_param_a.h"
+#include "../include/cammw_camera_base_layout.h"
 
 extern "C" {
 int32_t cammwCameraSetConfig(void*, const void*) __asm__("cammw_camera_set_config");
-int32_t cammwUtilConvert(int32_t) __asm__("_ZN9excalibur9CammwUtil7convertE11cammw_err_t");
 }
 
 namespace {
@@ -45,27 +47,29 @@ extern "C" int32_t halCtrlBayerBaseOnSetIspFocusStatsData(void* self, FocusStats
         return 0;
     }
     // cammw_camera_set_config 的設定區塊（原廠 sp+4，長 0x23c）。
-    uint8_t cfg[0x23c];
-    store<uint32_t>(cfg, 0x00, 0x13);
-    store<uint32_t>(cfg, 0x04, load<uint32_t>(self, 0x2df0));
-    store<uint32_t>(cfg, 0x08, load<uint32_t>(d, 0x04));
-    store<uint32_t>(cfg, 0x0c, load<uint32_t>(d, 0x08));
-    store<uint32_t>(cfg, 0x10, load<uint32_t>(d, 0x0c));
-    store<uint32_t>(cfg, 0x14, load<uint32_t>(d, 0x10));
-    store<uint32_t>(cfg, 0x18, load<uint32_t>(d, 0x14));
-    store<uint32_t>(cfg, 0x1c, load<uint32_t>(d, 0x18) == 1 ? 1u : 0u);
-    store<uint32_t>(cfg, 0x20, load<uint32_t>(d, 0x1c));
-    store<uint32_t>(cfg, 0x24, load<uint32_t>(d, 0x20));
-    const uint32_t count = load<uint32_t>(d, 0x24);
-    store<uint32_t>(cfg, 0x28, count);
+    uint8_t cfgBuffer[0x23c];
+    auto* const cfg = reinterpret_cast<excalibur_layout::CammwSetConfigFocusStatsFields*>(cfgBuffer);
+    const auto* const focus = reinterpret_cast<const excalibur_layout::HwFocusStatsCtrlDataFields*>(d);
+    cfg->code = 0x13;
+    cfg->seq = static_cast<excalibur_layout::CammwCameraBaseFields*>(self)->devConfigSeqWords[0];
+    cfg->unk_8 = focus->unk_4;
+    cfg->unk_c = focus->unk_8;
+    cfg->unk_10 = focus->unk_c;
+    cfg->unk_14 = focus->unk_10;
+    cfg->unk_18 = focus->unk_14;
+    cfg->modeIsOne = focus->mode == 1 ? 1u : 0u;
+    cfg->unk_20 = focus->unk_1c;
+    cfg->unk_24 = focus->unk_20;
+    const uint32_t count = focus->count;
+    cfg->count = count;
     for (uint32_t i = 0; i < count; ++i) {
-        copyWords(cfg + 0x2c + i * 16, d + 0x28 + i * 16, 4);
+        copyWords(&cfg->regions[i], &focus->regions[i], 4);
     }
-    store<uint8_t>(cfg, 0x22c, d[0x228]);
-    copyWords(cfg + 0x230, d + 0x22c, 2);
+    cfg->unk_22c = focus->unk_228;
+    copyWords(&cfg->unk_230, &focus->unk_22c, 2);
 
-    void* handle = load<void*>(self, 0x9a4);
-    const int32_t converted = cammwUtilConvert(cammwCameraSetConfig(handle, cfg));
+    void* handle = static_cast<excalibur_layout::CammwCameraBaseFields*>(self)->cammwCamera;
+    const int32_t converted = excalibur::CammwUtil::convert(static_cast<cammw_err_t>(cammwCameraSetConfig(handle, cfgBuffer)));
     if (converted < 0) {
         return converted;
     }
@@ -73,5 +77,5 @@ extern "C" int32_t halCtrlBayerBaseOnSetIspFocusStatsData(void* self, FocusStats
     void* vtable = load<void*>(self, 0);
     auto fn = reinterpret_cast<int32_t (*)(void*, void*, uint32_t, uint32_t, const void*)>(
         load<void*>(vtable, 0xa4));
-    return fn(self, static_cast<uint8_t*>(self) + 0x4694, load<uint32_t>(self, 0x2df0), 0x234, d);
+    return fn(self, reinterpret_cast<uint8_t*>(&static_cast<excalibur_layout::CammwCameraBaseFields*>(self)->zoomCtrlLists[3]), static_cast<excalibur_layout::CammwCameraBaseFields*>(self)->devConfigSeqWords[0], 0x234, d);
 }

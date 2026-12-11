@@ -1,6 +1,9 @@
 // ReqCtrl：基底串流的 prepare、設定套用與重啟判斷。
 #include "req_p2_items.h"
 #include "req_p2_list.h"
+#include "req_ctrl_layout.h"
+#include "req_ctrl_sync_cap.h"
+using excalibur::rcf;
 
 using namespace req_p2;
 
@@ -11,64 +14,62 @@ IMPORT void ReqCtrl_stopBaseInternal(void*) SYM("_ZN9excalibur7ReqCtrl16stopBase
 IMPORT void ReqCtrl_freeIMBuffers(void*) SYM("_ZN9excalibur7ReqCtrl13freeIMBuffersEv");
 IMPORT float ReqCtrl_calcPreviewFrameRate(void*) SYM("_ZN9excalibur7ReqCtrl20calcPreviewFrameRateEv");
 
-EXPORT uint8_t ReqCtrl_isRestartNeeded(void* self, void* req, uint8_t isInit)
-    SYM("_ZN9excalibur7ReqCtrl15isRestartNeededEPNS_9StreamReqEh");
-EXPORT int32_t ReqCtrl_setConfigInternalStream(void* self, void* req) SYM("_ZN9excalibur7ReqCtrl17setConfigInternalEPNS_9StreamReqE");
 
 namespace {
 
 constexpr const char* kCore = "vendor/semc/system/caladbolg/excalibur/req_ctrl/../core/excal_core.h";
 
 inline void* newItem(uint32_t size) { return PAL_MemAllocEx(0, size, kCore, 0x339, 0); }
-inline void* comp(void* self, uint32_t index) { return reinterpret_cast<void*>(*arrayAt(reinterpret_cast<Array*>(ptr(self, 0x7a4)), index)); }
-inline uint32_t bufId(void* self, uint32_t n) { return vc<uint32_t>(self, 0xf8, n); }
-inline int32_t dbGet(void* self, void* item) { return vc(obj(self, 0x768), 0xb0, item, int64_t(-1)); }
-inline void del(void* item) { vc<void>(item, 0xc); }
+inline void* comp(void* self, uint32_t index) { return reinterpret_cast<void*>(*arrayAt(reinterpret_cast<Array*>(&rcf(self)->componentArray), index)); }
+inline uint32_t bufId(void* self, uint32_t n) { return excalibur::asCtrl(self)->getBufId(n); }
+inline int32_t dbGet(void* self, void* item) { return excalibur::asDB(rcf(self)->settingDb)->getDBItem(item, int64_t(-1)); }
+inline void del(void* item) { excalibur::asObject(item)->destroyDeleting_(); }
 
 // StreamReq 的串流設定（0x54 位元組）寫入 CommonStreamingSettingItem（尺寸與格式欄位）
-inline void applyStreamSizes(void* item, const uint32_t* s) {
-    u32(item, 0xa4) = s[1];
-    u32(item, 0xa8) = s[2];
-    u32(item, 0xb0) = s[3];
-    u32(item, 0xb4) = s[4];
-    u32(item, 0xb8) = s[5];
-    u32(item, 0xbc) = s[6];
-    u32(item, 0xc4) = s[7];
-    u32(item, 0xc8) = s[8];
-    u32(item, 0xcc) = s[9];
-    u32(item, 0xd0) = s[10];
-    u32(item, 0xd8) = s[11];
-    u32(item, 0xdc) = s[12];
-    u32(item, 0xe0) = s[13];
-    u32(item, 0xe4) = s[14];
-    u32(item, 0xec) = s[15];
-    u32(item, 0xf0) = s[16];
+inline void applyStreamSizes(CommonStreamingSettingItem* item, const uint32_t* s) {
+    item->streaming.preview.width = s[1];
+    item->streaming.preview.height = s[2];
+    item->streaming.preview.dataSpace = s[3];
+    item->streaming.preview.rotation = s[4];
+    item->streaming.callback.width = s[5];
+    item->streaming.callback.height = s[6];
+    item->streaming.callback.dataSpace = s[7];
+    item->streaming.callback.rotation = s[8];
+    item->streaming.video.width = s[9];
+    item->streaming.video.height = s[10];
+    item->streaming.video.dataSpace = s[11];
+    item->streaming.video.rotation = s[12];
+    item->streaming.snapshot.width = s[13];
+    item->streaming.snapshot.height = s[14];
+    item->streaming.snapshot.dataSpace = s[15];
+    item->streaming.snapshot.rotation = s[16];
 }
 
 }  // namespace
 
-uint8_t ReqCtrl_isRestartNeeded(void* self, void* req, uint8_t isInit) {
-    alignas(8) uint8_t info[0xd0];
+__attribute__((visibility("default"), noinline)) uint8_t excalibur::ReqCtrl::isRestartNeeded(StreamReq* req, unsigned char isInit) {
+    void* self = this;
+    alignas(8) excalibur::StreamingInfo info;
     alignas(8) uint8_t post[0x58];
     uint8_t forced = 0;
     uint32_t s[0x54 / 4];
     int32_t err = -0x66;
-    void* base = newItem(0xf8);
+    CommonBaseStreamSettingItem* base = static_cast<CommonBaseStreamSettingItem*>(newItem(0xf8));
     initCommonBaseStreamSettingItem(base);
     if (base) {
-        void* streaming = newItem(0x100);
+        CommonStreamingSettingItem* streaming = static_cast<CommonStreamingSettingItem*>(newItem(0x100));
         initCommonStreamingSettingItem(streaming);
         if (streaming) {
-            void* ae = newItem(0x1f0);
+            CommonAutoExposureSettingItem* ae = static_cast<CommonAutoExposureSettingItem*>(newItem(0x1f0));
             initCommonAutoExposureSettingItem(ae);
             if (ae) {
-                void* iq = newItem(0xd8);
+                CommonIqSettingItem* iq = static_cast<CommonIqSettingItem*>(newItem(0xd8));
                 initCommonIqSettingItem(iq);
                 if (iq) {
-                    void* ec = newItem(0x778);
+                    CommonEcInfoItem* ec = static_cast<CommonEcInfoItem*>(newItem(0x778));
                     initCommonEcInfoItem(ec);
                     if (ec) {
-                        void* zoom = newItem(0xb4);
+                        CommonZoomSettingItem* zoom = static_cast<CommonZoomSettingItem*>(newItem(0xb4));
                         initCommonZoomSettingItem(zoom);
                         if (zoom) {
                             dbGet(self, base);
@@ -77,31 +78,37 @@ uint8_t ReqCtrl_isRestartNeeded(void* self, void* req, uint8_t isInit) {
                             dbGet(self, iq);
                             dbGet(self, ec);
                             dbGet(self, zoom);
-                            if (vc(req, 0x48) != 0) {
-                                vc<void>(req, 0x54, static_cast<void*>(s));
+                            if (req->hasSetting() != 0) {
+                                excalibur::asStreamReq(req)->getSetting(static_cast<void*>(s));
                                 applyStreamSizes(streaming, s);
-                                u32(streaming, 0xf8) = TypeUtil_VideoHdrMode(s[19]);
-                                if (u8(base, 0xa4)) {
-                                    u32(streaming, 0xf4) = u32(base, 0xe4);
-                                    u32(streaming, 0xfc) = u32(base, 0xe8);
+                                streaming->streaming.videoHdrMode = excalibur::TypeUtil::convert(static_cast<excalibur::VideoHdrMode>(s[19]));
+                                if (base->baseStream.unk_0) {
+                                    streaming->streaming.recordingHint = base->baseStream.videoMode;
+                                    streaming->streaming.videoStabMode = base->baseStream.videoStab;
                                 } else {
-                                    u32(streaming, 0xf4) = TypeUtil_RecordingHint(s[18]);
-                                    u32(streaming, 0xfc) = TypeUtil_VideoStabMode(s[20]);
+                                    streaming->streaming.recordingHint = excalibur::TypeUtil::convert(static_cast<excalibur::RecordingHint>(s[18]));
+                                    streaming->streaming.videoStabMode = excalibur::TypeUtil::convert(static_cast<excalibur::VideoStabMode>(s[20]));
                                 }
                                 if (!isInit) {
-                                    System_updateCamDevInfo(u32(self, 0x424), s[17]);
-                                    void* camDev = obj(self, 0x13550);
+                                    excalibur::System::updateCamDevInfo(rcf(self)->cameraId, static_cast<excalibur::OperationMode>(s[17]));
+                                    void* camDev = rcf(self)->sensorInfo;
                                     dbGet(self, camDev);
-                                    if (u8(obj(self, 0x13550), 0xf8e2))
+                                    if (reinterpret_cast<CommonCamDevInfoItem*>(rcf(self)->sensorInfo)->camDev.unk_f83e)
                                         forced = s[17] != 2 && s[17] != 4;
                                     else
                                         forced = s[17] - 2 <= 2;
                                 }
                             }
-                            err = ParamUtil_getStreamingInfoWithoutDB(
-                                u32(self, 0x424), ptr(base, 0xa4), ptr(streaming, 0xa4), ptr(ae, 0xa4),
-                                ptr(obj(self, 0x13550), 0xa4), ptr(iq, 0xa4), ptr(ec, 0xa4), ptr(zoom, 0xa4), info);
-                            if (err >= 0) err = ReqCtrl_makePostStreamInfo(self, info, post);
+                            err = excalibur::ParamUtil::getStreamingInfoWithoutDB(
+                                rcf(self)->cameraId, &base->baseStream,
+                                &streaming->streaming,
+                                &ae->ae,
+                                &reinterpret_cast<CommonCamDevInfoItem*>(rcf(self)->sensorInfo)->camDev,
+                                &iq->iq,
+                                &ec->ecInfo,
+                                &zoom->zoom,
+                                &info);
+                            if (err >= 0) err = ReqCtrl_makePostStreamInfo(self, &info, post);
                             del(zoom);
                         }
                         del(ec);
@@ -118,88 +125,86 @@ uint8_t ReqCtrl_isRestartNeeded(void* self, void* req, uint8_t isInit) {
         RLOG(self, 0x1fa3, 1, 0x40, "isRestart 0");
         return forced;
     }
-    int changed = forced || u32(self, 0x4aa0) != u32(info, 0) || PAL_MemCmp(ptr(self, 0x4af4), info + 0x54, 0x14) != 0 ||
-                  PAL_MemCmp(ptr(self, 0x4b08), info + 0x68, 8) != 0 || PAL_MemCmp(ptr(self, 0x4b10), info + 0x70, 8) != 0 ||
-                  at<uint16_t>(self, 0x4b38) != at<uint16_t>(info, 0x98) ||
-                  at<uint16_t>(self, 0x4b3a) != at<uint16_t>(info, 0x9a) ||
-                  PAL_MemCmp(ptr(self, 0x4b3c), info + 0x9c, 0x10) != 0 || u32(self, 0x4b60) != u32(info, 0xc0) ||
-                  u8(self, 0x4b6c) != info[0xcc] || u8(self, 0x4b6d) != info[0xcd] || u8(self, 0x4b6e) != info[0xce];
+    int changed = forced || rcf(self)->streamingType != info.streamingType || PAL_MemCmp(&rcf(self)->baseWidth, &info.baseWidth, 0x14) != 0 ||
+                  PAL_MemCmp(&rcf(self)->unk_4b08, info.halASize, 8) != 0 || PAL_MemCmp(&rcf(self)->unk_4b10, info.halBSize, 8) != 0 ||
+                  rcf(self)->unk_4b38 != info.unk_98 ||
+                  rcf(self)->unk_4b3a != info.unk_9a ||
+                  PAL_MemCmp(&rcf(self)->streamModeBlock, info.streamMode, 0x10) != 0 || rcf(self)->ldcMode != info.ldcMode ||
+                  rcf(self)->isHal1Path != info.isHal1Path || rcf(self)->isSameAspectAllStream != info.isSameAspectAllStream || rcf(self)->isRotationNeededForBaseStream != info.isRotationNeededForBaseStream;
     RLOG(self, 0x1f87, 1, 0x40, "isRestart=%d", changed);
     if (!changed) return 0;
 #define OLD(o) u32(self, o)
-#define NEW(o) u32(info, o)
     RLOG(self, 0x1f9f, 1, 0x40,
          "baseMode=(%d->%d), baseSize=(%dx%d->%dx%d), baseFormat=(%x->%x), dataSpace=(%d->%d), rotataion=(%d->%d), "
          "halASize=(%dx%d->%dx%d), halBSize=(%dx%d->%dx%d), numOfHalStreamingABuf=(%d->%d), numOfHalStreamingBBuf=(%d->%d), "
          "usecase=(%d->%d), aspect=(%dx%d), dcMode=(%d->%d), isHal1Path=(%d->%d), isSameAspectAllStream=(%d->%d), "
          "isRotationNeededForBaseStream=(%d->%d), operationMode(0x%x)",
-         OLD(0x4aa0), NEW(0), OLD(0x4af4), OLD(0x4af8), NEW(0x54), NEW(0x58), OLD(0x4afc), NEW(0x5c), OLD(0x4b00), NEW(0x60),
-         OLD(0x4b04), NEW(0x64), OLD(0x4b08), OLD(0x4b0c), NEW(0x68), NEW(0x6c), OLD(0x4b10), OLD(0x4b14), NEW(0x70),
-         NEW(0x74), at<uint16_t>(self, 0x4b38), at<uint16_t>(info, 0x98), at<uint16_t>(self, 0x4b3a),
-         at<uint16_t>(info, 0x9a), OLD(0x4b3c), NEW(0x9c), OLD(0x4b40), NEW(0xa0), OLD(0x4b60), NEW(0xc0), u8(self, 0x4b6c),
-         info[0xcc], u8(self, 0x4b6d), info[0xcd], u8(self, 0x4b6e), info[0xce], s[17]);
+         OLD(0x4aa0), info.streamingType, OLD(0x4af4), OLD(0x4af8), info.baseWidth, info.baseHeight, OLD(0x4afc), info.baseFormat, OLD(0x4b00), info.baseDataSpace,
+         OLD(0x4b04), info.baseRotation, OLD(0x4b08), OLD(0x4b0c), info.halASize[0], info.halASize[1], OLD(0x4b10), OLD(0x4b14), info.halBSize[0],
+         info.halBSize[1], rcf(self)->unk_4b38, info.unk_98, rcf(self)->unk_4b3a,
+         info.unk_9a, OLD(0x4b3c), info.streamMode[0], OLD(0x4b40), info.streamMode[1], OLD(0x4b60), info.ldcMode, rcf(self)->isHal1Path,
+         info.isHal1Path, rcf(self)->isSameAspectAllStream, info.isSameAspectAllStream, rcf(self)->isRotationNeededForBaseStream, info.isRotationNeededForBaseStream, s[17]);
 #undef OLD
-#undef NEW
     return 1;
 }
 
-int32_t ReqCtrl_setConfigInternalStream(void* self, void* req) {
+__attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::setConfigInternal(StreamReq* req) {
+    void* self = this;
     int32_t err;
-    if (vc(req, 0x48) != 0) {
-        void* base = newItem(0xf8);
+    if (req->hasSetting() != 0) {
+        CommonBaseStreamSettingItem* base = static_cast<CommonBaseStreamSettingItem*>(newItem(0xf8));
         initCommonBaseStreamSettingItem(base);
         if (!base) return -0x66;
         uint32_t s[0x54 / 4];
-        vc<void>(req, 0x54, static_cast<void*>(s));
+        excalibur::asStreamReq(req)->getSetting(static_cast<void*>(s));
         dbGet(self, base);
-        if (u8(base, 0xa4)) {
-            s[18] = TypeUtil_VideoMode(u32(base, 0xe4));
-            s[20] = TypeUtil_VideoStab(u32(base, 0xe8));
+        if (base->baseStream.unk_0) {
+            s[18] = excalibur::TypeUtil::convert(static_cast<excalibur::VideoMode>(base->baseStream.videoMode));
+            s[20] = excalibur::TypeUtil::convert(static_cast<excalibur::VideoStab>(base->baseStream.videoStab));
         }
-        __builtin_memcpy(&at<uint32_t>(self, 0x4e88), s, 0x54);
+        __builtin_memcpy(&at<uint32_t>(self, 0x4e88), s, 0x54); // 不改具名：&rcf 的 4 對齊使 memcpy 指令改變（第七輪實測 DIFF）
         CommonStreamingSettingItem item;
         initCommonStreamingSettingItem(item);
         dbGet(self, item.raw);
-        applyStreamSizes(item.raw, s);
-        item.w(0xf4) = TypeUtil_RecordingHint(s[18]);
-        item.w(0xf8) = TypeUtil_VideoHdrMode(s[19]);
-        item.w(0xfc) = TypeUtil_VideoStabMode(s[20]);
+        applyStreamSizes(&item, s);
+        item.streaming.recordingHint = excalibur::TypeUtil::convert(static_cast<excalibur::RecordingHint>(s[18]));
+        item.streaming.videoHdrMode = excalibur::TypeUtil::convert(static_cast<excalibur::VideoHdrMode>(s[19]));
+        item.streaming.videoStabMode = excalibur::TypeUtil::convert(static_cast<excalibur::VideoStabMode>(s[20]));
         const char* name = "CommonStreamingSettingItem";
         RLOG(self, 0x16c5, 1, 0x40,
              "Set setting [streaming][DB=%s] preview=%dx%d(%x), video=%dx%d(%x), snapshot=%dx%d(%x), callback=%dx%d(%x), "
              "Req=%s, pReq=%p",
-             name, s[1], s[2], item.w(0xac), s[9], s[10], item.w(0xd4), s[13], s[14], item.w(0xe8), s[5], s[6],
-             item.w(0xc0), vc<const char*>(req, 0x14), req);
+             name, s[1], s[2], item.streaming.preview.format, s[9], s[10], item.streaming.video.format, s[13], s[14], item.streaming.snapshot.format, s[5], s[6],
+             item.streaming.callback.format, req->getClassName(), req);
         RLOG(self, 0x16c9, 1, 0x40, "Set setting [streaming][data space][DB=%s] preview=%d, video=%d, snapshot=%d, callback=%d",
              name, s[3], s[11], s[15], s[7]);
         RLOG(self, 0x16cd, 1, 0x40, "Set setting [streaming][rotation][DB=%s] preview=%d, video=%d, snapshot=%d, callback=%d",
              name, s[4], s[12], s[16], s[8]);
-        err = vc(obj(self, 0x768), 0xac, static_cast<void*>(item), int64_t(-1));
+        err = excalibur::asDB(rcf(self)->settingDb)->setDBItem(static_cast<void*>(item), int64_t(-1));
         ObjectBase_dtor(item);
         del(base);
         if (err < 0) return err;
     }
     err = ReqCtrl_setBaseConfigInternal(self, req, ptr(self, 0x55b8));
     if (err < 0) return err;
-    err = ParamUtil_getStreamingInfo(u32(self, 0x424), ptr(self, 0x4aa0), -1);
+    err = excalibur::ParamUtil::getStreamingInfo(rcf(self)->cameraId, reinterpret_cast<excalibur::StreamingInfo*>(&rcf(self)->streamingType), -1);
     if (err < 0) return err;
-    err = ReqCtrl_makePostStreamInfo(self, ptr(self, 0x4aa0), ptr(self, 0x5104));
+    err = ReqCtrl_makePostStreamInfo(self, &rcf(self)->streamingType, &rcf(self)->postStreamIdx);
     if (err < 0) return err;
     return ReqCtrl_setConfigForHalCtrl(self, req);
 }
 
-EXPORT int32_t ReqCtrl_prepareBaseInternal(void* self, void* req, uint8_t isInit)
-    SYM("_ZN9excalibur7ReqCtrl19prepareBaseInternalEPNS_9StreamReqEh");
-int32_t ReqCtrl_prepareBaseInternal(void* self, void* req, uint8_t isInit) {
-    RLOG(self, 0xf0b, 1, 0x40, "[Streaming] prepare  pReq=%p mBaseRunning=%d mCurState=%d isInit=%d", req, u8(self, 0x13568),
-         u32(self, 0x9a8), isInit);
-    uint8_t restart = ReqCtrl_isRestartNeeded(self, req, isInit);
-    if (restart && u8(self, 0x13568)) {
+__attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::prepareBaseInternal(StreamReq* req, unsigned char isInit) {
+    void* self = this;
+    RLOG(self, 0xf0b, 1, 0x40, "[Streaming] prepare  pReq=%p mBaseRunning=%d mCurState=%d isInit=%d", req, rcf(self)->mBaseRunning,
+         rcf(self)->mCurState, isInit);
+    uint8_t restart = static_cast<excalibur::ReqCtrl*>(self)->isRestartNeeded(req, isInit);
+    if (restart && rcf(self)->mBaseRunning) {
         at<uint16_t>(self, 0x1356b) = 0x101;
         ReqCtrl_stopBaseInternal(self);
         ReqCtrl_freeIMBuffers(self);
     }
-    int32_t err = ReqCtrl_setConfigInternalStream(self, req);
+    int32_t err = static_cast<excalibur::ReqCtrl*>(self)->setConfigInternal(req);
     if (err < 0) return err;
 #define F(o) u32(self, o)
     RLOG(self, 0xf1d, 1, 0x40,
@@ -209,90 +214,90 @@ int32_t ReqCtrl_prepareBaseInternal(void* self, void* req, uint8_t isInit) {
     RLOG(self, 0xf25, 1, 0x40,
          "[Streaming] mode[%d] halA=[%dx%d {%dx%d}] halB=[%dx%d {%dx%d}] streamingMode=%d,%d hal1Path=%d sameAspect=%d",
          F(0x4aa0), F(0x4b08), F(0x4b0c), F(0x4b20), F(0x4b24), F(0x4b10), F(0x4b14), F(0x4b30), F(0x4b34), F(0x4b3c),
-         F(0x4b40), u8(self, 0x4b6c), u8(self, 0x4b6d));
+         F(0x4b40), rcf(self)->isHal1Path, rcf(self)->isSameAspectAllStream);
     RLOG(self, 0xf28, 1, 0x40, "[Streaming][data space] base=%d, preview=%d, video=%d, snapshot=%d, callback=%d,", F(0x4b00),
          F(0x4ab0), F(0x4ad8), F(0x4aec), F(0x4ac4));
 #undef F
     if (restart) {
-        err = ReqCtrl_allocIMBuffers(self, ptr(self, 0x4aa0));
+        err = ReqCtrl_allocIMBuffers(self, &rcf(self)->streamingType);
         if (err < 0) return err;
         StreamCtrlModeConfig cfg;
         initStreamCtrlModeConfig(cfg);
-        uint32_t type = u32(self, 0x4aa0);
+        uint32_t type = rcf(self)->streamingType;
         if (type == 0) {
-            cfg.w(0xa8) = u32(self, 0x4ed0) != 0;
-            cfg.w(0xa4) = 0;
+            cfg.meMode = rcf(self)->unk_4ed0 != 0;
+            cfg.streamMode = 0;
         } else if (type == 2 || type == 3) {
-            cfg.w(0xa8) = type == 2 ? 1 : 2;
-            cfg.w(0xa4) = 1;
+            cfg.meMode = type == 2 ? 1 : 2;
+            cfg.streamMode = 1;
         } else {
-            cfg.w(0xa8) = 0;
-            cfg.w(0xa4) = type == 1 ? 1 : u8(self, 0x4b5e) ? 8 : 7;
+            cfg.meMode = 0;
+            cfg.streamMode = type == 1 ? 1 : rcf(self)->unk_4b5e ? 8 : 7;
         }
         CommonAutoExposureSettingItem ae;
         initCommonAutoExposureSettingItem(ae);
         dbGet(self, ae.raw);
-        cfg.w(0xb4) = ae.w(0x1e8);
-        cfg.w(0xb8) = ae.w(0x1ec);
+        cfg.unk_b4 = ae.ae.aeCompLowX100;
+        cfg.unk_b8 = ae.ae.aeCompHighX100;
         uint32_t size, rect;
-        if (u8(self, 0x4b6c)) {
+        if (rcf(self)->isHal1Path) {
             size = 0x4b08;
             rect = 0x4b18;
         } else {
             size = 0x4b10;
             rect = 0x4b28;
         }
-        cfg.w(0xbc) = u32(self, size);
-        cfg.w(0xc0) = u32(self, size + 4);
+        cfg.unk_bc = u32(self, size);
+        cfg.unk_c0 = u32(self, size + 4);
         for (uint32_t i = 0; i < 16; i += 4) cfg.w(0xc4 + i) = u32(self, rect + i);
-        cfg.w(0xd8) = u32(self, 0x4af4);
-        cfg.w(0xdc) = u32(self, 0x4af8);
-        cfg.w(0xd4) = bufId(self, 1);
-        cfg.w(0xe0) = bufId(self, 2);
-        cfg.w(0x108) = cfg.w(0xa4) == 8 ? bufId(self, 3) : 0x44;
-        cfg.w(0x10c) = 0x44;
-        cfg.w(0xac) = u32(self, 0x4b68);
-        cfg.w(0xb0) = u8(self, 0x4b5c) ? 2 : 1;
-        cfg.w(0xe4) = u32(self, 0x4aa0) == 4;
-        cfg.w(0xe8) = u32(self, 0x4b60);
-        void* camDev = obj(self, 0x13550);
-        cfg.w(0xec) = u32(camDev, 0xac);
-        cfg.w(0xf0) = u32(camDev, 0xa8);
-        cfg.w(0xf4) = u32(camDev, 0xa4);
-        cfg.w(0x118) = u32(self, 0x4b04);
-        cfg.b(0x11c) = u32(self, 0x4b3c) - 9 < 2;
-        RLOG(self, 0xf6f, 1, 0x40, "[Streaming][BaseStream] memode[%d] streammode[%d] nrmode=[%d] powermode=[%d]", cfg.w(0xa8),
-             cfg.w(0xa4), cfg.w(0xb0), cfg.w(0xac));
-        err = CompBase_setConfig(comp(self, 7), cfg);
+        cfg.baseWidth = rcf(self)->baseWidth;
+        cfg.baseHeight = rcf(self)->baseHeight;
+        cfg.unk_d4 = bufId(self, 1);
+        cfg.unk_e0 = bufId(self, 2);
+        cfg.unk_108[0] = cfg.streamMode == 8 ? bufId(self, 3) : 0x44;
+        cfg.unk_108[1] = 0x44;
+        cfg.powerMode = rcf(self)->powerMode;
+        cfg.nrMode = rcf(self)->nrModeAlt ? 2 : 1;
+        cfg.unk_e4 = rcf(self)->streamingType == 4;
+        cfg.ldcMode = rcf(self)->ldcMode;
+        const auto& camDev = reinterpret_cast<CommonCamDevInfoItem*>(rcf(self)->sensorInfo)->camDev;
+        cfg.unk_ec = camDev.unk_8;
+        cfg.unk_f0 = camDev.unk_4;
+        cfg.unk_f4 = camDev.unk_0;
+        cfg.rotation = rcf(self)->baseRotation;
+        cfg.unk_11c = rcf(self)->streamMode - 9 < 2;
+        RLOG(self, 0xf6f, 1, 0x40, "[Streaming][BaseStream] memode[%d] streammode[%d] nrmode=[%d] powermode=[%d]", cfg.meMode,
+             cfg.streamMode, cfg.nrMode, cfg.powerMode);
+        err = excalibur::asComp(comp(self, 7))->setConfig(reinterpret_cast<excalibur::CompConfigBase*>(static_cast<void*>(cfg)));
         ObjectBase_dtor(ae);
         ObjectBase_dtor(cfg);
         if (err < 0) return err;
     }
-    u8(self, 0x13569) = 0;
+    rcf(self)->previewFpsLimited = 0;
     {
         SplitterSkipFrameConfig skip;
         initSplitterSkipFrameConfig(skip);
-        skip.w(0xa8) = 1;
-        skip.w(0xc0) = 1;
-        skip.w(0xb8) = 0;
-        err = CompBase_setConfig(comp(self, 5), skip);
+        skip.skipMode = 1;
+        skip.unk_c0 = 1;
+        skip.unk_b8 = 0;
+        err = excalibur::asComp(comp(self, 5))->setConfig(reinterpret_cast<excalibur::CompConfigBase*>(static_cast<void*>(skip)));
         if (err >= 0) {
-            if (u32(self, 0x4eac) * u32(self, 0x4eb0) != 0) {
-                err = CompBase_setConfig(comp(self, 4), skip);
+            if (rcf(self)->prepVideoWidth * rcf(self)->prepVideoHeight != 0) {
+                err = excalibur::asComp(comp(self, 4))->setConfig(reinterpret_cast<excalibur::CompConfigBase*>(static_cast<void*>(skip)));
             } else {
                 SplitterSkipFrameConfig preview;
                 initSplitterSkipFrameConfig(preview);
-                preview.w(0xa8) = 2;
-                preview.w(0xc0) = 1;
+                preview.skipMode = 2;
+                preview.unk_c0 = 1;
                 float rate = ReqCtrl_calcPreviewFrameRate(self);
                 uint64_t interval = 0;
-                if (rate > 0.0f && u8(obj(self, 0x13550), 0xf8dc)) {
-                    u8(self, 0x13569) = 1;
+                if (rate > 0.0f && reinterpret_cast<CommonCamDevInfoItem*>(rcf(self)->sensorInfo)->camDev.unk_f838) {
+                    rcf(self)->previewFpsLimited = 1;
                     interval = static_cast<uint64_t>(static_cast<int64_t>(100000.0f / rate)) * 1000000u;
                 }
-                preview.w(0xb0) = static_cast<uint32_t>(interval);
-                preview.w(0xb4) = static_cast<uint32_t>(interval >> 32);
-                err = CompBase_setConfig(comp(self, 4), preview);
+                preview.intervalLow = static_cast<uint32_t>(interval);
+                preview.intervalHigh = static_cast<uint32_t>(interval >> 32);
+                err = excalibur::asComp(comp(self, 4))->setConfig(reinterpret_cast<excalibur::CompConfigBase*>(static_cast<void*>(preview)));
                 ObjectBase_dtor(preview);
             }
         }
@@ -300,19 +305,19 @@ int32_t ReqCtrl_prepareBaseInternal(void* self, void* req, uint8_t isInit) {
     }
     if (restart && err >= 0) {
         uint32_t mode;
-        if (u32(self, 0x4aa0) == 4)
-            mode = u8(self, 0x4b6c) ? 0 : 2;
+        if (rcf(self)->streamingType == 4)
+            mode = rcf(self)->isHal1Path ? 0 : 2;
         else
-            mode = u8(self, 0x4b6c) ? 0 : 1;
-        u32(self, 0x4edc) = mode;
-        err = vc(self, 0xfc, mode);
+            mode = rcf(self)->isHal1Path ? 0 : 1;
+        rcf(self)->unk_4edc = mode;
+        err = excalibur::asCtrl(self)->bindPorts(mode);
         if (!isInit && err >= 0) err = ReqCtrl_requestSync(self, 0, 2);
         if (err >= 0) err = ReqCtrl_requestSync(self, 0, 0);
         if (err < 0) {
             ReqCtrl_stopBaseInternal(self);
             ReqCtrl_freeIMBuffers(self);
         } else {
-            u8(self, 0x13568) = 1;
+            rcf(self)->mBaseRunning = 1;
         }
     }
     return err;

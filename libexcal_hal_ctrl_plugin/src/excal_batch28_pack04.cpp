@@ -3,6 +3,8 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
 
 namespace {
 
@@ -30,7 +32,7 @@ inline T vslot(void* object, uint32_t offset) {
 }
 
 inline void* loggerOf(void* self) {
-    return vslot<void* (*)(void*)>(self, 0x1c)(self);
+    return excalibur::asObject(self)->getLogger();
 }
 
 inline void copyWords(void* destination, const void* source, uint32_t count) {
@@ -51,9 +53,6 @@ extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
 int PAL_MemCmp(const void*, const void*, uint32_t);
 void __aeabi_memcpy4(void*, const void*, uint32_t);
-void bayerBaseGetColorBlendRatio(double* out, uint32_t lightSrc, uint32_t ae, uint32_t ct, const void* aeThresh,
-                                 const void* ctThresh)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase18getColorBlendRatioENS_8LightSrcEjjPKNS_24HalCtrl_PlatformAeThreshEPKNS_24HalCtrl_PlatformCtThreshE");
 float bayerBaseGetSuppressLevel(uint32_t enable, uint32_t value, const uint32_t* tbl)
     __asm__("_ZN9excalibur20CammwCameraBayerBase16getSuppressLevelEhjPKNS_29HalCtrl_PlatformSuppressLevelE");
 float bayerBaseBlendColorValue(float first, float second, float third, ColorBlendRatio ratio)
@@ -69,30 +68,32 @@ inline void logInvalidMode(void* self, uint32_t modeOffset, int line, const char
         return;
     }
     void* enabled = loggerOf(self);
-    if (vslot<int (*)(void*, uint32_t, uint32_t)>(enabled, 8)(enabled, 1, 0) == 0) {
+    if (excalibur::asLogger(enabled)->isLogEnabled(1, 0) == 0) {
         return;
     }
     void* first = loggerOf(self);
-    void* a = vslot<void* (*)(void*, uint32_t)>(first, 0x14)(first, 0);
+    const char* a = excalibur::asLogger(first)->getModuleName(0);
     void* second = loggerOf(self);
-    void* b = vslot<void* (*)(void*)>(second, 0xc)(second);
+    const char* b = excalibur::asLogger(second)->getLogName();
     void* third = loggerOf(self);
-    const uint32_t c = vslot<uint32_t (*)(void*)>(third, 0x10)(third);
+    const uint32_t c = excalibur::asLogger(third)->getInstanceId();
     PAL_LogPrint(kFile, line, 0x200, 1, prefixed, a, b, c, at<uint32_t>(self, modeOffset));
 }
 
 }  // namespace
 
 // ---- CammwCameraBayerPlatform::updateColorMatrix(IqOperation)（0x43b58）----
-extern "C" void bayerPlatformUpdateColorMatrix(void* self, uint32_t iq0, uint32_t iq1)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform17updateColorMatrixENS_20CammwCameraBayerBase11IqOperationE");
-extern "C" void bayerPlatformUpdateColorMatrix(void* self, uint32_t iq0, uint32_t) {
+void excalibur::CammwCameraBayerPlatform::updateColorMatrix(CammwCameraBayerBase::IqOperation iq0Arg) {
+    void* self = this;
+    (void)self;
+    uint32_t iq0 = iq0Arg.word0;
     alignas(8) uint8_t buffers[2][0x30];
     for (uint32_t pass = 0; pass != 2; ++pass) {
-        uint8_t* const current = offsetOf(self, 0xfd9e8 + pass * 0x382c);
-        current[1] = 0;
+        auto* const current = reinterpret_cast<excalibur_layout::IspColorMatrixRecord*>(
+            offsetOf(self, 0xfd9e8 + pass * 0x382c));
+        current->updated = 0;
         if ((iq0 & 0xff) != 0) {
-            uint8_t* const next = buffers[pass];
+            auto* const next = reinterpret_cast<excalibur_layout::IspColorMatrixRecord*>(buffers[pass]);
             const uint32_t* words = reinterpret_cast<const uint32_t*>(current);
             uint32_t copy[12];
             for (uint32_t i = 0; i != 12; ++i) {
@@ -105,44 +106,42 @@ extern "C" void bayerPlatformUpdateColorMatrix(void* self, uint32_t iq0, uint32_
                 const uint32_t mode = F(self)->ccMode;
                 if (mode - 1 < 2) {
                     ColorBlendRatio ratio;
-                    bayerBaseGetColorBlendRatio(&ratio.first, F(self)->iqCondition.lightSource, F(self)->iqCondition.aeValue,
-                                                F(self)->iqCondition.ctValue, reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[2].aeThresh[0]),
-                                                reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[2].ctThresh[0]));
+                    reinterpret_cast<excalibur::CammwCameraBayerBase*>(&ratio.first)->getColorBlendRatio(static_cast<excalibur::LightSrc>(F(self)->iqCondition.lightSource), F(self)->iqCondition.aeValue, F(self)->iqCondition.ctValue, reinterpret_cast<excalibur::HalCtrl_PlatformAeThresh const*>(reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[2].aeThresh[0])), reinterpret_cast<excalibur::HalCtrl_PlatformCtThresh const*>(reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[2].ctThresh[0])));
                     F(self)->colorMatrixBlendRatio[0] = ratio.first;
                     F(self)->colorMatrixBlendRatio[1] = ratio.second;
                     F(self)->colorMatrixBlendRatio[2] = ratio.third;
                     for (uint32_t i = 0; i != 9; ++i) {
                         at<float>(next, 4 + i * 4) = bayerBaseBlendColorValue(
                             at<float>(self, 0x8a2d0 + i * 4), at<float>(self, 0x8a328 + i * 4),
-                            at<float>(self, 0x8a2fc + i * 4), ratio);
+                            F(self)->ispParamDataPlatform.colorMatrixPreset[2].matrix[i], ratio);
                     }
                     for (uint32_t i = 0; i != 3; ++i) {
                         const float value = bayerBaseBlendColorValue(
-                            static_cast<float>(at<int16_t>(self, 0x8a2f4 + i * 2)),
-                            static_cast<float>(at<int16_t>(self, 0x8a34c + i * 2)),
-                            static_cast<float>(at<int16_t>(self, 0x8a320 + i * 2)), ratio);
-                        at<int16_t>(next, 0x28 + i * 2) = static_cast<int16_t>(static_cast<int32_t>(value));
+                            static_cast<float>(F(self)->ispParamDataPlatform.colorMatrixPreset[1].offset[i]),
+                            static_cast<float>(F(self)->ispParamDataPlatform.colorMatrixPreset[3].offset[i]),
+                            static_cast<float>(F(self)->ispParamDataPlatform.colorMatrixPreset[2].offset[i]), ratio);
+                        next->k[i] = static_cast<int16_t>(static_cast<int32_t>(value));
                     }
-                    next[0x2e] = F(self)->ispParamDataPlatform.colorMatrixPreset[1].shift;
+                    next->qFactor = F(self)->ispParamDataPlatform.colorMatrixPreset[1].shift;
                     for (uint32_t row = 0; row != 3; ++row) {
                         for (uint32_t column = 0; column != 3; ++column) {
                             at<int32_t>(self, 0x108dc4 + row * 0x18 + column * 8) = 1000;
                         }
                     }
                     for (uint32_t i = 0; i != 9; ++i) {
-                        at<int32_t>(self, 0x108dc0 + i * 8) = static_cast<int32_t>(at<float>(next, 4 + i * 4) * 1000.0f);
+                        F(self)->colorMatrixAdjusted[i].numerator = static_cast<int32_t>(next->c[i] * 1000.0f);
                     }
                 } else if (mode == 0) {
                     for (uint32_t i = 0; i != 9; ++i) {
-                        const uint32_t denominator = at<uint32_t>(self, 0x1720 + i * 8);
-                        float value = static_cast<float>(at<int32_t>(self, 0x171c + i * 8));
+                        const uint32_t denominator = F(self)->colorMatrixRatio[i].denominator;
+                        float value = static_cast<float>(F(self)->colorMatrixRatio[i].numerator);
                         if (denominator != 0) {
                             value /= static_cast<float>(denominator);
                         }
                         at<float>(next, 4 + i * 4) = value;
                     }
                     at<uint32_t>(next, 0x28) = 0;
-                    at<uint16_t>(next, 0x2c) = 0;
+                    next->k[2] = 0;
                 } else {
                     logInvalidMode(self, 0x1764, 0xce4, "invalid ccMode. %d",
                                    "[%-4.4s] [%-15.15s %03u] invalid ccMode. %d");
@@ -151,20 +150,20 @@ extern "C" void bayerPlatformUpdateColorMatrix(void* self, uint32_t iq0, uint32_
             if (F(self)->ccMode == 0) {
                 if (pass == 1) {
                     for (uint32_t i = 0; i != 8; ++i) {
-                        at<float>(next, 4 + i * 4) = (i & 3) == 0 ? 1.0f : 0.0f;
+                        next->c[i] = (i & 3) == 0 ? 1.0f : 0.0f;
                     }
-                    at<float>(next, 0x24) = 1.0f;
+                    next->c[8] = 1.0f;
                     at<uint32_t>(next, 0x28) = 0;
-                    at<uint16_t>(next, 0x2c) = 0;
+                    next->k[2] = 0;
                 }
-                float largest = at<float>(next, 4);
+                float largest = next->c[0];
                 for (uint32_t i = 0; i != 9; ++i) {
-                    const int32_t numerator = at<int32_t>(self, 0x171c + i * 8);
-                    const uint32_t second = at<uint32_t>(self, 0x1720 + i * 8);
-                    at<int32_t>(self, 0x108dc0 + i * 8) = numerator;
-                    at<uint32_t>(self, 0x108dc4 + i * 8) = second;
+                    const int32_t numerator = F(self)->colorMatrixRatio[i].numerator;
+                    const uint32_t second = F(self)->colorMatrixRatio[i].denominator;
+                    F(self)->colorMatrixAdjusted[i].numerator = numerator;
+                    F(self)->colorMatrixAdjusted[i].denominator = second;
                     float value = static_cast<float>(numerator);
-                    const uint32_t denominator = at<uint32_t>(self, 0x1720 + i * 8);
+                    const uint32_t denominator = F(self)->colorMatrixRatio[i].denominator;
                     if (denominator != 0) {
                         value /= static_cast<float>(denominator);
                     }
@@ -172,24 +171,24 @@ extern "C" void bayerPlatformUpdateColorMatrix(void* self, uint32_t iq0, uint32_
                 }
                 const double wide = static_cast<double>(largest);
                 if (wide < 1.99) {
-                    next[0x2e] = 3;
+                    next->qFactor = 3;
                 } else if (wide < 3.99) {
-                    next[0x2e] = 2;
+                    next->qFactor = 2;
                 } else if (wide < 7.99) {
-                    next[0x2e] = 1;
+                    next->qFactor = 1;
                 } else if (wide < 15.99) {
-                    next[0x2e] = 0;
+                    next->qFactor = 0;
                 }
             }
             if (PAL_MemCmp(next, current, 0x30) != 0) {
-                next[1] = 1;
+                next->updated = 1;
                 const uint32_t* source = reinterpret_cast<const uint32_t*>(next);
                 for (uint32_t i = 0; i != 12; ++i) {
                     at<uint32_t>(current, i * 4) = source[i];
                 }
             }
         }
-        current[0] = static_cast<uint8_t>(iq0);
+        current->operation = static_cast<uint8_t>(iq0);
     }
     F(self)->colorMatrixOperation = static_cast<uint8_t>(iq0);
 }
@@ -203,13 +202,13 @@ extern "C" void bayerPlatformUpdateColorConversion(void* self, uint32_t iq0, uin
         if ((iq0 & 0xff) == 0) {
             continue;
         }
-        uint8_t* const current = offsetOf(self, 0xfe61c + pass * 0x382c);
+        auto* const current = reinterpret_cast<excalibur_layout::IspColorConversionRecord*>(offsetOf(self, 0xfe61c + pass * 0x382c));
         uint8_t* const next = buffers[pass];
-        current[1] = 0;
+        auto* const nextRecord = reinterpret_cast<excalibur_layout::IspColorConversionRecord*>(next);
+        current->updated = 0;
         copyWords(next, current, 14);
         ColorBlendRatio ratio;
-        bayerBaseGetColorBlendRatio(&ratio.first, F(self)->iqCondition.lightSource, F(self)->iqCondition.aeValue,
-                                    F(self)->iqCondition.ctValue, reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[3].aeThresh[0]), reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[3].ctThresh[0]));
+        reinterpret_cast<excalibur::CammwCameraBayerBase*>(&ratio.first)->getColorBlendRatio(static_cast<excalibur::LightSrc>(F(self)->iqCondition.lightSource), F(self)->iqCondition.aeValue, F(self)->iqCondition.ctValue, reinterpret_cast<excalibur::HalCtrl_PlatformAeThresh const*>(reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[3].aeThresh[0])), reinterpret_cast<excalibur::HalCtrl_PlatformCtThresh const*>(reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[3].ctThresh[0])));
         F(self)->colorConversionBlendRatio[0] = ratio.first;
         F(self)->colorConversionBlendRatio[1] = ratio.second;
         F(self)->colorConversionBlendRatio[2] = ratio.third;
@@ -222,9 +221,9 @@ extern "C" void bayerPlatformUpdateColorConversion(void* self, uint32_t iq0, uin
             for (uint32_t o = 4; o != 0x2c; o += 4) {
                 at<uint32_t>(next, o) = 0;
             }
-            at<float>(next, 0x2c) = 1.0f;
-            at<uint32_t>(next, 0x30) = 0;
-            at<uint16_t>(next, 0x34) = 0;
+            nextRecord->v1 = 1.0f;
+            nextRecord->v2 = 0;
+            nextRecord->k = 0;
         } else {
             const uint32_t mode = F(self)->ccMode;
             if (mode - 1 < 2) {
@@ -259,14 +258,14 @@ extern "C" void bayerPlatformUpdateColorConversion(void* self, uint32_t iq0, uin
                             static_cast<float>(F(self)->ispParamDataPlatform.colorConvPreset[0].tail),
                             static_cast<float>(F(self)->ispParamDataPlatform.colorConvPreset[2].tail),
                             static_cast<float>(F(self)->ispParamDataPlatform.colorConvPreset[1].tail), ratio);
-                        at<uint16_t>(next, 0x34) = static_cast<uint16_t>(static_cast<uint32_t>(last));
+                        nextRecord->k = static_cast<uint16_t>(static_cast<uint32_t>(last));
                         if (selector > 0x14) {
                             selector = 0;
                         }
                         const uint32_t table = 0x8a4c0 + selector * 0x34;
                         const float keep = level > 1.0f ? 0.0f : 1.0f - level;
                         for (uint32_t i = 0; i != 8; ++i) {
-                            float value = at<float>(self, table + i * 4) * at<float>(next, 4 + i * 4);
+                            float value = at<float>(self, table + i * 4) * nextRecord->abcd[i];
                             if (i == 0 || i == 1 || i == 4 || i == 5) {
                                 value = keep * value;
                             }
@@ -298,20 +297,20 @@ extern "C" void bayerPlatformUpdateColorConversion(void* self, uint32_t iq0, uin
                 at<uint32_t>(next, 0x18) = 0x3f000000;
                 at<uint32_t>(next, 0x1c) = 0xbe25e354;
                 at<uint32_t>(next, 0x20) = 0xbe25e354;
-                at<uint32_t>(next, 0x28) = 0x3e991687;
+                nextRecord->v0 = __builtin_bit_cast(float, 0x3e991687u);
                 at<uint32_t>(next, 0x24) = 0x00800080;
                 at<uint32_t>(next, 0x2c) = 0x3f1645a2;
                 at<uint32_t>(next, 0x30) = 0x3de978d5;
-                at<uint16_t>(next, 0x34) = 0;
+                nextRecord->k = 0;
             } else {
                 logInvalidMode(self, 0x1764, 0xd99, "invalid ccMode. %d", "[%-4.4s] [%-15.15s %03u] invalid ccMode. %d");
             }
         }
-        if (PAL_MemCmp(next, current, 0x38) != 0) {
-            next[1] = 1;
+        if (PAL_MemCmp(next, current, sizeof(*nextRecord)) != 0) {
+            nextRecord->updated = 1;
             copyWords(current, next, 14);
         }
-        current[0] = static_cast<uint8_t>(iq0);
+        current->operation = static_cast<uint8_t>(iq0);
     }
     F(self)->colorConversionOperation = static_cast<uint8_t>(iq0);
 }

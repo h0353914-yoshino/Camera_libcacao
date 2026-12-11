@@ -1,5 +1,8 @@
 // 拍照緩衝註冊、HalCtrl 設定、串流資訊、通知事件、預覽暫停等。
 #include "req_p3_objects.h"
+#include "req_ctrl_layout.h"
+#include "req_p3_views.h"
+using excalibur::rcf;
 
 namespace excalibur {
 
@@ -9,18 +12,18 @@ uint8_t ReqCtrl::completeCapture(SyncPostCap* sync, void* buf) {
     {
         FrameStatus fs;
         const uint8_t* data = nullptr;
-        if (vcall<int>(buf, 0x84, &fs) >= 0) data = vcall<const uint8_t*>(&fs, 0x2c);
-        if (data != nullptr && vcall<int>(at<void*>(sync, 4), 0x64) != 0 && data[0x6dc] != 0 && data[0x180] != 0) {
-            const long long raw = vcall<long long>(buf, 0x3c);
+        if (excalibur::asImageBuf(buf)->getSharedData(excalibur::asSharedData(&fs)) >= 0) data = excalibur::asSharedData(&fs)->getAddress();
+        if (data != nullptr && excalibur::asCaptureReq(reinterpret_cast<excalibur::SyncPostCapView*>(sync)->req)->hasStreamingBuffers() != 0 && data[0x6dc] != 0 && data[0x180] != 0) {
+            const long long raw = excalibur::asImageBuf(buf)->getTimestamp();
             ts = TimestampUtil::convert(raw, at(data, 0x6e0));
         } else {
-            ts = vcall<long long>(buf, 0x3c);
+            ts = excalibur::asImageBuf(buf)->getTimestamp();
         }
     }
-    uint8_t* e = ptr(sync, 0xc);
-    for (uint32_t i = 0; i < 9; ++i, e += 0xc) {
-        if (at(e, 0) == 1 && at<void*>(e, 4) == buf && vcall<long long>(at<void*>(sync, 4), 0x70) == ts) {
-            at(e, 0) = 0;
+    auto* e = reinterpret_cast<excalibur::RawBufEntryView*>(&reinterpret_cast<excalibur::SyncPostCapView*>(sync)->output[0]);
+    for (uint32_t i = 0; i < 9; ++i, e++) {
+        if (e->flag == 1 && e->buf == buf && excalibur::asCaptureReq(reinterpret_cast<excalibur::SyncPostCapView*>(sync)->req)->getTimestamp() == ts) {
+            e->flag = 0;
             return 1;
         }
     }
@@ -28,62 +31,62 @@ uint8_t ReqCtrl::completeCapture(SyncPostCap* sync, void* buf) {
 }
 
 int32_t ReqCtrl::registerBuffersForSnapshot(CaptureReq* req) {
-    if (vcall<void*>(req, 0x5c, 3) == nullptr) return -104;
+    if (req->getBuffer(3) == nullptr) return -104;
 
     auto registerOne = [this, req](uint32_t index, uint32_t port) -> int32_t {
         ImageBufArray bufs;
         if (bufs.array()->alloc(1) < 0) return -102;
-        void* buf = vcall<void*>(req, 0x5c, index);
+        void* buf = req->getBuffer(index);
         (*bufs.array())[0] = reinterpret_cast<uint32_t>(buf);
-        void* bm = at<void*>(this, 0x770);
-        const uint32_t id = vcall<uint32_t>(this, 0xf8, port);
-        return vcall<int32_t>(bm, 0xb4, id, &bufs);
+        void* bm = rcf(this)->bufMgr;
+        const uint32_t id = this->getBufId(port);
+        return excalibur::asBufMgr(bm)->registerBuffers(id, &bufs);
     };
 
     int32_t r = registerOne(3, 0xd);
     if (r < 0) return r;
-    if (vcall<void*>(req, 0x5c, 0) != nullptr) {
+    if (req->getBuffer(0) != nullptr) {
         r = registerOne(0, 0xe);
         if (r < 0) return r;
     }
-    if (vcall<void*>(req, 0x5c, 1) != nullptr) {
+    if (req->getBuffer(1) != nullptr) {
         r = registerOne(1, 0xf);
         if (r < 0) return r;
     }
-    if (vcall<void*>(req, 0x5c, 2) != nullptr) r = registerOne(2, 0x10);
+    if (req->getBuffer(2) != nullptr) r = registerOne(2, 0x10);
     return r;
 }
 
 void ReqCtrl::pauseStreamPreview() {
     alignas(8) uint8_t cmd[0xb0];
     initCmd(cmd, vtPauseStreamingCmd);
-    sendCommand(this, 8, cmd);
+    ::excalibur::sendCommand(this, 8, cmd);
     REQ_LOGD(this, 0x130b, "pause stream preview");
     MsgBase_dtor(cmd);
 }
 
 int32_t ReqCtrl::setConfigInternal(CaptureReq* req) {
     int32_t r = 0;
-    if (vcall<int>(req, 0x44) != 0) {
+    if (req->hasBaseSetting() != 0) {
         r = setBaseConfigInternal(reinterpret_cast<ReqBase*>(req), nullptr);
         if (r < 0) return r;
     }
-    if (vcall<int>(req, 0x68) != 0) {
+    if (req->hasSnapshotBuffers() != 0) {
         CommonSnapshotSettingItem item;
-        void* store = at<void*>(this, 0x768);
+        void* store = rcf(this)->settingDb;
         auto get = (*reinterpret_cast<int32_t (***)(void*, void*, long long)>(store))[0xb0 / 4];
-        get(store, item.b, vcall<long long>(req, 0x30));
+        get(store, item.b, req->getId());
 
         // 每個輸出 5 個字：寬、高、格式、緩衝值、this+0x4af0
         auto fill = [this, req, &item](uint32_t index, uint32_t off) {
             uint32_t* out = reinterpret_cast<uint32_t*>(item.b + off);
-            if (vcall<void*>(req, 0x5c, index) != nullptr) {
-                const ImageSize size = vcall<ImageSize>(vcall<void*>(req, 0x5c, index), 0x24);
+            if (req->getBuffer(index) != nullptr) {
+                const ImageSize size = req->getBuffer(index)->getImageSize();
                 out[0] = size.w;
                 out[1] = size.h;
-                out[2] = vcall<uint32_t>(vcall<void*>(req, 0x5c, index), 0x2c);
-                out[3] = vcall<uint32_t>(vcall<void*>(req, 0x5c, index), 0x68);
-                out[4] = at(this, 0x4af0);
+                out[2] = req->getBuffer(index)->getImageFormat();
+                out[3] = req->getBuffer(index)->getDataSpace();
+                out[4] = rcf(this)->videoSnapRotation;
             } else {
                 out[0] = out[1] = out[2] = out[3] = out[4] = 0;
             }
@@ -100,25 +103,26 @@ int32_t ReqCtrl::setConfigInternal(CaptureReq* req) {
                  "CommonSnapshotSettingItem", v[0], v[1], v[2], v[5], v[6], v[7], v[10], v[11], v[12], v[15], v[16],
                  v[17]);
 
-        store = at<void*>(this, 0x768);
+        store = rcf(this)->settingDb;
         auto set = (*reinterpret_cast<int32_t (***)(void*, void*, long long)>(store))[0xac / 4];
-        r = set(store, item.b, vcall<long long>(req, 0x30));
+        r = set(store, item.b, req->getId());
         if (r < 0) return r;
     }
-    if (vcall<int>(req, 0x60) != 0) r = setConfigForHalCtrl(reinterpret_cast<ReqBase*>(req));
+    if (req->hasBuffers() != 0) r = setConfigForHalCtrl(reinterpret_cast<ReqBase*>(req));
     return r;
 }
 
 int32_t ReqCtrl::setConfigForHalCtrl(ReqBase* req) {
     if (req == nullptr) return -103;
     HalCtrlReqIdConfig config;
-    at<long long>(config.b, 0xa8) = vcall<long long>(req, 0x30);
-    const uint32_t type = vcall<uint32_t>(req, 0x20);
+    auto* cfgView = reinterpret_cast<HalCtrlReqIdConfigView*>(config.b);
+    cfgView->reqId = req->getId();
+    const uint32_t type = req->getType();
     if (type > 3) return -104;
-    if (type == 3 && vcall<int>(req, 0x68) != 0) {
-        at(config.b, 0xb0) = 2;
+    if (type == 3 && excalibur::asCaptureReq(req)->hasSnapshotBuffers() != 0) {
+        cfgView->reqType = 2;
     } else {
-        at(config.b, 0xb0) = at<uint8_t>(this, 0x4b6c) == 0 ? 1 : 0;
+        cfgView->reqType = rcf(this)->isHal1Path == 0 ? 1 : 0;
     }
     return setCompConfig(this, 3, config.b);
 }
@@ -129,14 +133,14 @@ int32_t ReqCtrl::makePostStreamInfo(const StreamingInfo* info, PostStreamInfo* o
     Entry* e = reinterpret_cast<Entry*>(out);
     const uint32_t* src = reinterpret_cast<const uint32_t*>(info);
 
-    uint32_t w = at(this, 0x4eac);
-    uint32_t h = at(this, 0x4eb0);
+    uint32_t w = rcf(this)->prepVideoWidth;
+    uint32_t h = rcf(this)->prepVideoHeight;
     e[0].type = 7;
-    e[0].desc[0] = at(this, 0x4eac);
-    e[0].desc[1] = at(this, 0x4eb0);
-    e[0].desc[2] = at(this, 0x3b68);
-    e[0].desc[3] = at(this, 0x4eb4);
-    e[0].desc[4] = at(this, 0x4eb8);
+    e[0].desc[0] = rcf(this)->prepVideoWidth;
+    e[0].desc[1] = rcf(this)->prepVideoHeight;
+    e[0].desc[2] = rcf(this)->unk_3b68;
+    e[0].desc[3] = rcf(this)->unk_4eb4;
+    e[0].desc[4] = rcf(this)->unk_4eb8;
     e[0].order = 2;
 
     uint32_t* flag;
@@ -171,8 +175,8 @@ int32_t ReqCtrl::makePostStreamInfo(const StreamingInfo* info, PostStreamInfo* o
     REQ_LOGD(this, 0x1eb9, "Stream1 = %d Stream2 = %d Stream3 = %d", e[0].type, e[1].type, e[2].type);
 
     at(out, 0x54) = 0;
-    if (at<uint8_t>(at<void*>(this, 0x13550), 0xf8db) == 0) return 0;
-    const uint32_t count = at(this, 0x23bc);
+    if (at<uint8_t>(rcf(this)->sensorInfo, 0xf8db) == 0) return 0;
+    const uint32_t count = rcf(this)->unk_23bc;
     if (count == 0) return 0;
     const uint8_t* mode = ptr(this, 0x23c0);
     for (uint32_t i = 0; i < count; ++i, mode += 0x2c) {
@@ -188,39 +192,40 @@ int32_t ReqCtrl::makePostStreamInfo(const StreamingInfo* info, PostStreamInfo* o
 }
 
 int32_t ReqCtrl::allocSpareBuffers(const StreamingInfo* info) {
-    if (at<uint8_t>(info, 0xcd) == 0 || at<uint8_t>(info, 0xce) != 0) return 0;
-    void* bm = at<void*>(this, 0x770);
-    if (vcall<int>(bm, 0xcc, vcall<uint32_t>(this, 0xf8, 0xc)) != 0) return 0;
+    if (info->isSameAspectAllStream == 0 || info->isRotationNeededForBaseStream != 0) return 0;
+    void* bm = rcf(this)->bufMgr;
+    if (excalibur::asBufMgr(bm)->isAllocated(this->getBufId(0xc)) != 0) return 0;
 
-    bm = at<void*>(this, 0x770);
-    const uint32_t format = at(this, 0x5110);
-    const uint32_t id = vcall<uint32_t>(this, 0xf8, 0xc);
+    bm = rcf(this)->bufMgr;
+    const uint32_t format = rcf(this)->bufAllocFormat;
+    const uint32_t id = this->getBufId(0xc);
     const uint32_t usage = format == 0x20000 ? 0x1007 : 3;
-    const int32_t r = vcall<int32_t>(bm, 0xb0, id, 8u, at(this, 0x5108), at(this, 0x510c), at(this, 0x5110),
-                                     at(this, 0x5114), usage, 1u);
+    const int32_t r = excalibur::asBufMgr(bm)->allocBuffers(id, 8u, ImageSize{rcf(this)->bufAllocWidth, rcf(this)->bufAllocHeight}, rcf(this)->bufAllocFormat,
+                                                       rcf(this)->bufAllocUsage, usage, 1u);
     if (r >= 0) return r;
 
     REQ_LOGE(this, 0x18f3, "allocSpareBuffers failed. %d", r);
-    bm = at<void*>(this, 0x770);
-    vcall<int32_t>(bm, 0xb8, vcall<uint32_t>(this, 0xf8, 0xc));
+    bm = rcf(this)->bufMgr;
+    excalibur::asBufMgr(bm)->freeBuffers(this->getBufId(0xc));
     return r;
 }
 
 void ReqCtrl::notifyProgressEvt(ReqCtrlProgressEvt::ProgressType type, ReqBase* req) {
-    REQ_LOGD(this, 0x1d61, "%s Progress: pReq = %p, id = %lld, progress = %d", vcall<const char*>(req, 0x14), req,
-             vcall<long long>(req, 0x30), static_cast<int>(type));
+    REQ_LOGD(this, 0x1d61, "%s Progress: pReq = %p, id = %lld, progress = %d", req->getClassName(), req,
+             req->getId(), static_cast<int>(type));
     alignas(8) uint8_t evt[0xc0];
     MsgBase_ctor(evt);
-    at(evt, 0xb0) = 0;
+    auto* pe = reinterpret_cast<excalibur::ProgressEvtView*>(evt);
+    pe->unk_b0 = 0;
     setVt(evt, vtCompEvtBase);
     ObjectBase_registerClass(evt);
-    at(evt, 0xb4) = 2;
+    pe->progress = 2;
     setVt(evt, vtReqCtrlProgressEvt);
-    at(evt, 0xb8) = 0;
-    at(evt, 0xbc) = 0;
-    at(evt, 0xb4) = type;
-    at<ReqBase*>(evt, 0xb8) = req;
-    at(evt, 0xbc) = 0;
+    pe->req = nullptr;
+    pe->unk_bc = 0;
+    pe->progress = type;
+    pe->req = req;
+    pe->unk_bc = 0;
     reinterpret_cast<CompBase*>(this)->notifyEvent(reinterpret_cast<CompEvtBase*>(evt));
     MsgBase_dtor(evt);
 }

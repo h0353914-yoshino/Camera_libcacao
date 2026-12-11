@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #include "../include/cammw_camera_base_layout.h"
+#include "../include/excal_classes.h"
 
 namespace {
 
@@ -17,9 +18,10 @@ inline T& at(void* base, uint32_t offset) {
 }  // namespace
 
 // ---- getCfgSofDelayData(CfgSofDelayData*)（0x2b7f4）----
-extern "C" int32_t halCtrlCammwGetCfgSofDelayData(void* self, uint32_t* out)
-    __asm__("_ZN9excalibur15CammwCameraBase18getCfgSofDelayDataEPNS0_15CfgSofDelayDataE");
-extern "C" int32_t halCtrlCammwGetCfgSofDelayData(void* self, uint32_t* out) {
+int32_t excalibur::CammwCameraBase::getCfgSofDelayData(CammwCameraBase::CfgSofDelayData* outArg) {
+    void* self = this;
+    (void)self;
+    uint32_t* out = (uint32_t*)outArg;
     if (out == nullptr) {
         return -103;
     }

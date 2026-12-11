@@ -1,6 +1,8 @@
 #include <stdint.h>
 
 #include "../include/hal_ctrl_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
 
 namespace {
 inline ::excalibur_layout::HalCtrlBayerStatsConfigFields* FBayerStatsConfig(void* p) {
@@ -83,7 +85,6 @@ inline ::excalibur_layout::HalCtrlTorchCtrlConfigFields* FTorchCtrlConfig(void* 
 namespace excalibur {
 
 extern "C" void objectBaseConstruct(void*) __asm__("_ZN9excalibur10ObjectBaseC2Ev");
-extern "C" void registerConfigBase(void*) __asm__("_ZN9excalibur10ObjectBase13registerClassEv");
 extern "C" void PAL_MemSet(void*, int, uint32_t);
 
 extern "C" const uint8_t tableHalCtrlParam[] __asm__("_ZTVN9excalibur12HalCtrlParamE");
@@ -116,7 +117,7 @@ extern "C" const uint8_t tableHalCtrlScanAfFrameRateInfoConfig[] __asm__("_ZTVN9
 static void constructBase(uint8_t* object, const uint8_t* table) {
     objectBaseConstruct(object);
     *reinterpret_cast<const uint8_t**>(object) = table + 8;
-    registerConfigBase(object);
+    reinterpret_cast<excalibur::ObjectBase*>(object)->registerClass();
 }
 
 extern "C" [[gnu::visibility("hidden")]] void* constructExposureCtrlConfig(uint8_t*)

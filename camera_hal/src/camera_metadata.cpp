@@ -16,8 +16,8 @@ CameraMetadata::CameraMetadata() : mValid(true), mMetadata(nullptr) {
 }
 
 void CameraMetadata::clearCache() {
-    __builtin_memset(bytes() + 0xc, 0, 0x14f0);
-    __builtin_memset(bytes() + 0x1500, 0, 0xb5e0);
+    __builtin_memset(bytes() + offsetof(CameraMetadata, mCache), 0, offsetof(CameraMetadata, mDataPad14fc) - offsetof(CameraMetadata, mCache));
+    __builtin_memset(bytes() + offsetof(CameraMetadata, mStorage), 0, sizeof(mStorage));
 }
 
 CameraMetadata::CameraMetadata(const camera_metadata_t* raw) : mValid(true), mMetadata(nullptr) {
@@ -182,8 +182,8 @@ CameraMetadata* CameraMetadata::clone() {
         delete copy;
         return nullptr;
     }
-    __builtin_memcpy(copy->bytes() + 0xc, bytes() + 0xc, 0x14f0);
-    __builtin_memcpy(copy->bytes() + 0x1500, bytes() + 0x1500, 0xb5e0);
+    __builtin_memcpy(copy->bytes() + offsetof(CameraMetadata, mCache), bytes() + offsetof(CameraMetadata, mCache), offsetof(CameraMetadata, mDataPad14fc) - offsetof(CameraMetadata, mCache));
+    __builtin_memcpy(copy->bytes() + offsetof(CameraMetadata, mStorage), bytes() + offsetof(CameraMetadata, mStorage), sizeof(mStorage));
     return copy;
 }
 
@@ -243,52 +243,52 @@ int32_t CameraMetadata::cacheMetadata(CachedTag idx, uint32_t tag, void* data, u
 
 int32_t CameraMetadata::setJpegGpsProcessingMethod(JpegGpsProcessingMethod v) {
     size_t len = strnlen(v.value, 0x20);
-    __builtin_memcpy(bytes() + 0x29f0, v.value, 0x20);
-    bytes()[0x2a10] = 0;
-    return setCasheInfo(static_cast<CachedTag>(0x3d), 0x70001, bytes() + 0x29f0, 1, len + 1);
+    __builtin_memcpy(mStorage.mJpegGpsProcessingMethod, v.value, 0x20);
+    mStorage.mJpegGpsProcessingMethod[0x20] = 0;
+    return setCasheInfo(static_cast<CachedTag>(0x3d), 0x70001, reinterpret_cast<uint8_t*>(mStorage.mJpegGpsProcessingMethod), 1, len + 1);
 }
 
 int32_t CameraMetadata::setLogicalMultiCameraPhysicalIds(LogicalMultiCameraPhysicalIds v) {
     size_t len = strnlen(v.value, 0x20);
-    __builtin_memcpy(bytes() + 0x9c81, v.value, 0x20);
-    bytes()[0x9ca1] = 0;
-    return setCasheInfo(static_cast<CachedTag>(0xd1), 0x1a0000, bytes() + 0x9c81, 1, len + 1);
+    __builtin_memcpy(mStorage.mLogicalMultiCameraPhysicalIds, v.value, 0x20);
+    mStorage.mLogicalMultiCameraPhysicalIds[0x20] = 0;
+    return setCasheInfo(static_cast<CachedTag>(0xd1), 0x1a0000, reinterpret_cast<uint8_t*>(mStorage.mLogicalMultiCameraPhysicalIds), 1, len + 1);
 }
 
 int32_t CameraMetadata::setInfoVersion(InfoVersion v) {
     size_t len = strnlen(v.value, 0x3f);
-    __builtin_memcpy(bytes() + 0x8825, v.value, 0x3f);
-    bytes()[0x8864] = 0;
-    return setCasheInfo(static_cast<CachedTag>(0xc6), 0x150001, bytes() + 0x8825, 1, len + 1);
+    __builtin_memcpy(mStorage.mInfoVersion, v.value, 0x3f);
+    mStorage.mInfoVersion[0x3f] = 0;
+    return setCasheInfo(static_cast<CachedTag>(0xc6), 0x150001, reinterpret_cast<uint8_t*>(mStorage.mInfoVersion), 1, len + 1);
 }
 
 // 字串 getter：依快取的個數逐位元組複製，超過緩衝長度時只在末端補 0（原廠行為）
-#define STRING_GETTER(NAME, TYPE, LINE, IDX, TAG, OFF, LAST)                                     \
+#define STRING_GETTER(NAME, TYPE, LINE, IDX, TAG, MEMBER, LAST)                                     \
     int32_t CameraMetadata::NAME(TYPE* out) {                                                    \
         if (out == nullptr) return INVALID(LINE);                                                \
         int32_t r = 0;                                                                           \
         if (!mCache[IDX].valid) {                                                                \
-            r = cacheMetadata(static_cast<CachedTag>(IDX), TAG, bytes() + OFF, 1, LAST + 1);     \
+            r = cacheMetadata(static_cast<CachedTag>(IDX), TAG, reinterpret_cast<uint8_t*>(mStorage.MEMBER), 1, LAST + 1);     \
             if (r < 0) return r;                                                                 \
         }                                                                                        \
         uint32_t n = mCache[IDX].count;                                                          \
         if (n == 0) return r;                                                                    \
         uint32_t i = 0;                                                                          \
         do {                                                                                     \
-            st<uint8_t>(out, i, ld<uint8_t>(this, OFF + i));                                     \
+            st<uint8_t>(out, i, ld<uint8_t>(mStorage.MEMBER, i));                                     \
             i++;                                                                                 \
         } while (i != n);                                                                        \
         if (n > LAST) st<uint8_t>(out, LAST, 0);                                                 \
         return r;                                                                                \
     }
-STRING_GETTER(getJpegGpsProcessingMethod, JpegGpsProcessingMethod, 2733, 0x3d, 0x70001, 0x29f0, 0x20)
+STRING_GETTER(getJpegGpsProcessingMethod, JpegGpsProcessingMethod, 2733, 0x3d, 0x70001, mJpegGpsProcessingMethod, 0x20)
 STRING_GETTER(getLogicalMultiCameraPhysicalIds, LogicalMultiCameraPhysicalIds, 9013, 0xd1, 0x1a0000,
-              0x9c81, 0x20)
-STRING_GETTER(getInfoVersion, InfoVersion, 8545, 0xc6, 0x150001, 0x8825, 0x3f)
+              mLogicalMultiCameraPhysicalIds, 0x20)
+STRING_GETTER(getInfoVersion, InfoVersion, 8545, 0xc6, 0x150001, mInfoVersion, 0x3f)
 
 int32_t CameraMetadata::setSonyTagInfoSensorName(const SonyTagInfoSensorName* v) {
-    __builtin_memcpy(bytes() + 0xcad0, v, 9);
-    mCache[0x10b] = {true, 0x80040000u, bytes() + 0xcad0, 1, 9};
+    __builtin_memcpy(mStorage.mSonyTagInfoSensorName, v, 9);
+    mCache[0x10b] = {true, 0x80040000u, reinterpret_cast<uint8_t*>(mStorage.mSonyTagInfoSensorName), 1, 9};
     return 0;
 }
 
@@ -297,41 +297,43 @@ int32_t CameraMetadata::getSonyTagStatisticsInfoAvailableObjectTracking(
         SonyTagStatisticsInfoObjectTracking* out) {
     int32_t r = 0;
     if (!mCache[0xd5].valid) {
-        r = cacheMetadata(static_cast<CachedTag>(0xd5), 0x80000009u, bytes() + 0x9ca7, 1, 1);
+        r = cacheMetadata(static_cast<CachedTag>(0xd5), 0x80000009u, reinterpret_cast<uint8_t*>(&mStorage.mSonyTagStatisticsInfoAvailableObjectTracking), 1, 1);
         if (r < 0) return r;
     }
-    st<uint32_t>(out, 0, bytes()[0x9ca7]);
+    *reinterpret_cast<uint32_t*>(out) = mStorage.mSonyTagStatisticsInfoAvailableObjectTracking;
     return r;
 }
 
-// 下列 setter 原廠沒有檢查 v
-#define WORDS_SETTER(NAME, TYPE, IDX, TAG, OFF, N)                                       \
+// 下列 setter 原廠沒有檢查 v；儲存區用 mStorage 的對應成員（位移已由 static_assert 固定）
+#define WORDS_SETTER(NAME, TYPE, IDX, TAG, N, MEMBER)                               \
     int32_t CameraMetadata::NAME(const TYPE* v) {                                        \
-        for (uint32_t i = 0; i < N; i++) st<uint32_t>(this, OFF + i * 4, ld<uint32_t>(v, i * 4)); \
-        return setCasheInfo(static_cast<CachedTag>(IDX), TAG, bytes() + OFF, N, 1);      \
+        for (uint32_t i = 0; i < N; i++) mStorage.MEMBER[i] = v->w[i];                       \
+        return setCasheInfo(static_cast<CachedTag>(IDX), TAG, reinterpret_cast<uint8_t*>(mStorage.MEMBER), N, 1);      \
     }
-WORDS_SETTER(setLensPoseRotation, LensPoseRotation, 0x4c, 0x80006, 0x2c4c, 4)
-WORDS_SETTER(setLensPoseTranslation, LensPoseTranslation, 0x4d, 0x80007, 0x2c5c, 3)
-WORDS_SETTER(setLensIntrinsicCalibration, LensIntrinsicCalibration, 0x50, 0x8000a, 0x2c74, 5)
-WORDS_SETTER(setLensDistortion, LensDistortion, 0x52, 0x8000d, 0x2c8c, 5)
-WORDS_SETTER(setSensorTestPatternData, TestPatternData, 0x89, 0xe0017, 0x58ec, 4)
+WORDS_SETTER(setLensPoseRotation, LensPoseRotation, 0x4c, 0x80006, 4, mLensPoseRotation)
+WORDS_SETTER(setLensPoseTranslation, LensPoseTranslation, 0x4d, 0x80007, 3, mLensPoseTranslation)
+WORDS_SETTER(setLensIntrinsicCalibration, LensIntrinsicCalibration, 0x50, 0x8000a, 5,
+             mLensIntrinsicCalibration)
+WORDS_SETTER(setLensDistortion, LensDistortion, 0x52, 0x8000d, 5, mLensDistortion)
+WORDS_SETTER(setSensorTestPatternData, TestPatternData, 0x89, 0xe0017, 4, mSensorTestPatternData)
 
 int32_t CameraMetadata::setSonyTagStatisticsTofMeasureArea(const SonyTagStatisticsTofMeasureArea* v) {
-    uint32_t n = ld<uint32_t>(v, 0);
+    uint32_t n = ld<uint32_t>(v, offsetof(SonyTagStatisticsTofMeasureArea, count));
     if (n != 0) {
         uint32_t i = 0;
         do {
             // 第 2、3 個欄位在儲存區中對調
-            st<uint32_t>(this, 0xb6b0 + i * 0x14, ld<uint32_t>(v, 0x04 + i * 0x14));
-            st<uint32_t>(this, 0xb6b4 + i * 0x14, ld<uint32_t>(v, 0x0c + i * 0x14));
-            st<uint32_t>(this, 0xb6b8 + i * 0x14, ld<uint32_t>(v, 0x08 + i * 0x14));
-            st<uint32_t>(this, 0xb6bc + i * 0x14, ld<uint32_t>(v, 0x10 + i * 0x14));
-            st<uint32_t>(this, 0xb6c0 + i * 0x14, ld<uint32_t>(v, 0x14 + i * 0x14));
+            const uint32_t e = offsetof(CameraMetadataStorage, mSonyTagStatisticsTofMeasureArea) + i * 0x14;
+            st<uint32_t>(&mStorage, e, ld<uint32_t>(v, offsetof(SonyTagStatisticsTofMeasureArea, entries) + i * 0x14));
+            st<uint32_t>(&mStorage, e + 4, ld<uint32_t>(v, offsetof(SonyTagStatisticsTofMeasureArea, entries) + 8 + i * 0x14));
+            st<uint32_t>(&mStorage, e + 8, ld<uint32_t>(v, offsetof(SonyTagStatisticsTofMeasureArea, entries) + 4 + i * 0x14));
+            st<uint32_t>(&mStorage, e + 0xc, ld<uint32_t>(v, offsetof(SonyTagStatisticsTofMeasureArea, entries) + 0xc + i * 0x14));
+            st<uint32_t>(&mStorage, e + 0x10, ld<uint32_t>(v, offsetof(SonyTagStatisticsTofMeasureArea, entries) + 0x10 + i * 0x14));
             i++;
-            n = ld<uint32_t>(v, 0);
+            n = ld<uint32_t>(v, offsetof(SonyTagStatisticsTofMeasureArea, count));
         } while (i < n);
     }
-    return setCasheInfo(static_cast<CachedTag>(0x107), 0x80000016u, bytes() + 0xb6b0, 5, n);
+    return setCasheInfo(static_cast<CachedTag>(0x107), 0x80000016u, reinterpret_cast<uint8_t*>(&mStorage.mSonyTagStatisticsTofMeasureArea), 5, n);
 }
 
 // 與其他陣列 getter 不同：項目數取自呼叫端填入的 out->count
@@ -339,20 +341,21 @@ int32_t CameraMetadata::getSonyTagStatisticsTofMeasureArea(SonyTagStatisticsTofM
     if (out == nullptr) return INVALID(11258);
     int32_t r = 0;
     if (!mCache[0x107].valid) {
-        r = cacheMetadata(static_cast<CachedTag>(0x107), 0x80000016u, bytes() + 0xb6b0, 5,
-                          ld<uint32_t>(out, 0));
+        r = cacheMetadata(static_cast<CachedTag>(0x107), 0x80000016u, reinterpret_cast<uint8_t*>(&mStorage.mSonyTagStatisticsTofMeasureArea), 5,
+                          ld<uint32_t>(out, offsetof(SonyTagStatisticsTofMeasureArea, count)));
         if (r < 0) return r;
     }
-    if (ld<uint32_t>(out, 0) == 0) return r;
+    if (ld<uint32_t>(out, offsetof(SonyTagStatisticsTofMeasureArea, count)) == 0) return r;
     uint32_t i = 0;
     do {
-        st<uint32_t>(out, 0x04 + i * 0x14, ld<uint32_t>(this, 0xb6b0 + i * 0x14));
-        st<uint32_t>(out, 0x0c + i * 0x14, ld<uint32_t>(this, 0xb6b4 + i * 0x14));
-        st<uint32_t>(out, 0x08 + i * 0x14, ld<uint32_t>(this, 0xb6b8 + i * 0x14));
-        st<uint32_t>(out, 0x10 + i * 0x14, ld<uint32_t>(this, 0xb6bc + i * 0x14));
-        st<uint32_t>(out, 0x14 + i * 0x14, ld<uint32_t>(this, 0xb6c0 + i * 0x14));
+        const uint32_t e = offsetof(CameraMetadataStorage, mSonyTagStatisticsTofMeasureArea) + i * 0x14;
+        st<uint32_t>(out, offsetof(SonyTagStatisticsTofMeasureArea, entries) + i * 0x14, ld<uint32_t>(&mStorage, e));
+        st<uint32_t>(out, offsetof(SonyTagStatisticsTofMeasureArea, entries) + 8 + i * 0x14, ld<uint32_t>(&mStorage, e + 4));
+        st<uint32_t>(out, offsetof(SonyTagStatisticsTofMeasureArea, entries) + 4 + i * 0x14, ld<uint32_t>(&mStorage, e + 8));
+        st<uint32_t>(out, offsetof(SonyTagStatisticsTofMeasureArea, entries) + 0xc + i * 0x14, ld<uint32_t>(&mStorage, e + 0xc));
+        st<uint32_t>(out, offsetof(SonyTagStatisticsTofMeasureArea, entries) + 0x10 + i * 0x14, ld<uint32_t>(&mStorage, e + 0x10));
         i++;
-    } while (i < ld<uint32_t>(out, 0));
+    } while (i < ld<uint32_t>(out, offsetof(SonyTagStatisticsTofMeasureArea, count)));
     return r;
 }
 

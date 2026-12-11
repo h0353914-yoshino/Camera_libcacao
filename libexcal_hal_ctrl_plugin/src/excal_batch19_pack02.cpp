@@ -1,6 +1,8 @@
 // HalCtrl 第 19 批第 2 包還原（原廠 poplar 版 libexcal_hal_ctrl_plugin.so，Thumb-2）。
 // 寫法同 excal_batch16_pack01.cpp：extern "C" + __asm__ 指定原廠 mangled 名稱，以位元組偏移直接存取。
 #include <stdint.h>
+#include "../include/excal_vtbl.h"
+#include "../include/excal_param_b.h"
 
 extern "C" void PAL_LogPrint(const char*, int, int, int, const char*, ...);
 
@@ -21,22 +23,22 @@ inline Fn vslot(void* object, uint32_t offset) {
 
 // Array 的 size()（vtable 0x10 槽）。
 inline uint32_t sizeOf(void* array) {
-    return vslot<uint32_t (*)(void*)>(array, 0x10)(array);
+    return excalibur::asPalArray(array)->size();
 }
 
 // excal_pal::Array<unsigned char>::operator[] 的本庫無名內部函式（步幅 1，越界與未配置時各有一行 log）。
 uint8_t* u8ArrayAt(void* array, uint32_t index) {
-    uint32_t size = at<uint32_t>(array, 4);
+    uint32_t size = excalibur_param::asPtrArray(array)->count;
     int32_t status = 0;
     if (size < index) {
         PAL_LogPrint(kPalFile, 0x108, 2, 1, "Array: Index is over size: size = %d, index = %d", size, index);
-        size = at<uint32_t>(array, 4);
+        size = excalibur_param::asPtrArray(array)->count;
         status = kFail;
     }
-    if (size == 0 || at<void*>(array, 8) == nullptr) {
+    if (size == 0 || excalibur_param::asPtrArray(array)->data == nullptr) {
         PAL_LogPrint(kPalFile, 0x10c, 2, 1, "Array doesn't allocated size = %d, index = %d", size, index);
     } else if (status >= 0) {
-        return static_cast<uint8_t*>(at<void*>(array, 8)) + index;
+        return static_cast<uint8_t*>(excalibur_param::asPtrArray(array)->data) + index;
     }
     return static_cast<uint8_t*>(array) + 0xc;
 }

@@ -4,6 +4,8 @@
 
 #include "../include/cammw_camera_base_layout.h"
 #include "excal_batch13_reqlist.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
 
 extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
@@ -11,8 +13,6 @@ void PAL_MemSet(void*, int, uint32_t);
 int32_t cammwCameraPortOpen(void*, void*) __asm__("cammw_camera_port_open");
 void cammwCameraPortQueueBuf(void*, int32_t, void*) __asm__("cammw_camera_port_queue_buf");
 int32_t cammwCameraIspStartStreaming(void*, int32_t, uint32_t) __asm__("cammw_camera_isp_start_streaming");
-void frameStatusMgrInit(void*, uint32_t) __asm__("_ZN9excalibur14FrameStatusMgr4initEj");
-int32_t cammwUtilConvert(int32_t) __asm__("_ZN9excalibur9CammwUtil7convertE11cammw_err_t");
 void cammwCameraBaseReceiveMetadata(void*, void*) __asm__("_ZN9excalibur15CammwCameraBase15receiveMetadataEP17cammw_image_buf_tPv");
 }
 
@@ -30,23 +30,23 @@ inline Fn vslot(void* object, uint32_t offset) {
 
 // 取得日誌物件（vtable +0x1c）。
 inline void* logger(void* self) {
-    return vslot<void* (*)(void*)>(self, 0x1c)(self);
+    return excalibur::asObject(self)->getLogger();
 }
 
 // 有日誌物件且已啟用時，依原廠順序取得前綴欄位：vt+0x14(0)、vt+0xc()、vt+0x10()，每次都重新取得日誌物件。
 struct Prefix {
-    void* a;
-    void* b;
+    const char* a;
+    const char* b;
     uint32_t c;
 };
 
 Prefix readPrefix(void* self) {
     void* lg = logger(self);
-    void* a = vslot<void* (*)(void*, uint32_t)>(lg, 0x14)(lg, 0);
+    const char* a = excalibur::asLogger(lg)->getModuleName(0);
     lg = logger(self);
-    void* b = vslot<void* (*)(void*)>(lg, 0xc)(lg);
+    const char* b = excalibur::asLogger(lg)->getLogName();
     lg = logger(self);
-    uint32_t c = vslot<uint32_t (*)(void*)>(lg, 0x10)(lg);
+    uint32_t c = excalibur::asLogger(lg)->getInstanceId();
     return Prefix{a, b, c};
 }
 
@@ -55,9 +55,9 @@ Prefix readPrefix(void* self) {
 extern "C" {
 
 // CammwCameraBase::startCapturing(arg)：狀態為 1 時開啟 metadata 埠、排入 ImageBuf、啟動 ISP 串流；否則記錄狀態錯誤。
-int32_t cammwCameraBaseStartCapturing(void* self, uint32_t arg)
-    __asm__("_ZN9excalibur15CammwCameraBase14startCapturingEj");
-int32_t cammwCameraBaseStartCapturing(void* self, uint32_t arg) {
+int32_t excalibur::CammwCameraBase::startCapturing(uint32_t arg) {
+    void* self = this;
+    (void)self;
     uint8_t* const object = static_cast<uint8_t*>(self);
     if (F(self)->state == 1) {
         uint8_t s[0x34];
@@ -84,9 +84,9 @@ int32_t cammwCameraBaseStartCapturing(void* self, uint32_t arg) {
                 cammwCameraPortQueueBuf(handle, static_cast<int32_t>(F(self)->metadataPortId), buf);
                 buf += 0x68;
             }
-            frameStatusMgrInit(F(self)->frameStatusMgr, 10);
+            reinterpret_cast<excalibur::FrameStatusMgr*>(F(self)->frameStatusMgr)->init(10);
             const int32_t started = cammwCameraIspStartStreaming(handle, 1, arg);
-            const int32_t result = cammwUtilConvert(started);
+            const int32_t result = excalibur::CammwUtil::convert(static_cast<cammw_err_t>(started));
             if (result >= 0) {
                 F(self)->captureTriggerCount = arg;
                 F(self)->state = 3;
@@ -98,7 +98,7 @@ int32_t cammwCameraBaseStartCapturing(void* self, uint32_t arg) {
             return -0x6f;
         }
         void* const enabledLog = logger(object);
-        if (vslot<int32_t (*)(void*, uint32_t, uint32_t)>(enabledLog, 8)(enabledLog, 1, 0) == 0) {
+        if (excalibur::asLogger(enabledLog)->isLogEnabled(1, 0) == 0) {
             return -0x6f;
         }
         const Prefix p = readPrefix(object);
@@ -110,7 +110,7 @@ int32_t cammwCameraBaseStartCapturing(void* self, uint32_t arg) {
         return -0x65;
     }
     void* const enabledLog = logger(object);
-    if (vslot<int32_t (*)(void*, uint32_t, uint32_t)>(enabledLog, 8)(enabledLog, 1, 0) == 0) {
+    if (excalibur::asLogger(enabledLog)->isLogEnabled(1, 0) == 0) {
         return -0x65;
     }
     const Prefix p = readPrefix(object);

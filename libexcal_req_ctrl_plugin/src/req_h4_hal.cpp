@@ -1,19 +1,21 @@
 // ReqCtrl 的 HAL 控制訊息處理：doHalCtrlStreamingReady、doHalCtrlError。
 #include "req_h4_log.h"
+#include "req_ctrl_layout.h"
+using excalibur::rcf;
 
 namespace excalibur {
 
 int32_t ReqCtrl::doHalCtrlStreamingReady(MsgBase* msg) {
     H4_LOG(0xae7, 0x40, "+ doHalCtrlStreamingReady");
     int32_t result;
-    const uint32_t state = at(this, 0x4f40);
+    const uint32_t state = rcf(this)->unk_4f40;
     if (state == 0) {
         result = -101;  // kErrState
     } else {
-        at(this, 0x4f48) = 0;
-        at<uint8_t>(this, 0x4f44) = 0;
-        at(this, 0x4f3c) = at(msg, 0xb4);
-        at(this, 0x4f40) = state == 2 ? 0 : 3;
+        rcf(this)->unk_4f48 = 0;
+        rcf(this)->unk_4f44 = 0;
+        rcf(this)->unk_4f3c = at(msg, 0xb4);
+        rcf(this)->unk_4f40 = state == 2 ? 0 : 3;
         result = 0;
     }
     H4_LOG(0xaf0, 0x40, "- doHalCtrlStreamingReady: %d", at(msg, 0xb4));

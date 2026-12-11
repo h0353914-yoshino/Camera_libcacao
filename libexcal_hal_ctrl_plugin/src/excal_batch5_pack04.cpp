@@ -3,6 +3,8 @@
 #include <stdint.h>
 
 #include "../include/cammw_camera_base_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
 
 extern "C" {
 void PAL_MemSet(void*, int, uint32_t);
@@ -10,7 +12,6 @@ void PAL_MemFreeEx(void*, uint32_t);
 void cammw_util_shmem_free_buf(void*);
 void cammw_camera_isp_stop_streaming(uint32_t);
 void cammw_camera_port_close(uint32_t, uint32_t);
-void frameStatusMgrDeinit(void*) __asm__("_ZN9excalibur14FrameStatusMgr6deinitEv");
 }
 
 namespace {
@@ -32,9 +33,9 @@ inline Fn vslot(void* object, uint32_t offset) {
 }  // namespace
 
 // ---- stopCapturing()（0x29926）----
-extern "C" int32_t halCtrlCammwStopCapturing(void* self)
-    __asm__("_ZN9excalibur15CammwCameraBase13stopCapturingEv");
-extern "C" int32_t halCtrlCammwStopCapturing(void* self) {
+int32_t excalibur::CammwCameraBase::stopCapturing() {
+    void* self = this;
+    (void)self;
     if (F(self)->state == 3) {
         cammw_camera_isp_stop_streaming(reinterpret_cast<uint32_t>(F(self)->cammwCamera));
         if (F(self)->metadataPortId != 0) {
@@ -43,15 +44,15 @@ extern "C" int32_t halCtrlCammwStopCapturing(void* self) {
         }
         F(self)->captureTriggerCount = 0;
         F(self)->state = 1;
-        frameStatusMgrDeinit(F(self)->frameStatusMgr);
+        reinterpret_cast<excalibur::FrameStatusMgr*>(F(self)->frameStatusMgr)->deinit();
     }
     return 0;
 }
 
 // ---- stopStreaming()（0x2996a）----
-extern "C" int32_t halCtrlCammwStopStreaming(void* self)
-    __asm__("_ZN9excalibur15CammwCameraBase13stopStreamingEv");
-extern "C" int32_t halCtrlCammwStopStreaming(void* self) {
+int32_t excalibur::CammwCameraBase::stopStreaming() {
+    void* self = this;
+    (void)self;
     if (F(self)->state == 2) {
         cammw_camera_isp_stop_streaming(reinterpret_cast<uint32_t>(F(self)->cammwCamera));
         if (F(self)->metadataPortId != 0) {
@@ -65,14 +66,15 @@ extern "C" int32_t halCtrlCammwStopStreaming(void* self) {
         F(self)->skipShading = 0;
         F(self)->lastUpdateTimeWords[0] = 0;
         F(self)->state = 1;
-        frameStatusMgrDeinit(F(self)->frameStatusMgr);
+        reinterpret_cast<excalibur::FrameStatusMgr*>(F(self)->frameStatusMgr)->deinit();
     }
     return 0;
 }
 
 // ---- deinit()（0x2931c）----
-extern "C" void halCtrlCammwDeinit(void* self) __asm__("_ZN9excalibur15CammwCameraBase6deinitEv");
-extern "C" void halCtrlCammwDeinit(void* self) {
+void excalibur::CammwCameraBase::deinit() {
+    void* self = this;
+    (void)self;
     F(self)->state = 4;
     uint8_t* p = F(self)->shadingBufs[0];
     for (uint32_t i = 0; i != 3; ++i) {
@@ -109,12 +111,12 @@ extern "C" void halCtrlCammwDeinit(void* self) {
         }
         p += 0xc8 - 8 * 0x18;
     }
-    void* logger = vslot<void* (*)(void*)>(self, 0x1c)(self);
+    void* logger = excalibur::asObject(self)->getLogger();
     if (logger != nullptr) {
-        void* lg = vslot<void* (*)(void*)>(self, 0x1c)(self);
-        vslot<void (*)(void*, uint32_t)>(self, 0x18)(self, 0);
+        void* lg = excalibur::asObject(self)->getLogger();
+        excalibur::asObject(self)->setLogger(0);
         if (lg != nullptr) {
-            vslot<void (*)(void*)>(lg, 0x1c)(lg);
+            excalibur::asLogger(lg)->destroyDeleting_();
         }
     }
 }

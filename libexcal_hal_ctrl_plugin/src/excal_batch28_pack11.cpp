@@ -3,6 +3,7 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
 
 namespace {
 
@@ -15,10 +16,6 @@ struct ColorBlendRatio {
 template <typename T>
 inline T& at(void* base, uint32_t offset) {
     return *reinterpret_cast<T*>(static_cast<uint8_t*>(base) + offset);
-}
-
-inline uint8_t* offsetOf(void* base, uint32_t offset) {
-    return static_cast<uint8_t*>(base) + offset;
 }
 
 inline void copyWords(void* destination, const void* source, uint32_t count) {
@@ -37,45 +34,43 @@ inline excalibur_layout::CammwCameraBayerPlatformFields* F(void* p) {
 
 extern "C" {
 int PAL_MemCmp(const void*, const void*, uint32_t);
-void bayerBaseGetColorBlendRatio(double* out, uint32_t lightSrc, uint32_t ae, uint32_t ct, const void* aeThresh,
-                                 const void* ctThresh)
-    __asm__("_ZN9excalibur20CammwCameraBayerBase18getColorBlendRatioENS_8LightSrcEjjPKNS_24HalCtrl_PlatformAeThreshEPKNS_24HalCtrl_PlatformCtThreshE");
 float bayerBaseBlendColorValue(float first, float second, float third, ColorBlendRatio ratio)
     __asm__("_ZN9excalibur20CammwCameraBayerBase15blendColorValueEfffNS0_15ColorBlendRatioE");
 }
 
 // ---- CammwCameraBayerPlatform::updateMemColorEnhancement(IqOperation)（0x45034）----
-extern "C" void bayerPlatformUpdateMemColorEnhancement(void* self, uint32_t iq0, uint32_t iq1)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform25updateMemColorEnhancementENS_20CammwCameraBayerBase11IqOperationE");
-extern "C" void bayerPlatformUpdateMemColorEnhancement(void* self, uint32_t iq0, uint32_t) {
-    F(self)->ispBank[1].memColorEnhancement[1] = 0;
-    F(self)->ispBank[0].memColorEnhancement[1] = 0;
-    uint8_t* const current = reinterpret_cast<uint8_t*>(&F(self)->ispBank[0].memColorEnhancement[0]);
+void excalibur::CammwCameraBayerPlatform::updateMemColorEnhancement(CammwCameraBayerBase::IqOperation iq0Arg) {
+    void* self = this;
+    (void)self;
+    uint32_t iq0 = iq0Arg.word0;
+    F(self)->ispBank[1].memColorEnhancement.updated = 0;
+    F(self)->ispBank[0].memColorEnhancement.updated = 0;
+    excalibur_layout::IspMemColorEnhancementRecord* const current = &F(self)->ispBank[0].memColorEnhancement;
     if ((iq0 & 0xff) != 0) {
-        alignas(8) uint8_t next[0x28];
-        copyWords(next, current, 10);
+        alignas(8) excalibur_layout::IspMemColorEnhancementRecord next;
+        copyWords(&next, current, 10);
         ColorBlendRatio ratio;
-        bayerBaseGetColorBlendRatio(&ratio.first, F(self)->iqCondition.lightSource, F(self)->iqCondition.aeValue,
-                                    F(self)->iqCondition.ctValue, reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[4].aeThresh[0]), offsetOf(self, 0xc204));
+        reinterpret_cast<excalibur::CammwCameraBayerBase*>(&ratio.first)->getColorBlendRatio(static_cast<excalibur::LightSrc>(F(self)->iqCondition.lightSource), F(self)->iqCondition.aeValue, F(self)->iqCondition.ctValue, reinterpret_cast<excalibur::HalCtrl_PlatformAeThresh const*>(reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[4].aeThresh[0])), reinterpret_cast<excalibur::HalCtrl_PlatformCtThresh const*>(reinterpret_cast<uint8_t*>(&F(self)->ispParamData.threshBlock[4].ctThresh[0])));
         F(self)->memColorEnhancementBlendRatio[0] = ratio.first;
         F(self)->memColorEnhancementBlendRatio[1] = ratio.second;
         F(self)->memColorEnhancementBlendRatio[2] = ratio.third;
-        // 三組來源紀錄（每組 0x28 bytes）依序為 0x8a92c、0x8a954、0x8a97c，欄位偏移與輸出紀錄相同。
+        // 三組來源紀錄 memColorPreset[1..3]（每組 0x28 bytes，0x8a92c、0x8a954、0x8a97c），欄位偏移與輸出紀錄相同。
         const auto blendFloat = [&](uint32_t o) {
-            at<float>(next, o) = bayerBaseBlendColorValue(at<float>(self, 0x8a92c + o), at<float>(self, 0x8a97c + o),
-                                                          at<float>(self, 0x8a954 + o), ratio);
+            at<float>(&next, o) = bayerBaseBlendColorValue(at<float>(F(self)->ispParamDataPlatform.memColorPreset[1], o),
+                                                          at<float>(F(self)->ispParamDataPlatform.memColorPreset[3], o),
+                                                          at<float>(F(self)->ispParamDataPlatform.memColorPreset[2], o), ratio);
         };
         const auto blendByte = [&](uint32_t o) {
-            const float value = bayerBaseBlendColorValue(static_cast<float>(at<uint8_t>(self, 0x8a92c + o)),
-                                                         static_cast<float>(at<uint8_t>(self, 0x8a97c + o)),
-                                                         static_cast<float>(at<uint8_t>(self, 0x8a954 + o)), ratio);
-            at<uint8_t>(next, o) = static_cast<uint8_t>(static_cast<uint32_t>(value));
+            const float value = bayerBaseBlendColorValue(static_cast<float>(F(self)->ispParamDataPlatform.memColorPreset[1][o]),
+                                                         static_cast<float>(F(self)->ispParamDataPlatform.memColorPreset[3][o]),
+                                                         static_cast<float>(F(self)->ispParamDataPlatform.memColorPreset[2][o]), ratio);
+            at<uint8_t>(&next, o) = static_cast<uint8_t>(static_cast<uint32_t>(value));
         };
         const auto blendSigned = [&](uint32_t o) {
-            const float value = bayerBaseBlendColorValue(static_cast<float>(at<int8_t>(self, 0x8a92c + o)),
-                                                         static_cast<float>(at<int8_t>(self, 0x8a97c + o)),
-                                                         static_cast<float>(at<int8_t>(self, 0x8a954 + o)), ratio);
-            at<int8_t>(next, o) = static_cast<int8_t>(static_cast<int32_t>(value));
+            const float value = bayerBaseBlendColorValue(static_cast<float>(static_cast<int8_t>(F(self)->ispParamDataPlatform.memColorPreset[1][o])),
+                                                         static_cast<float>(static_cast<int8_t>(F(self)->ispParamDataPlatform.memColorPreset[3][o])),
+                                                         static_cast<float>(static_cast<int8_t>(F(self)->ispParamDataPlatform.memColorPreset[2][o])), ratio);
+            at<int8_t>(&next, o) = static_cast<int8_t>(static_cast<int32_t>(value));
         };
         for (uint32_t i = 0; i != 4; ++i) {
             blendByte(0x2 + i);
@@ -93,12 +88,12 @@ extern "C" void bayerPlatformUpdateMemColorEnhancement(void* self, uint32_t iq0,
             blendByte(o);
             blendByte(o + 1);
         }
-        if (PAL_MemCmp(next, current, 0x28) != 0) {
-            next[1] = 1;
-            copyWords(current, next, 10);
+        if (PAL_MemCmp(&next, current, sizeof(next)) != 0) {
+            next.updated = 1;
+            copyWords(current, &next, 10);
         }
     }
-    current[0] = static_cast<uint8_t>(iq0);
+    current->operation = static_cast<uint8_t>(iq0);
     F(self)->memColorEnhancementOperation = static_cast<uint8_t>(iq0);
-    F(self)->ispBank[1].memColorEnhancement[0] = 0;
+    F(self)->ispBank[1].memColorEnhancement.operation = 0;
 }

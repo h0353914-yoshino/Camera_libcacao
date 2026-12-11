@@ -172,7 +172,8 @@ CameraModule::~CameraModule() {
     }
     for (int i = 0; i < 2; ++i) {
         if (mDevices[i] != nullptr) {
-            vcall<void>(mDevices[i], 0x8);  // 原廠呼叫 vptr[2]（未知語意，保留原呼叫）
+            // 原廠 vptr[2] 為 ~CameraDevice 的刪除式解構子（D0，由 libcamera vtable 確認）；改寫為 delete 會改碼，保留 vcall
+            vcall<void>(mDevices[i], 0x8);
         }
         mDevices[i] = nullptr;
     }
@@ -206,17 +207,15 @@ int CameraModule::getCameraInfo(int id, camera_info* info) {
         return -19;  // ~0x12
     }
 
-    const uint32_t entryOff = static_cast<uint32_t>(id) * 0x2f7c;
-    const int facing = camerahal::ConvertUtil::convert(
-        static_cast<excalibur::CamFacing>(at<int32_t>(&sysInfo, entryOff + 0x18b0)));
+    const excalibur::SystemInfoCamera& camInfo = sysInfo.cameras[static_cast<uint32_t>(id)];
+    const int facing = camerahal::ConvertUtil::convert(static_cast<excalibur::CamFacing>(camInfo.facing));
     if (facing == -1) {
         CAM_HAL_LOG(6, CAM_MODULE_FILE, CAM_MODULE_FILE_BOS, 219, "getCameraInfo", "Facing convert error id %d", id);
         return -19;
     }
 
     info->facing = facing;
-    uint32_t orientation =
-        (at<uint32_t>(&sysInfo, entryOff + 0x2f04) + at<uint32_t>(&sysInfo, entryOff + 0x2f08)) % 360;
+    uint32_t orientation = (camInfo.orientationA + camInfo.orientationB) % 360;
     if (facing == 1 && orientation % 180 != 0) {  // 前鏡頭：非 180 的倍數時加 180
         orientation = (orientation + 180) % 360;
     }

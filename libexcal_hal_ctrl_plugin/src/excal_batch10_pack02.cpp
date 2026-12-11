@@ -1,5 +1,6 @@
 // 原廠 0x33d8c。r0 來自呼叫端提供的結構回傳空間。
 #include <stdint.h>
+#include "../include/excal_classes.h"
 
 namespace {
 

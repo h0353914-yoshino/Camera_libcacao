@@ -4,13 +4,14 @@
 // 差異僅在事件類別 vtable、payload 佈局（0xb4 為 PAL_Err，0xb8 為 long long）與 log 行號、字串。
 // 返回前的金絲雀比對為編譯器產生的程式碼，本檔不重現（依據見 .tmp/halctrl/batch8_void_evidence.txt）。
 #include <stdint.h>
+#include "../include/excal_classes.h"
+#include "../include/excal_param_b.h"
+#include "../include/excal_vtbl.h"
 
 extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
 void msgBaseConstruct(void*) __asm__("_ZN9excalibur7MsgBaseC2Ev");
 void msgBaseDestruct(void*) __asm__("_ZN9excalibur7MsgBaseD2Ev");
-void objectBaseRegisterClass(void*) __asm__("_ZN9excalibur10ObjectBase13registerClassEv");
-void compBaseNotifyEvent(void*, void*) __asm__("_ZN9excalibur8CompBase11notifyEventEPNS_11CompEvtBaseE");
 
 // 原廠資料符號（取其位址；vtable + 8 即為物件 vptr）。
 extern uint8_t tableCompEvtBase[] __asm__("_ZTVN9excalibur11CompEvtBaseE");
@@ -37,7 +38,7 @@ inline Fn vslot(void* object, uint32_t offset) {
 }
 
 inline void* halLogger(void* self) {
-    return vslot<void* (*)(void*)>(self, 0x1c)(self);
+    return excalibur::asObject(self)->getLogger();
 }
 
 // 進入／離開 log（取值順序同原廠：logger 空值檢查、tag 0x40 啟用檢查、vt14(0)、vt0c()、vt10()）。
@@ -48,99 +49,102 @@ void evtLog(void* self, uint32_t line, const char* plain, const char* prefixed) 
         return;
     }
     void* enabled = halLogger(self);
-    if (vslot<int (*)(void*, uint32_t, uint32_t)>(enabled, 8)(enabled, 0x40, 0) == 0) {
+    if (excalibur::asLogger(enabled)->isLogEnabled(0x40, 0) == 0) {
         return;
     }
     void* first = halLogger(self);
-    void* a = vslot<void* (*)(void*, uint32_t)>(first, 0x14)(first, 0);
+    const char* a = excalibur::asLogger(first)->getModuleName(0);
     void* second = halLogger(self);
-    void* b = vslot<void* (*)(void*)>(second, 0xc)(second);
+    const char* b = excalibur::asLogger(second)->getLogName();
     void* third = halLogger(self);
-    uint32_t c = vslot<uint32_t (*)(void*)>(third, 0x10)(third);
+    uint32_t c = excalibur::asLogger(third)->getInstanceId();
     PAL_LogPrint(kFile, line, 0x200, 0x40, prefixed, a, b, c);
 }
 
 // 事件建構（原廠順序）：MsgBase 建構、0xb0 清零、CompEvtBase vptr、registerClass。
 void evtOpen(void* ev) {
     msgBaseConstruct(ev);
-    at<uint32_t>(ev, 0xb0) = 0;
-    at<const uint8_t*>(ev, 0) = tableCompEvtBase + 8;
-    objectBaseRegisterClass(ev);
+    excalibur_param::asCompEvt(ev)->captureCount = 0;
+    excalibur_param::asCompEvt(ev)->base.vptr = tableCompEvtBase + 8;
+    static_cast<excalibur::ObjectBase*>(ev)->registerClass();
 }
 
 }  // namespace
 
 // ---- notifyStreamingReadyEvt(PAL_Err_t)（0x235d8）----
-extern "C" void halCtrlNotifyStreamingReadyEvt(void* self, uint32_t err)
-    __asm__("_ZN9excalibur7HalCtrl23notifyStreamingReadyEvtE9PAL_Err_t");
-extern "C" void halCtrlNotifyStreamingReadyEvt(void* self, uint32_t err) {
+void excalibur::HalCtrl::notifyStreamingReadyEvt(PAL_Err_t errArg) {
+    void* self = this;
+    (void)self;
+    uint32_t err = (uint32_t)errArg;
     evtLog(self, 0xf38, "+ HalCtrl::notifyStreamingReadyEvt",
            "[%-4.4s] [%-15.15s %03u] + HalCtrl::notifyStreamingReadyEvt");
     alignas(8) uint8_t ev[0xc0];
     evtOpen(ev);
-    at<uint32_t>(ev, 0xb4) = err;
-    at<const uint8_t*>(ev, 0) = tableStreamingReadyEvt + 8;
-    compBaseNotifyEvent(self, ev);
+    excalibur_param::asCompEvt(ev)->code = err;
+    excalibur_param::asCompEvt(ev)->base.vptr = tableStreamingReadyEvt + 8;
+    reinterpret_cast<excalibur::CompBase*>(self)->notifyEvent(reinterpret_cast<excalibur::CompEvtBase*>(ev));
     evtLog(self, 0xf3c, "- HalCtrl::notifyStreamingReadyEvt",
            "[%-4.4s] [%-15.15s %03u] - HalCtrl::notifyStreamingReadyEvt");
     msgBaseDestruct(ev);
 }
 
 // ---- notifySnapshotReadyEvt(PAL_Err_t)（0x23764）----
-extern "C" void halCtrlNotifySnapshotReadyEvt(void* self, uint32_t err)
-    __asm__("_ZN9excalibur7HalCtrl22notifySnapshotReadyEvtE9PAL_Err_t");
-extern "C" void halCtrlNotifySnapshotReadyEvt(void* self, uint32_t err) {
+void excalibur::HalCtrl::notifySnapshotReadyEvt(PAL_Err_t errArg) {
+    void* self = this;
+    (void)self;
+    uint32_t err = (uint32_t)errArg;
     evtLog(self, 0xf42, "+ HalCtrl::notifySnapshotReadyEvt",
            "[%-4.4s] [%-15.15s %03u] + HalCtrl::notifySnapshotReadyEvt");
     alignas(8) uint8_t ev[0xc0];
     evtOpen(ev);
-    at<uint32_t>(ev, 0xb4) = err;
-    at<const uint8_t*>(ev, 0) = tableSnapshotReadyEvt + 8;
-    compBaseNotifyEvent(self, ev);
+    excalibur_param::asCompEvt(ev)->code = err;
+    excalibur_param::asCompEvt(ev)->base.vptr = tableSnapshotReadyEvt + 8;
+    reinterpret_cast<excalibur::CompBase*>(self)->notifyEvent(reinterpret_cast<excalibur::CompEvtBase*>(ev));
     evtLog(self, 0xf46, "- HalCtrl::notifySnapshotReadyEvt",
            "[%-4.4s] [%-15.15s %03u] - HalCtrl::notifySnapshotReadyEvt");
     msgBaseDestruct(ev);
 }
 
 // ---- notifySuperSlowDoneEvt()（0x23964）----
-extern "C" void halCtrlNotifySuperSlowDoneEvt(void* self)
-    __asm__("_ZN9excalibur7HalCtrl22notifySuperSlowDoneEvtEv");
-extern "C" void halCtrlNotifySuperSlowDoneEvt(void* self) {
+void excalibur::HalCtrl::notifySuperSlowDoneEvt() {
+    void* self = this;
+    (void)self;
     evtLog(self, 0xf7f, "+ HalCtrl::notifySuperSlowDoneEvt",
            "[%-4.4s] [%-15.15s %03u] + HalCtrl::notifySuperSlowDoneEvt");
     alignas(8) uint8_t ev[0xc0];
     evtOpen(ev);
-    at<const uint8_t*>(ev, 0) = tableHalCtrlSuperSlowDoneEvt + 8;
-    compBaseNotifyEvent(self, ev);
+    excalibur_param::asCompEvt(ev)->base.vptr = tableHalCtrlSuperSlowDoneEvt + 8;
+    reinterpret_cast<excalibur::CompBase*>(self)->notifyEvent(reinterpret_cast<excalibur::CompEvtBase*>(ev));
     evtLog(self, 0xf82, "- HalCtrl::notifySuperSlowDoneEvt",
            "[%-4.4s] [%-15.15s %03u] - HalCtrl::notifySuperSlowDoneEvt");
     msgBaseDestruct(ev);
 }
 
 // ---- notifyErrorEvt(PAL_Err_t)（0x23ae4）----
-extern "C" void halCtrlNotifyErrorEvt(void* self, uint32_t err)
-    __asm__("_ZN9excalibur7HalCtrl14notifyErrorEvtE9PAL_Err_t");
-extern "C" void halCtrlNotifyErrorEvt(void* self, uint32_t err) {
+void excalibur::HalCtrl::notifyErrorEvt(PAL_Err_t errArg) {
+    void* self = this;
+    (void)self;
+    uint32_t err = (uint32_t)errArg;
     evtLog(self, 0xf88, "+ HalCtrl::notifyErrorEvt", "[%-4.4s] [%-15.15s %03u] + HalCtrl::notifyErrorEvt");
     alignas(8) uint8_t ev[0xc0];
     evtOpen(ev);
-    at<uint32_t>(ev, 0xb4) = err;
-    at<const uint8_t*>(ev, 0) = tableCompErrorEvt + 8;
-    compBaseNotifyEvent(self, ev);
+    excalibur_param::asCompEvt(ev)->code = err;
+    excalibur_param::asCompEvt(ev)->base.vptr = tableCompErrorEvt + 8;
+    reinterpret_cast<excalibur::CompBase*>(self)->notifyEvent(reinterpret_cast<excalibur::CompEvtBase*>(ev));
     evtLog(self, 0xf8c, "- HalCtrl::notifyErrorEvt", "[%-4.4s] [%-15.15s %03u] - HalCtrl::notifyErrorEvt");
     msgBaseDestruct(ev);
 }
 
 // ---- notifyStreamingBeginEvt()（0x23cb0）----
-extern "C" void halCtrlNotifyStreamingBeginEvt(void* self)
-    __asm__("_ZN9excalibur7HalCtrl23notifyStreamingBeginEvtEv");
-extern "C" void halCtrlNotifyStreamingBeginEvt(void* self) {
+void excalibur::HalCtrl::notifyStreamingBeginEvt() {
+    void* self = this;
+    (void)self;
     evtLog(self, 0xf6a, "+ HalCtrl::notifyStreamingBeginEvt",
            "[%-4.4s] [%-15.15s %03u] + HalCtrl::notifyStreamingBeginEvt");
     alignas(8) uint8_t ev[0xc0];
     evtOpen(ev);
-    at<const uint8_t*>(ev, 0) = tableHalCtrlStreamingBeginEvt + 8;
-    compBaseNotifyEvent(self, ev);
+    excalibur_param::asCompEvt(ev)->base.vptr = tableHalCtrlStreamingBeginEvt + 8;
+    reinterpret_cast<excalibur::CompBase*>(self)->notifyEvent(reinterpret_cast<excalibur::CompEvtBase*>(ev));
     evtLog(self, 0xf6d, "- HalCtrl::notifyStreamingBeginEvt",
            "[%-4.4s] [%-15.15s %03u] - HalCtrl::notifyStreamingBeginEvt");
     msgBaseDestruct(ev);
@@ -148,16 +152,16 @@ extern "C" void halCtrlNotifyStreamingBeginEvt(void* self) {
 
 // ---- notifyCaptureBeginEvt(long long)（0x23e30）----
 // long long 參數位於 r2:r3（r1 因 8 位元組對齊而略過），寫入事件 0xb8。
-extern "C" void halCtrlNotifyCaptureBeginEvt(void* self, int64_t value)
-    __asm__("_ZN9excalibur7HalCtrl21notifyCaptureBeginEvtEx");
-extern "C" void halCtrlNotifyCaptureBeginEvt(void* self, int64_t value) {
+void excalibur::HalCtrl::notifyCaptureBeginEvt(int64_t value) {
+    void* self = this;
+    (void)self;
     evtLog(self, 0xf4c, "+ HalCtrl::notifyCaptureBeginEvt",
            "[%-4.4s] [%-15.15s %03u] + HalCtrl::notifyCaptureBeginEvt");
     alignas(8) uint8_t ev[0xc0];
     evtOpen(ev);
-    at<int64_t>(ev, 0xb8) = value;
-    at<const uint8_t*>(ev, 0) = tableHalCtrlCaptureBeginEvt + 8;
-    compBaseNotifyEvent(self, ev);
+    excalibur_param::asCompEvt(ev)->arg0.i64 = value;
+    excalibur_param::asCompEvt(ev)->base.vptr = tableHalCtrlCaptureBeginEvt + 8;
+    reinterpret_cast<excalibur::CompBase*>(self)->notifyEvent(reinterpret_cast<excalibur::CompEvtBase*>(ev));
     evtLog(self, 0xf50, "- HalCtrl::notifyCaptureBeginEvt",
            "[%-4.4s] [%-15.15s %03u] - HalCtrl::notifyCaptureBeginEvt");
     msgBaseDestruct(ev);

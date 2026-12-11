@@ -1,5 +1,7 @@
 // ReqCtrl：只記錄訊息結果（msg+0xb4）的訊息處理函式。
 #include "req_ctrl_log.h"
+#include "req_ctrl_layout.h"
+using excalibur::rcf;
 
 namespace excalibur {
 

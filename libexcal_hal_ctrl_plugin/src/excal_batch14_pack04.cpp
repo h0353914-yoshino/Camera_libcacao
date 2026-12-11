@@ -3,17 +3,15 @@
 #include <stdint.h>
 
 #include "../include/cammw_bayer_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
 
 extern "C" {
 void* PAL_MemAllocEx(uint32_t, uint32_t, const char*, uint32_t, uint32_t) __asm__("PAL_MemAllocEx");
 void PAL_MemFreeEx(void*, uint32_t) __asm__("PAL_MemFreeEx");
 int32_t cammwCameraGetConfig(void*, void*) __asm__("cammw_camera_get_config");
-int32_t cammwUtilConvert(int32_t) __asm__("_ZN9excalibur9CammwUtil7convertE11cammw_err_t");
 void frameStatusC1(void*) __asm__("_ZN9excalibur11FrameStatusC1Ev");
 void frameStatusD1(void*) __asm__("_ZN9excalibur11FrameStatusD1Ev");
-void debugUpdateSnapshotDebugData(void*, uint32_t, uint32_t, uint32_t, void*, void*, void*, void*, void*, void*,
-                                  void*)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform5Debug23updateSnapshotDebugDataENS_18DebugDataTraceTypeEjjP34cammw_camera_sensor_reg_info_cfg_tPKNS_11IqConditionEPKNS_20CammwCameraBayerBase12IspParamDataEPKNS0_20IspParamDataPlatformEPK32cammw_camera_isp_iq_parameters_tPKNS8_14TintlessResultEPK24cammw_imgcnv_pproc_cfg_t");
 }
 
 namespace {
@@ -38,9 +36,12 @@ const char kPlatformFile[] =
 }  // namespace
 
 // ---- CammwCameraBayerPlatform::onUpdateSnapshotDebugData(DebugDataTraceType, unsigned char, ImageBuf*)（0x42f9c）----
-extern "C" int32_t halCtrlB14OnUpdateSnapshotDebugData(void* self, uint32_t trace, uint32_t flag, void* imgBuf)
-    __asm__("_ZN9excalibur24CammwCameraBayerPlatform25onUpdateSnapshotDebugDataENS_18DebugDataTraceTypeEhPNS_8ImageBufE");
-extern "C" int32_t halCtrlB14OnUpdateSnapshotDebugData(void* self, uint32_t trace, uint32_t flag, void* imgBuf) {
+int32_t excalibur::CammwCameraBayerPlatform::onUpdateSnapshotDebugData(DebugDataTraceType traceArg, uint8_t flagArg, ImageBuf* imgBufArg) {
+    void* self = this;
+    (void)self;
+    uint32_t trace = (uint32_t)traceArg;
+    uint32_t flag = (uint32_t)flagArg;
+    void* imgBuf = (void*)imgBufArg;
     void* fp = nullptr;  // 配置緩衝（成功配置時才會釋放）
     int32_t sb = 0;
     if (flag != 0) {
@@ -48,7 +49,7 @@ extern "C" int32_t halCtrlB14OnUpdateSnapshotDebugData(void* self, uint32_t trac
         if (fp != nullptr) {
             at<uint32_t>(fp, 0) = 0xa;
             at<uint32_t>(fp, 4) = F(self)->f_2df0;
-            sb = cammwUtilConvert(cammwCameraGetConfig(F(self)->cammwHandle, fp));
+            sb = excalibur::CammwUtil::convert(static_cast<cammw_err_t>(cammwCameraGetConfig(F(self)->cammwHandle, fp)));
             if (sb <= -1) {
                 PAL_MemFreeEx(fp, 0);
                 return sb;
@@ -65,23 +66,20 @@ extern "C" int32_t halCtrlB14OnUpdateSnapshotDebugData(void* self, uint32_t trac
     uint8_t frame[0xb0] __attribute__((aligned(8)));  // FrameStatus 實際 0xb0（建構子寫到 +0xac）
     frameStatusC1(frame);
     uint32_t r3v = 0;
-    int32_t r = vslot<int32_t (*)(void*, void*)>(imgBuf, 0x84)(imgBuf, frame);
+    int32_t r = excalibur::asImageBuf(imgBuf)->getSharedData(frame);
     if (r >= 0) {
-        void* ret = vslot<void* (*)(void*)>(frame, 0x2c)(frame);
+        void* ret = excalibur::asSharedData(frame)->getAddress();
         r3v = at<uint32_t>(ret, 0x6e4);
     }
 
     // 16 位元組區塊複製：0x509c → 0x1001f8、0x50ac → 0x100208。
-    for (uint32_t i = 0; i < 16; i += 4) {
-        at<uint32_t>(self, 0x1001f8 + i) = at<uint32_t>(self, 0x509c + i);
-        at<uint32_t>(self, 0x100208 + i) = at<uint32_t>(self, 0x50ac + i);
+    for (uint32_t i = 0; i < 4; ++i) {
+        F(self)->ispBank[0].snapshotCopyA[i] = F(self)->f_509c[i];
+        F(self)->ispBank[0].snapshotCopyB[i] = F(self)->f_50ac[i];
     }
 
     uint32_t r2v = F(self)->f_9ac;
-    debugUpdateSnapshotDebugData(&F(self)->debug, trace, r2v, r3v, fp,
-                                 &F(self)->iqCondition, &F(self)->ispParamData,
-                                 &F(self)->ispParamDataPlatform, &F(self)->ispBank,
-                                 &F(self)->tintlessResult, &F(self)->pprocCfg);
+    reinterpret_cast<excalibur::CammwCameraBayerPlatform::Debug*>(&F(self)->debug)->updateSnapshotDebugData(static_cast<excalibur::DebugDataTraceType>(trace), r2v, r3v, reinterpret_cast<cammw_camera_sensor_reg_info_cfg_t*>(fp), reinterpret_cast<excalibur::IqCondition const*>(&F(self)->iqCondition), reinterpret_cast<excalibur::CammwCameraBayerBase::IspParamData const*>(&F(self)->ispParamData), reinterpret_cast<excalibur::CammwCameraBayerPlatform::IspParamDataPlatform const*>(&F(self)->ispParamDataPlatform), reinterpret_cast<cammw_camera_isp_iq_parameters_t const*>(&F(self)->ispBank), reinterpret_cast<excalibur::CammwCameraBayerBase::TintlessResult const*>(&F(self)->tintlessResult), reinterpret_cast<cammw_imgcnv_pproc_cfg_t const*>(&F(self)->pprocCfg));
     PAL_MemFreeEx(sl, 0);
     frameStatusD1(frame);
     return sb;

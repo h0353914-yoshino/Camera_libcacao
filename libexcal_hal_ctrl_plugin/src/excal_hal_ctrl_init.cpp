@@ -3,6 +3,8 @@
 #include <stdint.h>
 
 #include "../include/hal_ctrl_layout.h"
+#include "../include/hal_ctrl_class.h"
+#include "../include/excal_vtbl.h"
 
 extern "C" {
 void* PAL_MemAllocEx(uint32_t, uint32_t, const char*, uint32_t, uint32_t);
@@ -14,11 +16,8 @@ void PAL_StrNPrintf(char*, uint32_t, const char*, ...);
 namespace excalibur {
 
 extern "C" void* objectBaseConstruct(void*) __asm__("_ZN9excalibur10ObjectBaseC2Ev");
-extern "C" void objectBaseRegisterClass(void*) __asm__("_ZN9excalibur10ObjectBase13registerClassEv");
-extern "C" void compParamBaseLoad(void*, const char*) __asm__("_ZN9excalibur13CompParamBase4loadEPKc");
 extern "C" void* cammwFlashConstruct(void*) __asm__("_ZN9excalibur10CammwFlashC1Ev");
 extern "C" int cammwFlashInit(void*, uint32_t, int) __asm__("_ZN9excalibur10CammwFlash4initEji");
-extern "C" void cammwFlashDeinitCall(void*) __asm__("_ZN9excalibur10CammwFlash6deinitEv");
 extern "C" void* bayerSocConstruct(void*) __asm__("_ZN9excalibur19CammwCameraBayerSocC1Ev");
 extern "C" void* bayerPlatformConstruct(void*) __asm__("_ZN9excalibur24CammwCameraBayerPlatformC1Ev");
 
@@ -40,9 +39,9 @@ inline Fn virtualAt(void* object, uint32_t offset) {
     return *reinterpret_cast<Fn*>(*static_cast<uint8_t**>(object) + offset);
 }
 
-inline void* getLogger(void* self) { return virtualAt<void* (*)(void*)>(self, 0x1c)(self); }
+inline void* getLogger(void* self) { return excalibur::asObject(self)->getLogger(); }
 
-inline void destroyObject(void* object) { virtualAt<void (*)(void*)>(object, 0xc)(object); }
+inline void destroyObject(void* object) { excalibur::asObject(object)->destroyDeleting_(); }
 
 inline excalibur_layout::HalCtrlFields* F(void* p) {
     return static_cast<excalibur_layout::HalCtrlFields*>(p);
@@ -55,13 +54,13 @@ inline excalibur_layout::HalCtrlFields* F(void* p) {
             PAL_LogPrint(kFile, line, 1, 0x40, text fmtTail, ##__VA_ARGS__);                      \
         } else {                                                                                  \
             void* enabledLogger = getLogger(self);                                                \
-            if (virtualAt<int (*)(void*, int, int)>(enabledLogger, 8)(enabledLogger, 0x40, 0)) {  \
+            if (excalibur::asLogger(enabledLogger)->isLogEnabled(0x40, 0)) {  \
                 void* first = getLogger(self);                                                    \
-                void* a = virtualAt<void* (*)(void*, int)>(first, 0x14)(first, 0);                \
+                const char* a = excalibur::asLogger(first)->getModuleName(0);                \
                 void* second = getLogger(self);                                                   \
-                void* b = virtualAt<void* (*)(void*)>(second, 0xc)(second);                       \
+                const char* b = excalibur::asLogger(second)->getLogName();                       \
                 void* third = getLogger(self);                                                    \
-                uint32_t c = virtualAt<uint32_t (*)(void*)>(third, 0x10)(third);                  \
+                uint32_t c = excalibur::asLogger(third)->getInstanceId();                  \
                 PAL_LogPrint(kFile, line, 0x200, 0x40, "[%-4.4s] [%-15.15s %03u] " text fmtTail,  \
                              a, b, c, ##__VA_ARGS__);                                             \
             }                                                                                     \
@@ -71,15 +70,15 @@ inline excalibur_layout::HalCtrlFields* F(void* p) {
 void constructCamDevInfoItem(void* item) {
     objectBaseConstruct(item);
     at<const uint8_t*>(item, 0) = dbItemBaseVtable + 8;
-    objectBaseRegisterClass(item);
+    static_cast<excalibur::ObjectBase*>(item)->registerClass();
     at<const uint8_t*>(item, 0) = camDevInfoItemVtable + 8;
     PAL_MemSet(static_cast<uint8_t*>(item) + 0xa4, 0, 0xf840);
 }
 
 }  // namespace
 
-extern "C" int halCtrlOnInit(void*) __asm__("_ZN9excalibur7HalCtrl6onInitEv");
-extern "C" int halCtrlOnInit(void* self) {
+int excalibur::HalCtrl::onInit() {
+    void* self = this;
     HALCTRL_LOG(self, 0x49a, "+ HalCtrl::onInit", "");
 
     int result;
@@ -90,13 +89,13 @@ extern "C" int halCtrlOnInit(void* self) {
         result = -0x66;
     } else {
         void* db = F(self)->db;
-        virtualAt<void (*)(void*, void*, long long)>(db, 0xb0)(db, item, -1LL);
+        excalibur::asDB(db)->getDBItem(item, -1LL);
 
         char path[0x100];
         PAL_MemSet(path, 0, sizeof(path));
         PAL_StrNPrintf(path, sizeof(path), "%s/%s/hal_ctrl.dat", F(self)->f_62d,
                        F(self)->f_52d);
-        compParamBaseLoad(&F(self)->param, path);
+        reinterpret_cast<excalibur::CompParamBase*>(&F(self)->param)->load(reinterpret_cast<char const*>(path));
 
         void* flash = cammwFlashConstruct(PAL_MemAllocEx(0, 0x3c8, kCoreHeader, 0x339, 0));
         F(self)->flash = flash;
@@ -117,29 +116,26 @@ extern "C" int halCtrlOnInit(void* self) {
             if (camera == nullptr) {
                 result = -0x66;
             } else {
-                using Init = int (*)(void*, uint32_t, const char*, const char*, void*, void*, void*);
-                result = virtualAt<Init>(camera, 0x20)(
-                    camera, F(self)->cameraId, F(self)->f_52d,
+                result = excalibur::asCamera(camera)->init(
+                    F(self)->cameraId, F(self)->f_52d,
                     F(self)->f_62d, F(self)->devInfo,
                     &F(self)->vptrFrameListenerIf, &F(self)->vptrEventListenerIf);
                 if (result >= 0) {
                     camera = F(self)->camera;
-                    result = virtualAt<int (*)(void*, void*)>(camera, 0x88)(
-                        camera, static_cast<uint8_t*>(self) + 0x1bfc);
+                    result = excalibur::asCamera(camera)->getCfgSofDelayData(static_cast<uint8_t*>(self) + 0x1bfc);
                 }
                 if (result >= 0) {
-                    result = cammwFlashInit(F(self)->flash, F(self)->cameraId,
-                                            at<int>(self, 0x1c00));
+                    result = static_cast<excalibur::CammwFlash*>(F(self)->flash)->init(F(self)->cameraId, static_cast<int>(F(self)->cfgSofDelayConfig.f_a4[1]));
                 }
             }
         }
     }
 
     if (result >= 0) {
-        at<uint8_t>(self, 0x25c8) = 1;
+        F(self)->initialized = 1;
     } else {
-        if (void* camera = F(self)->camera) virtualAt<void (*)(void*)>(camera, 0x24)(camera);
-        if (void* flash = F(self)->flash) cammwFlashDeinitCall(flash);
+        if (void* camera = F(self)->camera) excalibur::asCamera(camera)->deinit();
+        if (void* flash = F(self)->flash) static_cast<excalibur::CammwFlash*>(flash)->deinit();
         if (void* camera = F(self)->camera) destroyObject(camera);
         if (void* flash = F(self)->flash) destroyObject(flash);
         if (void* info = F(self)->devInfo) destroyObject(info);
@@ -149,14 +145,14 @@ extern "C" int halCtrlOnInit(void* self) {
     return result;
 }
 
-extern "C" void halCtrlOnDeinit(void*) __asm__("_ZN9excalibur7HalCtrl8onDeinitEv");
-extern "C" void halCtrlOnDeinit(void* self) {
+void excalibur::HalCtrl::onDeinit() {
+    void* self = this;
     HALCTRL_LOG(self, 0x4db, "+ HalCtrl::onDeinit", "");
 
-    at<uint8_t>(self, 0x25c8) = 0;
+    F(self)->initialized = 0;
     void* camera = F(self)->camera;
-    virtualAt<void (*)(void*)>(camera, 0x24)(camera);
-    cammwFlashDeinitCall(F(self)->flash);
+    excalibur::asCamera(camera)->deinit();
+    static_cast<excalibur::CammwFlash*>(F(self)->flash)->deinit();
     if (void* opened = F(self)->camera) destroyObject(opened);
     if (void* flash = F(self)->flash) destroyObject(flash);
     if (void* info = F(self)->devInfo) destroyObject(info);

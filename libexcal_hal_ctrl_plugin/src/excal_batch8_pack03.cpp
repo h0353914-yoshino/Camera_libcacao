@@ -5,10 +5,12 @@
 #include <stdint.h>
 
 #include "../include/cammw_camera_base_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
+#include "../include/excal_param_b.h"
 
 extern "C" {
 int32_t cammwCameraSetConfig(void*, void*) __asm__("cammw_camera_set_config");
-int32_t cammwUtilConvert(int32_t) __asm__("_ZN9excalibur9CammwUtil7convertE11cammw_err_t");
 }
 
 namespace {
@@ -36,12 +38,12 @@ inline uint32_t vcvtU32(double v) {
 }  // namespace
 
 // ---- CammwCameraBase::updateZoom()（0x2a95c）----
-extern "C" int32_t halCtrlCammwUpdateZoom(void* self) __asm__("_ZN9excalibur15CammwCameraBase10updateZoomEv");
-extern "C" int32_t halCtrlCammwUpdateZoom(void* self) {
+int32_t excalibur::CammwCameraBase::updateZoom() {
+    void* self = this;
+    (void)self;
     uint32_t buf[6];
     void* camera = F(self)->database;
-    vslot<void (*)(void*, void*, uint32_t, uint32_t)>(camera, 0xb0)(camera, &F(self)->zoomItem,
-                                                                     0xffffffffu, 0xffffffffu);
+    excalibur::asDB(camera)->getDBItem(&F(self)->zoomItem, -1LL);
     void* p = F(self)->deviceInfo;
     buf[0] = 0x10;
     buf[1] = F(self)->devConfigSeqWords[0];
@@ -57,11 +59,10 @@ extern "C" int32_t halCtrlCammwUpdateZoom(void* self) {
     buf[5] = y;
 
     int32_t r = cammwCameraSetConfig(F(self)->cammwCamera, buf);
-    r = cammwUtilConvert(r);
+    r = excalibur::CammwUtil::convert(static_cast<cammw_err_t>(r));
     if (r >= 0) {
         uint32_t v = F(self)->devConfigSeqWords[0];
-        r = vslot<int32_t (*)(void*, void*, uint32_t, uint32_t, void*)>(self, 0xa4)(
-            self, &F(self)->zoomCtrlLists[0], v, 0x10, &F(self)->zoomData);
+        r = excalibur::asCamera(self)->setConfigItem(&F(self)->zoomCtrlLists[0], v, 0x10, &F(self)->zoomData);
     }
     return r;  // 原廠以 r0 傳出：轉換錯誤碼，或 appendConfigToPool 的回傳值
 }
@@ -85,14 +86,14 @@ constexpr const char* kPalFile = "vendor/semc/system/caladbolg/excalibur/hal_ctr
 
 // Array 索引與界外記錄（0x29790）。
 void* camPoolArrayAt(void* arr, uint32_t index) {
-    uint32_t size = at<uint32_t>(arr, 4);
+    uint32_t size = excalibur_param::asPtrArray(arr)->count;
     int32_t status = 0;
     if (size < index) {
         PAL_LogPrint(kPalFile, 0x108, 2, 1, "Array: Index is over size: size = %d, index = %d", size, index);
         status = -0x66;
     }
     if (size != 0) {
-        void* data = at<void*>(arr, 8);
+        void* data = excalibur_param::asPtrArray(arr)->data;
         if (data != nullptr) {
             if (status < 0) return static_cast<uint8_t*>(arr) + 0xc;
             return static_cast<uint8_t*>(data) + index * 4;
@@ -106,8 +107,8 @@ void* camPoolArrayAt(void* arr, uint32_t index) {
 int32_t camPoolListWalk(void* self, uint32_t pos, void* cb, void* ud, uint32_t count, void* out) {
     uint32_t cap = count == 0 ? at<uint32_t>(self, 0x90) : count;
     if (out == nullptr) return -0x66;
-    vslot<void (*)(void*)>(out, 0xc)(out);
-    int32_t n = vslot<int32_t (*)(void*, uint32_t)>(out, 8)(out, cap);
+    excalibur::asPalArray(out)->free();
+    int32_t n = excalibur::asPalArray(out)->alloc(cap);
     if (n < 0) return n;
     uint32_t total = at<uint32_t>(self, 0x90);
     if (total == 0) return 0;
@@ -119,7 +120,7 @@ int32_t camPoolListWalk(void* self, uint32_t pos, void* cb, void* ud, uint32_t c
         bool take = true;
         if (cb != nullptr) {
             using CbFn = uint32_t (*)(void*, void*);
-            take = reinterpret_cast<CbFn>(cb)(at<void*>(node, 4), ud) != 0;
+            take = reinterpret_cast<CbFn>(cb)(excalibur_layout::asListNode(node)->value, ud) != 0;
         }
         if (take) {
             void* slot = camPoolArrayAt(out, stored);
@@ -138,7 +139,7 @@ int32_t camPoolListGet(void* self, uint32_t pos, void* cb, void* ud, uint32_t co
     autoLockCtor(lock, static_cast<uint8_t*>(self) + 4);
     alignas(8) uint8_t local[0x10];
     at<const uint8_t*>(local, 0) = tableCamSettingPoolArray + 8;
-    at<uint32_t>(local, 4) = 0;
+    excalibur_param::asPtrArray(local)->count = 0;
     at<uint32_t>(local, 8) = 0;
     PAL_MemSet(local + 4, 0, 4);
 
@@ -152,23 +153,23 @@ int32_t camPoolListGet(void* self, uint32_t pos, void* cb, void* ud, uint32_t co
         } else if (n == 0) {
             ret = 0;
         } else {
-            vslot<void (*)(void*)>(out, 0xc)(out);
-            int32_t r8 = vslot<int32_t (*)(void*, uint32_t)>(out, 8)(out, static_cast<uint32_t>(n));
+            excalibur::asPalArray(out)->free();
+            int32_t r8 = excalibur::asPalArray(out)->alloc(static_cast<uint32_t>(n));
             if (r8 < 0) {
                 ret = r8;
             } else {
                 for (uint32_t i = 0; i < static_cast<uint32_t>(n); ++i) {
                     void* node = at<void*>(camPoolArrayAt(local, i), 0);
-                    at<void*>(camPoolArrayAt(out, i), 0) = at<void*>(node, 4);
+                    at<void*>(camPoolArrayAt(out, i), 0) = excalibur_layout::asListNode(node)->value;
                 }
                 ret = (r8 <= -1) ? r8 : n;
             }
         }
     }
     at<const uint8_t*>(local, 0) = tableCamSettingPoolArray + 8;
-    if (at<void*>(local, 8) != nullptr) {
-        PAL_MemFreeEx(at<void*>(local, 8), 0);
-        at<uint32_t>(local, 4) = 0;
+    if (excalibur_param::asPtrArray(local)->data != nullptr) {
+        PAL_MemFreeEx(excalibur_param::asPtrArray(local)->data, 0);
+        excalibur_param::asPtrArray(local)->count = 0;
         at<uint32_t>(local, 8) = 0;
     }
     autoLockDtor(lock);
@@ -177,9 +178,9 @@ int32_t camPoolListGet(void* self, uint32_t pos, void* cb, void* ud, uint32_t co
 
 }  // namespace
 
-extern "C" int32_t halCtrlCammwCameraAppendConfigToPool(void* self, uint32_t id, void* data, int64_t v)
-    __asm__("_ZN9excalibur15CammwCameraBase18appendConfigToPoolEjPvx");
-extern "C" int32_t halCtrlCammwCameraAppendConfigToPool(void* self, uint32_t id, void* data, int64_t v) {
+int32_t excalibur::CammwCameraBase::appendConfigToPool(uint32_t id, void* data, int64_t v) {
+    void* self = this;
+    (void)self;
     if (data == nullptr || F(self)->reqIdActive == 0) {
         return static_cast<int32_t>(~0x66u);
     }
@@ -188,13 +189,13 @@ extern "C" int32_t halCtrlCammwCameraAppendConfigToPool(void* self, uint32_t id,
     if ((lo & hi) + 1 == 0) return 0;
 
     alignas(8) uint8_t local[0x10];
-    at<uint32_t>(local, 4) = 0;
+    excalibur_param::asPtrArray(local)->count = 0;
     at<uint32_t>(local, 8) = 0;
     at<const uint8_t*>(local, 0) = tableCamSettingPoolArray + 8;
     PAL_MemSet(local + 4, 0, 4);
     camPoolListGet(&F(self)->settingList, 0, nullptr, nullptr, 0, local);
 
-    uint32_t size = at<uint32_t>(local, 4);
+    uint32_t size = excalibur_param::asPtrArray(local)->count;
     if (size != 0) {
         uint32_t i = 0;
         bool found = false;
@@ -218,9 +219,9 @@ extern "C" int32_t halCtrlCammwCameraAppendConfigToPool(void* self, uint32_t id,
         }
     }
     at<const uint8_t*>(local, 0) = tableCamSettingPoolArray + 8;
-    if (at<void*>(local, 8) != nullptr) {
-        PAL_MemFreeEx(at<void*>(local, 8), 0);
-        at<uint32_t>(local, 4) = 0;
+    if (excalibur_param::asPtrArray(local)->data != nullptr) {
+        PAL_MemFreeEx(excalibur_param::asPtrArray(local)->data, 0);
+        excalibur_param::asPtrArray(local)->count = 0;
         at<uint32_t>(local, 8) = 0;
     }
     return 0;

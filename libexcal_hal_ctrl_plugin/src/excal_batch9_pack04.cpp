@@ -2,11 +2,12 @@
 #include <stdint.h>
 
 #include "../include/cammw_camera_base_layout.h"
+#include "../include/excal_classes.h"
+#include "../include/excal_vtbl.h"
+#include "../include/excal_param_b.h"
 
 extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
-uint32_t cameraPortConvert(uint32_t) __asm__("_ZN9excalibur15CammwCameraBase7convertENS_18CammwCamera_PortIdE");
-int32_t cameraPortRegisterBuf(void*, void*) __asm__("_ZN9excalibur9CammwPort11registerBufEPNS_8ImageBufE");
 uint32_t cameraPortGetBufNum(void*, uint32_t) __asm__("_ZN9excalibur9CammwPort9getBufNumEv");
 }
 
@@ -21,23 +22,23 @@ template <typename Fn> inline Fn vslot(void* object, uint32_t offset) {
     return reinterpret_cast<Fn>(at<void*>(at<void*>(object, 0), offset));
 }
 void* arrayNode(void* array, uint32_t index) {
-    uint32_t size = at<uint32_t>(array, 4);
+    uint32_t size = excalibur_param::asPtrArray(array)->count;
     int32_t status = 0;
     if (size < index) {
         PAL_LogPrint("vendor/semc/system/caladbolg/excalibur/hal_ctrl/../../pal/pal_cpp.h", 0x108, 2, 1,
                      "Array: Index is over size: size = %d, index = %d", size, index);
-        size = at<uint32_t>(array, 4);
+        size = excalibur_param::asPtrArray(array)->count;
         status = -0x67;
     }
-    if (size == 0 || at<void*>(array, 8) == nullptr) {
+    if (size == 0 || excalibur_param::asPtrArray(array)->data == nullptr) {
         PAL_LogPrint("vendor/semc/system/caladbolg/excalibur/hal_ctrl/../../pal/pal_cpp.h", 0x10c, 2, 1,
                      "Array doesn't allocated size = %d, index = %d", size, index);
     } else if (status >= 0) {
-        return static_cast<uint8_t*>(at<void*>(array, 8)) + index * 4;
+        return static_cast<uint8_t*>(excalibur_param::asPtrArray(array)->data) + index * 4;
     }
     return static_cast<uint8_t*>(array) + 0xc;
 }
-inline void* logger(void* self) { return vslot<void* (*)(void*)>(self, 0x1c)(self); }
+inline void* logger(void* self) { return excalibur::asObject(self)->getLogger(); }
 int32_t stateError(void* self, uint32_t line) {
     void* log = logger(self);
     uint32_t state = F(self)->state;
@@ -45,13 +46,13 @@ int32_t stateError(void* self, uint32_t line) {
         PAL_LogPrint(kFile, line, 0x200, 1, "State Error %d", state);
     } else {
         void* enabled = logger(self);
-        if (vslot<int32_t (*)(void*, uint32_t, uint32_t)>(enabled, 8)(enabled, 1, 0) != 0) {
+        if (excalibur::asLogger(enabled)->isLogEnabled(1, 0) != 0) {
             void* first = logger(self);
-            void* a = vslot<void* (*)(void*, uint32_t)>(first, 0x14)(first, 0);
+            const char* a = excalibur::asLogger(first)->getModuleName(0);
             void* second = logger(self);
-            void* b = vslot<void* (*)(void*)>(second, 0xc)(second);
+            const char* b = excalibur::asLogger(second)->getLogName();
             void* third = logger(self);
-            uint32_t c = vslot<uint32_t (*)(void*)>(third, 0x10)(third);
+            uint32_t c = excalibur::asLogger(third)->getInstanceId();
             PAL_LogPrint(kFile, line, 0x200, 1,
                          "[%-4.4s] [%-15.15s %03u] State Error %d", a, b, c, state);
         }
@@ -60,25 +61,28 @@ int32_t stateError(void* self, uint32_t line) {
 }
 }
 
-extern "C" int32_t cameraBaseRegisterBuf(void* self, uint32_t port, void* buffer)
-    __asm__("_ZN9excalibur15CammwCameraBase11registerBufENS_18CammwCamera_PortIdEPNS_8ImageBufE");
-extern "C" int32_t cameraBaseRegisterBuf(void* self, uint32_t port, void* buffer) {
+int32_t excalibur::CammwCameraBase::registerBuf(CammwCamera_PortId portArg, ImageBuf* bufferArg) {
+    void* self = this;
+    (void)self;
+    uint32_t port = (uint32_t)portArg;
+    void* buffer = (void*)bufferArg;
     if (port > 0x15) return -0x67;
     if (F(self)->state != 0) {
-        uint32_t converted = cameraPortConvert(port);
+        uint32_t converted = excalibur::CammwCameraBase::convert(static_cast<excalibur::CammwCamera_PortId>(port));
         void* portObject = *static_cast<void**>(arrayNode(&F(self)->ports, converted));
-        return cameraPortRegisterBuf(portObject, buffer);
+        return static_cast<excalibur::CammwPort*>(portObject)->registerBuf(static_cast<excalibur::ImageBuf*>(buffer));
     }
     stateError(self, 0x3b4);
     return -0x65;
 }
 
-extern "C" uint32_t cameraBaseGetBufNum(void* self, uint32_t port)
-    __asm__("_ZN9excalibur15CammwCameraBase9getBufNumENS_18CammwCamera_PortIdE");
-extern "C" uint32_t cameraBaseGetBufNum(void* self, uint32_t port) {
+uint32_t excalibur::CammwCameraBase::getBufNum(CammwCamera_PortId portArg) {
+    void* self = this;
+    (void)self;
+    uint32_t port = (uint32_t)portArg;
     if (port > 0x15) return 0;
     if (F(self)->state != 0) {
-        uint32_t converted = cameraPortConvert(port);
+        uint32_t converted = excalibur::CammwCameraBase::convert(static_cast<excalibur::CammwCamera_PortId>(port));
         void* array = &F(self)->ports;
         void* portObject = *static_cast<void**>(arrayNode(array, converted));
         uint32_t indexStatus = F(self)->ports.count < converted ? static_cast<uint32_t>(-0x67) : 0;
