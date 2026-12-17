@@ -268,17 +268,30 @@ extern "C" int BypassCameraBurstBufferManager_createBuffers(
         // 處理階段（snapshot progress 被送達兩次的根因候選）。cachedPhotoOutWidth/
         // Height 為 0 代表 changeToPhotoMode 還沒設過（例如 burst 模式路徑），
         // 這種情況下退回原本用 anwb 自己回報的尺寸，不影響 burst。
+        //
+        // [已修正，20261218] 原版 so_32 @ 0xa812 先看 ctx+0x08（目前模式）：
+        // 相片模式（0）才用 ctx+0x48/0x4c，錄影／超級慢動作用 ctx+0xa0/0xa4
+        // （changeToVideoMode 快取的錄影輸出尺寸）。先前不分模式一律用相片
+        // 尺寸，切到錄影後 1920x1080 Surface 的 buffer 被標成 5504x3096，
+        // HAL 就照 17MP 編碼、寫進只有約 2.2MB 的 buffer：JPEG 被截斷（沒有
+        // FFD9），多出來的部分寫出 buffer 外，在 JPEG_Enc 或其他執行緒崩潰。
+        const bool photoMode = (ctx->bypassMode == 0);
+        const uint32_t outW = photoMode ? ctx->cachedPhotoOutWidth : ctx->cachedVideoOutWidth;
+        const uint32_t outH = photoMode ? ctx->cachedPhotoOutHeight : ctx->cachedVideoOutHeight;
         cacao::ImageSize sz;
-        if (ctx->cachedPhotoOutWidth != 0 && ctx->cachedPhotoOutHeight != 0)
+        if (outW != 0 && outH != 0)
         {
-            sz.width = ctx->cachedPhotoOutWidth;
-            sz.height = ctx->cachedPhotoOutHeight;
+            sz.width = outW;
+            sz.height = outH;
         }
         else
         {
             sz.width = anwb->width;
             sz.height = anwb->height;
         }
+        if (i == 0)
+            ALOGD("createBuffers: mode=%u ImageBuf size=%ux%u (surface %dx%d)",
+                  ctx->bypassMode, sz.width, sz.height, anwb->width, anwb->height);
         cacao::ImageBuf *imgBuf = new cacao::ImageBuf(
             (void *)anwb->handle, sz, cacao::DataSpace(1), cacao::ImageFormat(0));
 

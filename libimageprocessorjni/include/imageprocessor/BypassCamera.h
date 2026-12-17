@@ -351,6 +351,15 @@ namespace imageprocessor
         uint32_t cachedVideoOutHeight;
         uint32_t cachedSuperSlowFrameNum;
 
+        // 原版 ctx+0x08：目前的 bypass 模式。nativeChangeToPhotoMode 寫 0，
+        // nativeChangeToVideoMode／nativeChangeToSuperSlowMode 寫
+        // {1,2,3,1,2}[mode]（so_32 @ 0x733c／0x73b4／0x74ee，表在 0x10570）。
+        // BypassCameraBurstBufferManager_createBuffers 依它決定 ImageBuf 尺寸
+        // （so_32 @ 0xa812）：0 用相片輸出尺寸（ctx+0x48/0x4c），否則用錄影輸出
+        // 尺寸（ctx+0xa0/0xa4）。重建版的 cameraMode 已拿來存前後鏡頭，所以另開
+        // 這個欄位。
+        uint32_t bypassMode;
+
         // [新增，20260731] 反編譯 BypassCameraPhoto_changeToPhotoMode
         // (so_32 @ 0x186dc) 確認原版會把 inW/inH/outW/outH/captureNum 快取進 ctx
         // （ctx+0x40/0x44/0x48/0x4c/0xC4），且 BypassCameraBurstBufferManager_

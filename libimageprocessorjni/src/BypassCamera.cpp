@@ -222,6 +222,7 @@ namespace imageprocessor
         cachedVideoOutWidth = 0;
         cachedVideoOutHeight = 0;
         cachedSuperSlowFrameNum = 0;
+        bypassMode = 0;
         cachedPhotoInWidth = 0;
         cachedPhotoInHeight = 0;
         cachedPhotoOutWidth = 0;
@@ -629,6 +630,9 @@ Java_com_sonymobile_imageprocessor_bypasscamera2_BypassCamera_nativeFinalize(
 // 檢查 mode==0，不是 0 就直接記 log、回傳 -1，完全不呼叫內部函式（跟
 // changeToVideoMode 的 mode>=5 guard 是同一種模式），這裡先前漏加。
 // ─────────────────────────────────────────────────────
+// Java 的 mode（0..4）對應到原版寫進 ctx+0x08 的值（so_32 .rodata @ 0x10570）
+static const uint32_t kBypassModeTable[5] = {1, 2, 3, 1, 2};
+
 extern "C" JNIEXPORT jint JNICALL
 Java_com_sonymobile_imageprocessor_bypasscamera2_BypassCamera_nativeChangeToPhotoMode(
     JNIEnv *env, jobject thiz, jlong nativeHandle,
@@ -643,6 +647,7 @@ Java_com_sonymobile_imageprocessor_bypasscamera2_BypassCamera_nativeChangeToPhot
     imageprocessor::BypassCameraContext *ctx;
     CHECK_CTX(nativeHandle, ctx, -1);
 
+    ctx->bypassMode = 0; // 原版 so_32 @ 0x733c
     return BypassCameraPhoto_changeToPhotoMode(ctx, inW, inH, outW, outH, captureNum);
 }
 
@@ -661,6 +666,8 @@ Java_com_sonymobile_imageprocessor_bypasscamera2_BypassCamera_nativeChangeToVide
     imageprocessor::BypassCameraContext *ctx;
     CHECK_CTX(nativeHandle, ctx, -1);
 
+    if (mode >= 0 && mode < 5)
+        ctx->bypassMode = kBypassModeTable[mode]; // 原版 so_32 @ 0x73b4
     return BypassCameraVideo_changeToVideoMode(ctx, mode, inW, inH, outW, outH, fps);
 }
 
@@ -682,6 +689,8 @@ Java_com_sonymobile_imageprocessor_bypasscamera2_BypassCamera_nativeChangeToSupe
     imageprocessor::BypassCameraContext *ctx;
     CHECK_CTX(nativeHandle, ctx, -1);
 
+    if (mode >= 0 && mode < 5)
+        ctx->bypassMode = kBypassModeTable[mode]; // 原版 so_32 @ 0x74ee
     return BypassCameraVideo_changeToSuperSlowMode(
         ctx, mode, inW, inH, outW, outH, outerFps, parametersFps, frameNum);
 }
