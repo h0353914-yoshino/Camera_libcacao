@@ -185,6 +185,9 @@ public:
     int32_t flush();  // 已於 src/req_client3_mid.cpp 重建
     void notifyErrorEvt(ErrorMsg::ErrorType type, CapReq* req, Stream* stream);
     void notifyShutterEvt(CapReq* req, long long timestamp);
+    // 以下兩個已於 src/req_client3_result.cpp 重建
+    void notifyResultEvtForOnlyBuffer(CapReq* req, excalibur::ImageBuf* buf);
+    void notifyResultEvt(CapReq* req, uint8_t flag);
     uint32_t makeTemplateMetadata(TemplateType type, CameraMetadata* meta);
     int32_t configureStreams(excal_pal::PtrLockListDel<Stream>* streams,
                              excalibur::OperationMode mode);  // 尚未重建
