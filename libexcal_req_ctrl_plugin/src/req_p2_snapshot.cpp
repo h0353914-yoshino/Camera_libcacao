@@ -165,14 +165,18 @@ __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::sta
     {
         HalCtrlSensorModeConfig cfg;
         initHalCtrlSensorModeConfig(cfg);
-        for (uint32_t o = 0; o < 0x10; o += 4) cfg.w(0xa4 + o) = rcf(self)->snapStreamModeWords[o / 4];
+        const uint32_t* sm = rcf(self)->snapStreamModeWords;
+        cfg.unk_a4 = sm[0];
+        cfg.unk_a8 = sm[1];
+        cfg.unk_ac = sm[2];
+        cfg.unk_b0 = sm[3];
         cfg.unk_b8 = rcf(self)->sensorModeWidth;
         cfg.unk_bc = rcf(self)->sensorModeHeight;
         err = excalibur::asComp(comp(self, 3))->setConfig(reinterpret_cast<excalibur::CompConfigBase*>(static_cast<void*>(cfg)));
         ObjectBase_dtor(cfg);
     }
     if (err >= 0) {
-        u32(rcf(self)->snapSyncCfg, 0xb0) = rcf(self)->snapNum;
+        static_cast<StartSnapshotCmd*>(rcf(self)->snapSyncCfg)->unk_b0 = rcf(self)->snapNum;
         ReqCtrl_requestSync(self, 3, 3);
     }
     return err;
@@ -204,8 +208,9 @@ __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::sta
         ReqCtrl_notifyCaptureResultEvt(self, -0x66, req);
     } else {
         cap->req = req;
-        __aeabi_memclr4(reinterpret_cast<uint8_t*>(cap) + 0x8, 0x6c);
-        __aeabi_memclr4(reinterpret_cast<uint8_t*>(cap) + 0x80, 0xf8);
+        // 清零範圍：pad_0008 起至 output[8].msg 結束（0x6c），以及 mainRawCount 起至結尾（0xf8）；completed、unk_7c 等不清零（原廠行為）
+        __aeabi_memclr4(&cap->pad_0008, 0x6c);
+        __aeabi_memclr4(&cap->mainRawCount, sizeof(*cap) - offsetof(excalibur::ReqCtrl::SyncPostCap, mainRawCount));
         ReqCtrl_stopStreamVideoSnapshot(self);
 
 #define ADD_BUFFER(slot, idx, line, fmt)                                        \
@@ -242,14 +247,11 @@ __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::sta
                     } else if (rcf(self)->rawEnabled) {
                         BufArray bufs;
                         getBuffers(self, 0x11, &bufs);
-                        // RAW 清單以字（uint32）索引寫入：改用結構陣列後原廠機器碼的位址計算會不同，故保留索引形式
-                        uint32_t* w = reinterpret_cast<uint32_t*>(cap);
-                        w[0x20] = bufs.size;
+                        cap->mainRawCount = bufs.size;
                         for (uint32_t i = 0; i < bufs.size; i++) {
-                            w[0x22 + i * 3] = 1;
-                            w[0x23 + i * 3] = *arrayAt(&bufs, i);
-                            RLOG(self, 0x10d4, 1, 0x40, "Buffer(RAW[%d]: %p).", i,
-                                 reinterpret_cast<void*>(w[0x23 + i * 3]));
+                            cap->mainRaw[i].flag = 1;
+                            cap->mainRaw[i].buf = bufs.get(i);
+                            RLOG(self, 0x10d4, 1, 0x40, "Buffer(RAW[%d]: %p).", i, cap->mainRaw[i].buf);
                         }
                     }
                     mode = rcf(self)->rawMode;
@@ -264,13 +266,11 @@ __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::sta
                             {
                                 BufArray bufs;
                                 getBuffers(self, 0x12, &bufs);
-                                uint32_t* w = reinterpret_cast<uint32_t*>(cap);
-                                w[0x3f] = bufs.size;
+                                cap->subRawCount = bufs.size;
                                 for (uint32_t i = 0; i < bufs.size; i++) {
-                                    w[0x41 + i * 3] = 1;
-                                    w[0x42 + i * 3] = *arrayAt(&bufs, i);
-                                    RLOG(self, 0x10ec, 1, 0x40, "Buffer(SUB RAW[%d]: %p).", i,
-                                         reinterpret_cast<void*>(w[0x42 + i * 3]));
+                                    cap->subRaw[i].flag = 1;
+                                    cap->subRaw[i].buf = bufs.get(i);
+                                    RLOG(self, 0x10ec, 1, 0x40, "Buffer(SUB RAW[%d]: %p).", i, cap->subRaw[i].buf);
                                 }
                             }
                             if (r >= 0) return r;
@@ -432,12 +432,15 @@ __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::set
         for (uint32_t o = 0; o < len; o += 4) cfg.w(dst + o) = u32(self, src + o);
     };
     cfg.unk_190 = rcf(self)->unk_4ca4;
-    cfg.unk_194 = u32(rcf(self)->sensorInfo, 0xac);
+    cfg.unk_194 = reinterpret_cast<CommonCamDevInfoItem*>(rcf(self)->sensorInfo)->camDev.unk_8;
     cfg.unk_b0 = rcf(self)->snapNum;
     copy(0xb4, 0x4c68, 0xc);
     rcf(self)->snapFlow = 0;
-    copy(0xa4, 0x4c2c, 0xc);
-    copy(0xc0, 0x4c04, 8);
+    cfg.unk_a4 = rcf(self)->snapFlow;  // 原順序：此時 snapFlow 已於上一行清為 0，故寫入 0（保留原行為）
+    cfg.unk_a8 = rcf(self)->snapExtraTableOff;
+    cfg.unk_ac = rcf(self)->snapExtraKind;
+    cfg.unk_c0 = rcf(self)->snapWidth;
+    cfg.unk_c4 = rcf(self)->snapHeight;
     cfg.unk_c8 = rcf(self)->snapFormat;
     cfg.unk_d4 = bufId(self, 0x13);
     copy(0xd8, 0x4c0c, 8);
@@ -469,7 +472,7 @@ __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::set
         r = -0x66;
     } else {
         vc<void>(rcf(self)->settingDb, 0xb0, caps, -1, -1);  // 保留 vc：改成 getDBItem(caps, -1LL) 時這個函式的常數載入與排程改變（機器碼不同）
-        cfg.unk_194 = u32(caps, 0xac);
+        cfg.unk_194 = reinterpret_cast<CommonCamDevInfoItem*>(caps)->camDev.unk_8;
         excalibur::asObject(caps)->destroyDeleting_();
         RLOG(self, 0x183f, 1, 0x40, "Snapshot flow: pre = %d main = %d post = %d", cfg.unk_a4, cfg.unk_a8, cfg.unk_ac);
         r = excalibur::asComp(comp(self, 0xc))->setConfig(reinterpret_cast<excalibur::CompConfigBase*>(static_cast<void*>(cfg)));

@@ -466,7 +466,9 @@ struct alignas(8) SnapshotCtrlSnapshotConfig {
     uint32_t unk_a8;
     uint32_t unk_ac;
     uint32_t unk_b0;
-    uint8_t pad_00b4[0x14];
+    uint8_t pad_00b4[0xc];
+    uint32_t unk_c0;  // 拍照寬（由 ReqCtrl snapWidth 複製，ReqCtrl +0x4c04）
+    uint32_t unk_c4;  // 拍照高（由 ReqCtrl snapHeight 複製，ReqCtrl +0x4c08）
     uint32_t unk_c8;
     uint8_t pad_00cc[0x8];
     uint32_t unk_d4;
@@ -500,6 +502,8 @@ static_assert(offsetof(SnapshotCtrlSnapshotConfig, unk_a4) == 0xa4, "SnapshotCtr
 static_assert(offsetof(SnapshotCtrlSnapshotConfig, unk_a8) == 0xa8, "SnapshotCtrlSnapshotConfig::unk_a8");
 static_assert(offsetof(SnapshotCtrlSnapshotConfig, unk_ac) == 0xac, "SnapshotCtrlSnapshotConfig::unk_ac");
 static_assert(offsetof(SnapshotCtrlSnapshotConfig, unk_b0) == 0xb0, "SnapshotCtrlSnapshotConfig::unk_b0");
+static_assert(offsetof(SnapshotCtrlSnapshotConfig, unk_c0) == 0xc0, "SnapshotCtrlSnapshotConfig::unk_c0");
+static_assert(offsetof(SnapshotCtrlSnapshotConfig, unk_c4) == 0xc4, "SnapshotCtrlSnapshotConfig::unk_c4");
 static_assert(offsetof(SnapshotCtrlSnapshotConfig, unk_c8) == 0xc8, "SnapshotCtrlSnapshotConfig::unk_c8");
 static_assert(offsetof(SnapshotCtrlSnapshotConfig, unk_d4) == 0xd4, "SnapshotCtrlSnapshotConfig::unk_d4");
 static_assert(offsetof(SnapshotCtrlSnapshotConfig, unk_e0) == 0xe0, "SnapshotCtrlSnapshotConfig::unk_e0");

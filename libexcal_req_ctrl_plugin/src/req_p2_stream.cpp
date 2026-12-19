@@ -1,7 +1,7 @@
 // ReqCtrl：串流啟動／停止與串流中的拍照同步。
 //
-// 串流目的緩衝快取（各 0x14 位元組：寬、高、第三個鍵值…）：
-//   +0x50b4 預覽、+0x50c8 預覽回呼、+0x50dc 錄影、+0x50f0 錄影快照
+// 串流目的緩衝快取 ReqCtrlFields::streamSlots[0..3]（各 0x14 位元組：寬 w0、高 w1、格式鍵 key）：
+//   [0] 預覽（+0x50b4）、[1] 預覽回呼（+0x50c8）、[2] 錄影（+0x50dc）、[3] 錄影快照（+0x50f0）
 // 緩衝已註冊旗標：+0x13540..+0x13543（BufMgr id 序號 5、7、9、0xb）
 #include "req_p2_items.h"
 #include "req_p2_list.h"
@@ -49,24 +49,21 @@ inline void freeIfRegistered(void* self, uint32_t flag, uint32_t n) {
         u8(self, flag) = 0;
     }
 }
-inline bool streamIdle(void* self, uint32_t base) { return !u32(self, base) || !u32(self, base + 4) || !u32(self, base + 8); }
+inline bool streamIdle(const excalibur::ReqCtrlStreamSlot& s) { return !s.w0 || !s.w1 || !s.key; }
 
 using Size = excalibur::ImageSize;
 inline Size bufSize(void* buf) { return excalibur::asImageBuf(buf)->getImageSize(); }
 
 // 目的緩衝與快取相同（不必重啟串流）
-inline bool sameTarget(void* self, uint32_t base, void* buf) {
-    uint32_t w = u32(self, base);
-    if (w != bufSize(buf).w) return false;
-    uint32_t h = u32(self, base + 4);
-    return h == bufSize(buf).h;
+inline bool sameTarget(const excalibur::ReqCtrlStreamSlot& s, void* buf) {
+    if (s.w0 != bufSize(buf).w) return false;
+    return s.w1 == bufSize(buf).h;
 }
-inline void saveTarget(void* self, uint32_t base, void* buf) {
-    Size s = bufSize(buf);
-    u32(self, base) = s.w;
-    u32(self, base + 4) = s.h;
-    uint32_t key = excalibur::asImageBuf(buf)->getImageFormat();
-    u32(self, base + 8) = key;
+inline void saveTarget(excalibur::ReqCtrlStreamSlot& s, void* buf) {
+    Size sz = bufSize(buf);
+    s.w0 = sz.w;
+    s.w1 = sz.h;
+    s.key = excalibur::asImageBuf(buf)->getImageFormat();
 }
 // 把呼叫端的緩衝註冊到 BufMgr
 inline int32_t registerTarget(void* self, uint32_t flag, uint32_t n, void* buf) {
@@ -139,7 +136,7 @@ inline void dbSetCurrent(void* self, void* item) { excalibur::asDB(rcf(self)->se
 // ── 停止 ──
 __attribute__((visibility("default"), noinline)) void excalibur::ReqCtrl::stopStreamPreview() {
     void* self = this;
-    if (streamIdle(self, 0x50b4)) return;
+    if (streamIdle(rcf(self)->streamSlots[0])) return;
     StopStreamingCmd cmd;
     initStopStreamingCmd(cmd);
     excalibur::asComp(comp(self, 8))->sendCommand(reinterpret_cast<excalibur::CompCmdBase*>(static_cast<void*>(cmd)));
@@ -158,23 +155,23 @@ __attribute__((visibility("default"), noinline)) void excalibur::ReqCtrl::stopSt
     MsgBase_dtor(cmd);
 }
 
-#define STOP_STREAM(fn, base, index, bufs, port, flag, regN, line, text)   \
+#define STOP_STREAM(fn, slot, index, bufs, port, flag, regN, line, text)   \
     __attribute__((visibility("default"), noinline)) void excalibur::ReqCtrl::fn() { \
         void* self = this;                                                 \
-        if (streamIdle(self, base)) return;                                \
+        if (streamIdle(rcf(self)->streamSlots[slot])) return;              \
         StopStreamingCmd cmd;                                              \
         initStopStreamingCmd(cmd);                                         \
         excalibur::asComp(comp(self, index))->sendCommand(reinterpret_cast<excalibur::CompCmdBase*>(static_cast<void*>(cmd)));                      \
         excalibur::asCtrl(self)->unbindPorts(bufs);                                       \
         excalibur::asComp(self)->getPort(port)->clearAllTraceBufs();      \
-        PAL_MemSet(ptr(self, base), 0, 0x14);                              \
+        PAL_MemSet(&rcf(self)->streamSlots[slot], 0, sizeof(excalibur::ReqCtrlStreamSlot)); \
         freeIfRegistered(self, flag, regN);                                \
         RLOG(self, line, 1, 0x40, text);                                   \
         MsgBase_dtor(cmd);                                                 \
     }
-STOP_STREAM(stopStreamPreviewCallback, 0x50c8, 9, 4, 8, 0x13541, 7, 0x137b, "stop stream preview callback")
-STOP_STREAM(stopStreamVideo, 0x50dc, 10, 5, 9, 0x13542, 9, 0x13ff, "stop stream video")
-STOP_STREAM(stopStreamVideoSnapshot, 0x50f0, 11, 6, 10, 0x13543, 0xb, 0x148a, "stop stream video snapshot")
+STOP_STREAM(stopStreamPreviewCallback, 1, 9, 4, 8, 0x13541, 7, 0x137b, "stop stream preview callback")
+STOP_STREAM(stopStreamVideo, 2, 10, 5, 9, 0x13542, 9, 0x13ff, "stop stream video")
+STOP_STREAM(stopStreamVideoSnapshot, 3, 11, 6, 10, 0x13543, 0xb, 0x148a, "stop stream video snapshot")
 
 __attribute__((visibility("default"), noinline)) void excalibur::ReqCtrl::stopStreamingInternal() {
     void* self = this;
@@ -187,9 +184,7 @@ __attribute__((visibility("default"), noinline)) void excalibur::ReqCtrl::stopSt
     CommonDetectionSettingItem det;
     initCommonDetectionSettingItem(det);
     dbGetCurrent(self, det);
-    det.w(0xb4) = scene.w(0xa4);
-    det.scene.unk_4 = scene.scene.unk_4;
-    det.scene.recognition = scene.scene.recognition;
+    det.scene = scene.scene;  // 原本為首字（enabled+pad）、unk_4、recognition 三段複製，整體賦值等價
     dbSetCurrent(self, det);
     static_cast<excalibur::ReqCtrl*>(self)->stopStreamPreview();
     static_cast<excalibur::ReqCtrl*>(self)->stopStreamPreviewCallback();
@@ -339,12 +334,17 @@ __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::all
     }
     if (err >= 0) {
         if (info->streamingType != 0) {
-            uint32_t off = 0x54;
-            if (info->streamingType == 4) off = info->isHal1Path ? 0x68 : 0x70;
             uint32_t flags = info->unk_bd ? 0x20002u : 0x10002u;
-            // 以變數偏移選 baseWidth／halASize／halBSize：改成指標選擇會改變機器碼，保留偏移寫法
-            void* raw = const_cast<void*>(static_cast<const void*>(info));
-            uint32_t w = u32(raw, off), h = u32(raw, off + 4);
+            // 串流型別 4 取 halASize（isHal1Path）或 halBSize，其餘取 baseWidth／baseHeight
+            uint32_t w, h;
+            if (info->streamingType == 4) {
+                const uint32_t* sz = info->isHal1Path ? info->halASize : info->halBSize;
+                w = sz[0];
+                h = sz[1];
+            } else {
+                w = info->baseWidth;
+                h = info->baseHeight;
+            }
             uint32_t count = 6;
             if (!ReqCtrl_isVideo4kRecording(self)) count = info->baseWidth * info->baseHeight < 0x7e9001u ? 9 : 5;
             void* bm = rcf(self)->bufMgr;
@@ -519,7 +519,7 @@ __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::set
 // ── 各路串流啟動 ──
 __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::startStreamPreviewCallback(ImageBuf* src, ImageBuf* dst, int64_t syncId) {
     void* self = this;
-    if (sameTarget(self, 0x50c8, dst)) {
+    if (sameTarget(rcf(self)->streamSlots[1], dst)) {
         uint32_t key = rcf(self)->streamSlots[1].key;
         if (key == dst->getImageFormat()) return 0;
     }
@@ -545,7 +545,7 @@ __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::sta
             cfg.nrMode = nrMode(self, 6);
             cfg.unk_e4 = 0;
             cfg.ldcMode = rcf(self)->ldcMode;
-            cfg.unk_ec = u32(rcf(self)->sensorInfo, 0xac);
+            cfg.unk_ec = reinterpret_cast<CommonCamDevInfoItem*>(rcf(self)->sensorInfo)->camDev.unk_8;
             cfg.unk_f0 = 0;
             cfg.unk_f4 = 0;
             cfg.rotation = rcf(self)->previewCbRotation;
@@ -557,7 +557,7 @@ __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::sta
             excalibur::asObject(ae)->destroyDeleting_();
             if (err >= 0) err = sendStart(self, 9);
             if (err >= 0) {
-                saveTarget(self, 0x50c8, dst);
+                saveTarget(rcf(self)->streamSlots[1], dst);
                 return err;
             }
         }
@@ -568,7 +568,7 @@ __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::sta
 
 __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::startStreamVideo(ImageBuf* src, ImageBuf* dst, int64_t syncId) {
     void* self = this;
-    if (sameTarget(self, 0x50dc, dst)) {
+    if (sameTarget(rcf(self)->streamSlots[2], dst)) {
         uint32_t key = rcf(self)->streamSlots[2].key;
         if (key == dst->getImageFormat()) return 0;
     }
@@ -602,7 +602,7 @@ __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::sta
                 cfg.nrMode = nrMode(self, 8);
                 cfg.unk_e4 = 0;
                 cfg.ldcMode = rcf(self)->ldcMode;
-                cfg.unk_ec = u32(rcf(self)->sensorInfo, 0xac);
+                cfg.unk_ec = reinterpret_cast<CommonCamDevInfoItem*>(rcf(self)->sensorInfo)->camDev.unk_8;
                 cfg.unk_f0 = 0;
                 cfg.unk_f4 = 0;
                 cfg.rotation = rcf(self)->videoRotation;
@@ -633,7 +633,7 @@ __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::sta
             }
             if (err >= 0) err = sendStart(self, 10);
             if (err >= 0) {
-                saveTarget(self, 0x50dc, dst);
+                saveTarget(rcf(self)->streamSlots[2], dst);
                 return err;
             }
         }
@@ -670,7 +670,7 @@ inline int32_t videoSnapshotBody(void* self, void* src, void* dst, int64_t syncI
         cfg.thumbnailHeight = thumb ? jpeg.jpeg.thumbnailHeight : 0x78;
         cfg.thumbnailWidth = thumb ? jpeg.jpeg.thumbnailWidth : 0xa0;
         cfg.ldcMode = rcf(self)->ldcMode;
-        cfg.unk_ec = u32(rcf(self)->sensorInfo, 0xac);
+        cfg.unk_ec = reinterpret_cast<CommonCamDevInfoItem*>(rcf(self)->sensorInfo)->camDev.unk_8;
         cfg.unk_f0 = 0;
         cfg.unk_f4 = 0;
         cfg.rotation = rcf(self)->videoSnapRotation;
@@ -706,7 +706,7 @@ inline int32_t videoSnapshotBody(void* self, void* src, void* dst, int64_t syncI
         ObjectBase_dtor(curEnc);
         ObjectBase_dtor(curMode);
     }
-    if (sameTarget(self, 0x50f0, dst)) {
+    if (sameTarget(rcf(self)->streamSlots[3], dst)) {
         uint32_t key = rcf(self)->streamSlots[3].key;
         uint32_t now = excalibur::asImageBuf(dst)->getImageFormat();
         if (!changed && key == now) {
@@ -727,7 +727,7 @@ inline int32_t videoSnapshotBody(void* self, void* src, void* dst, int64_t syncI
     if (err < 0) return err;
     err = sendStart(self, 0xb);
     if (err < 0) return err;
-    saveTarget(self, 0x50f0, dst);
+    saveTarget(rcf(self)->streamSlots[3], dst);
     stop = false;
     return err;
 }

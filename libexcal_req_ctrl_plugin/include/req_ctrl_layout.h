@@ -279,7 +279,7 @@ struct ReqCtrlFields {
             uint32_t lastSnapshotIdHi;
         };
     };
-    void* sensorInfo; // +0x13550 感測器資訊物件（+0xac 讀取）
+    void* sensorInfo; // +0x13550 感測器資訊物件（CommonCamDevInfoItem；+0xac 即 camDev.unk_8，各處以 reinterpret_cast<CommonCamDevInfoItem*> 讀取）
     uint8_t previewPaused; // +0x13554 previewPaused；forceStop 流程中 pauseStreamPreview 後設為 1，processPostInputStreamBase 見 1 即不完成基礎緩衝區
     uint8_t pad_13555[0x3];
     int64_t unk_13558; // +0x13558 第九輪補：字面偏移具名化（原以 at(this, 0x13558) 存取）
