@@ -53,6 +53,8 @@ public:
     };
     int32_t dump(uint32_t flags);
     int32_t stop();
+    int32_t start(uint8_t flag);
+    int32_t addEventListener(ICBCompEventListener* listener, void* userData);
     void removeEventListener(ICBCompEventListener* listener);
 };
 }  // namespace excalibur

@@ -51,6 +51,14 @@ public:
     void close();
     bool validateCaptureReq(const camera3_capture_request* request);
 
+    // 中型成員（定義於 camera_device_mid.cpp）
+    int32_t open();
+    void dump(int fd);
+    camera_metadata_t* makeTemplateMetadata(int type);
+    bool validateSonyTagWithStreamConfig();
+    static int32_t createStreamBuf(const camera3_stream_buffer* buf,
+                                   excal_pal::PtrLockListDel<ReqClient3::StreamBuf>* list);
+
     uint32_t getCameraId();
     static int32_t convert(PAL_Err_t err);
     static int getVendorTagCount(const vendor_tag_ops_t* ops);
