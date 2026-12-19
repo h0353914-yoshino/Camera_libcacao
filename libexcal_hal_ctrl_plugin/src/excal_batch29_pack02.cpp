@@ -118,7 +118,7 @@ __attribute__((noinline)) void** arrayAt(uint8_t* array, uint32_t index) {
     } else if (status >= 0) {
         return static_cast<void**>(a->data) + index;
     }
-    return reinterpret_cast<void**>(&a->f_0c);
+    return reinterpret_cast<void**>(&a->fallback);
 }
 
 }  // namespace

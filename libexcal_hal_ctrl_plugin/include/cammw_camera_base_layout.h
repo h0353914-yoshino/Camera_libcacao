@@ -64,16 +64,18 @@ __attribute__((always_inline)) inline PalLockListFields* asLockList(void* p) {
     return static_cast<PalLockListFields*>(p);
 }
 
-// excal_pal::Array：vptr、count、資料指標、保留。
+// excal_pal::Array：vptr、count、資料指標、界外／未配置時的替代值位址（fallback，原廠 operator[] 回傳 this+0xc）。
 struct CammwPtrArrayFields {
-    void* vptr;
-    uint32_t count;
-    void* data;
-    uint32_t f_0c;
+    void* vptr;       // 0
+    uint32_t count;   // 4
+    void* data;       // 8
+    void* fallback;   // 0xc
 };
 
+static_assert(offsetof(CammwPtrArrayFields, vptr) == 0x0);
 static_assert(offsetof(CammwPtrArrayFields, count) == 0x4);
 static_assert(offsetof(CammwPtrArrayFields, data) == 0x8);
+static_assert(offsetof(CammwPtrArrayFields, fallback) == 0xc);
 static_assert(sizeof(CammwPtrArrayFields) == 0x10);
 
 // 設定槽（0x18）：請求編號、有效旗標、資料長度、資料指標。
@@ -105,7 +107,7 @@ static_assert(sizeof(CammwCameraSettingGroupFields) == 0xc8);
 
 // CammwFlash 的設定池項目（0x38）：序號＋2 個槽（Flash／Torch）。
 struct CammwFlashSettingGroupFields {
-    uint64_t seq;
+    union { uint64_t seq; uint32_t seqWords[2]; };  // 以兩個 u32 寫入清零時用 seqWords（同 CammwFlashFields::devConfigSeq）
     CammwSettingSlotFields slots[2];
 };
 

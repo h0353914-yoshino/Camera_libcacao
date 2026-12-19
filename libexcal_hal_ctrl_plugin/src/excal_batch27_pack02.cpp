@@ -280,7 +280,7 @@ extern "C" void* b27p2CameraBaseCtor(uint8_t* self) {
     CF(self)->ports.vptr = const_cast<uint8_t*>(b27p2ObjectArrayVtable + 8);
     CF(self)->ports.count = 0;
     CF(self)->ports.data = nullptr;
-    b27p2MemSet(&CF(self)->ports.f_0c, 0, 4);
+    b27p2MemSet(&CF(self)->ports.fallback, 0, 4);
     CF(self)->devConfigSeqWords[1] = 0;
     CF(self)->devConfigSeqWords[0] = 0;
     CF(self)->deviceInfo = nullptr;

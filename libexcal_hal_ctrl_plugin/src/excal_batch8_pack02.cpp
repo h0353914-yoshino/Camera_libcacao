@@ -99,12 +99,12 @@ void* poolArrayAt(void* arr, uint32_t index) {
     if (size != 0) {
         void* data = excalibur_param::asPtrArray(arr)->data;
         if (data != nullptr) {
-            if (status < 0) return &AF(arr)->f_0c;
+            if (status < 0) return &AF(arr)->fallback;
             return static_cast<uint8_t*>(data) + index * 4;
         }
     }
     PAL_LogPrint(kPalFile, 0x10c, 2, 1, "Array doesn't allocated size = %d, index = %d", size, index);
-    return &AF(arr)->f_0c;
+    return &AF(arr)->fallback;
 }
 
 // ---- 無名內部函式 0x27a18：PtrLockList 節點走訪（內層）----

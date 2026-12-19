@@ -3,9 +3,11 @@
 #include "../include/excal_classes.h"
 #include "../include/excal_vtbl.h"
 #include "../include/excal_param_a.h"
+#include "../include/excal_param_b.h"
 #include "../include/hal_ctrl_layout.h"
 // HalCtrl 第 29 批第 3 包的 openCammwPorts 還原（原廠 poplar 版 libexcal_hal_ctrl_plugin.so，Thumb-2）。
-// 寫法同 excal_batch6_pack07.cpp：extern "C" + __asm__ 指定原廠 mangled 名稱，以位元組偏移直接存取，不宣告類別。
+// 寫法同 excal_batch6_pack07.cpp：extern "C" + __asm__ 指定原廠 mangled 名稱。
+// 物件欄位一律經由 excalibur_layout／excalibur_param 的具名結構與成員存取，不做位元組偏移運算。
 extern "C" {
 void PAL_LogPrint(const char*, int, int, int, const char*, ...);
 void b29MemSet(void*, int, uint32_t) __asm__("PAL_MemSet");
@@ -14,11 +16,6 @@ void b29MemFree(void*, uint32_t) __asm__("PAL_MemFreeEx");
 
 namespace {
 
-template <typename T>
-inline T& b29At(void* object, uint32_t offset) {
-    return *reinterpret_cast<T*>(static_cast<uint8_t*>(object) + offset);
-}
-
 // HalCtrl 物件的具名欄位（hal_ctrl_layout.h）。
 __attribute__((always_inline)) inline excalibur_layout::HalCtrlFields* hc(void* self) {
     return static_cast<excalibur_layout::HalCtrlFields*>(self);
@@ -26,51 +23,41 @@ __attribute__((always_inline)) inline excalibur_layout::HalCtrlFields* hc(void* 
 
 constexpr const char* kPalFile = "vendor/semc/system/caladbolg/excalibur/hal_ctrl/../../pal/pal_cpp.h";
 
-// excal_pal::Array<T>（堆疊上的暫時陣列）。
-struct B29Array {
-    void* const* vtable;
-    uint32_t size;
-    void** data;
-    uint32_t fallback;
-};
+// excal_pal::Array<T>（堆疊上的暫時陣列）：與 excalibur_layout::CammwPtrArrayFields 佈局相同。
+using B29Array = excalibur_layout::CammwPtrArrayFields;
 
 inline void constructArray(B29Array* array, void* const* vtable) {
-    array->size = 0;
-    array->vtable = vtable + 2;
+    array->count = 0;
+    array->vptr = const_cast<void**>(vtable + 2);
     array->data = nullptr;
     b29MemSet(&array->fallback, 0, 4);
 }
 
 inline void destroyArray(B29Array* array, void* const* vtable) {
-    array->vtable = vtable + 2;
+    array->vptr = const_cast<void**>(vtable + 2);
     if (array->data != nullptr) {
         b29MemFree(array->data, 0);
-        array->size = 0;
+        array->count = 0;
         array->data = nullptr;
     }
 }
 
 // 原廠 0x27530／0x29790：excal_pal::Array<T>::operator[]。
 __attribute__((noinline)) void** arrayAt(B29Array* array, uint32_t index) {
-    uint32_t size = array->size;
+    uint32_t size = array->count;
     int status = 0;
     if (size < index) {
         PAL_LogPrint(kPalFile, 0x108, 2, 1, "Array: Index is over size: size = %d, index = %d", size, index);
-        size = array->size;
+        size = array->count;
         status = -103;
     }
     if (size == 0 || array->data == nullptr) {
         PAL_LogPrint(kPalFile, 0x10c, 2, 1, "Array doesn't allocated size = %d, index = %d", size, index);
     } else if (status >= 0) {
-        return array->data + index;
+        return static_cast<void**>(array->data) + index;
     }
-    return reinterpret_cast<void**>(&array->fallback);
+    return &array->fallback;
 }
-
-struct B27p7Pair {
-    uint32_t first;
-    uint32_t second;
-};
 
 // 以值傳遞的 CammwCameraBase::BufInfo（9 個字組）。
 struct B27p7BufInfo {
@@ -101,12 +88,6 @@ namespace {
 // 原廠 0x54b30：部分連接埠固定的緩衝區數（自埠 0x17 起算）。
 constexpr uint32_t kBufferCounts[8] = {64, 16, 16, 64, 64, 64, 64, 16};
 
-// 依 vptr 取出虛擬函式（偏移即原廠的 vtable 位元組偏移）。
-template <typename Fn>
-inline Fn vslot(void* object, uint32_t offset) {
-    return reinterpret_cast<Fn>(b29At<void*>(b29At<void*>(object, 0), offset));
-}
-
 // 原廠 0x24650 起的跳躍表：依連接埠與模式決定是否需要開啟。
 inline bool wantsPort(uint8_t* self, uint32_t index, int mode) {
     switch (index) {
@@ -119,31 +100,31 @@ inline bool wantsPort(uint8_t* self, uint32_t index, int mode) {
         case 0x23:
         case 0x24:
         case 0x25: {
-            uint8_t* const port = reinterpret_cast<uint8_t*>(reinterpret_cast<excalibur::CompBase*>(self)->getPort(index));
+            void* const port = reinterpret_cast<excalibur::CompBase*>(self)->getPort(index);
             return mode == 0 && excalibur_layout::asCompPortState(port)->opened != 0;
         }
         case 0x18:
         case 0x19:
         case 0x1c:
         case 0x1d: {
-            uint8_t* const port = reinterpret_cast<uint8_t*>(reinterpret_cast<excalibur::CompBase*>(self)->getPort(index));
+            void* const port = reinterpret_cast<excalibur::CompBase*>(self)->getPort(index);
             return mode == 1 && excalibur_layout::asCompPortState(port)->opened != 0;
         }
         case 0x1e:
         case 0x1f: {
-            uint8_t* port = reinterpret_cast<uint8_t*>(reinterpret_cast<excalibur::CompBase*>(self)->getPort(index));
+            void* port = reinterpret_cast<excalibur::CompBase*>(self)->getPort(index);
             if (mode == 1 && excalibur_layout::asCompPortState(port)->opened != 0) {
                 return true;
             }
-            port = reinterpret_cast<uint8_t*>(reinterpret_cast<excalibur::CompBase*>(self)->getPort(index));
+            port = reinterpret_cast<excalibur::CompBase*>(self)->getPort(index);
             return mode == 0 && excalibur_layout::asCompPortState(port)->opened != 0;
         }
         case 0x22: {
-            uint8_t* const port = reinterpret_cast<uint8_t*>(reinterpret_cast<excalibur::CompBase*>(self)->getPort(0x22));
+            void* const port = reinterpret_cast<excalibur::CompBase*>(self)->getPort(0x22);
             if (mode != 0 || excalibur_layout::asCompPortState(port)->opened == 0) {
                 return false;
             }
-            return excalibur_layout::asCamDevInfo(hc(self)->devInfo)->unk_2999 != 0;
+            return excalibur_param::asDevInfo(hc(self)->devInfo)->unk_2999 != 0;
         }
         default:
             return false;
@@ -155,13 +136,13 @@ inline void* firstBuf(B29Array* bufs) {
 }
 
 inline void* nextPortBuf(uint8_t* self, uint32_t index) {
-    uint8_t* const port = reinterpret_cast<uint8_t*>(reinterpret_cast<excalibur::CompBase*>(self)->getPort(index));
+    void* const port = reinterpret_cast<excalibur::CompBase*>(self)->getPort(index);
     return excalibur::asPort(port)->getBuffer(1);
 }
 
 inline uint32_t splitPort(uint8_t* self, B29Array* bufs) {
     const uint32_t queued = static_cast<excalibur::CammwCameraBase*>(hc(self)->camera)->getBufNum(static_cast<excalibur::CammwCamera_PortId>(8));
-    return queued < (bufs->size >> 1) ? 8 : 0x13;
+    return queued < (bufs->count >> 1) ? 8 : 0x13;
 }
 
 }  // namespace
@@ -171,18 +152,18 @@ int excalibur::HalCtrl::openCammwPorts(HalCtrl::Mode modeArg) {
     uint8_t* self = reinterpret_cast<uint8_t*>(this);
     (void)self;
     int mode = (int)modeArg;
-    alignas(8) uint8_t caps[0x5354];  // cammw_camera_get_caps 寫入 0x5354 位元組
+    alignas(8) excalibur_layout::CammwCameraCapsFields caps;  // cammw_camera_get_caps 寫入 0x5354 位元組
     int result = 0;
     for (uint32_t index = 0; index < 0x26; ++index) {
         // 原廠 0x2464c：每次迴圈都重新呼叫 cammw_camera_get_caps（回跳目標位於呼叫之前）。
-        b27p7GetCaps(caps);
+        b27p7GetCaps(&caps);
         if (!wantsPort(self, index, mode)) {
             continue;
         }
         B29Array bufs;
         constructArray(&bufs, b27p7BufArrayVtable);
         if (result >= 0) {
-            result = reinterpret_cast<excalibur::CompPortBase*>(reinterpret_cast<uint8_t*>(reinterpret_cast<excalibur::CompBase*>(self)->getPort(index)))->getRegisteredBufs(reinterpret_cast<excal_pal::Array<excalibur::ImageBuf*>*>(&bufs));
+            result = reinterpret_cast<excalibur::CompPortBase*>(reinterpret_cast<excalibur::CompBase*>(self)->getPort(index))->getRegisteredBufs(reinterpret_cast<excal_pal::Array<excalibur::ImageBuf*>*>(&bufs));
             if (result >= 0) {
                 B27p7BufInfo info;
                 void* buf = firstBuf(&bufs);
@@ -205,9 +186,9 @@ int excalibur::HalCtrl::openCammwPorts(HalCtrl::Mode modeArg) {
                 const uint32_t relative = (index + 0x7fffffe9U) & 0x7fffffff;
                 const bool fixed = relative < 8 && ((0x97U >> relative) & 1) != 0;
                 bool split = false;
-                const uint32_t count = fixed ? kBufferCounts[relative] : bufs.size;
+                const uint32_t count = fixed ? kBufferCounts[relative] : bufs.count;
                 if (!fixed && index == 0x23) {
-                    const bool dual = excalibur_layout::asCammwCaps(caps)->camera[0].sensorCount > 1;
+                    const bool dual = caps.camera[0].sensorCount > 1;
                     if (dual) {
                         result = b27p7OpenPort(hc(self)->camera, 0x13, count, info);
                     }
@@ -220,7 +201,7 @@ int excalibur::HalCtrl::openCammwPorts(HalCtrl::Mode modeArg) {
                     result = b27p7OpenPort(camera, excalibur::HalCtrl::convert(index), count, info);
                 }
                 if (result >= 0) {
-                    const uint32_t sensors = excalibur_layout::asCammwCaps(caps)->camera[0].sensorCount;
+                    const uint32_t sensors = caps.camera[0].sensorCount;
                     void* queued = nextPortBuf(self, index);
                     if (sensors > 1 && split) {
                         while (queued != nullptr) {
