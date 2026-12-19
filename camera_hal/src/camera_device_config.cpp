@@ -40,7 +40,7 @@ static int32_t mapConfigError(int32_t err) {
 }
 
 // 原廠 0x1ff04：驗證狀態與串流設定，建立各串流的 Stream 後交給 ReqClient3 設定，成功時狀態變為 3
-int32_t CameraDevice::configureStreams(camera3_stream_configuration* config) {
+int32_t CameraDevice::configureStreamsStock(camera3_stream_configuration* config) {
     excal_pal::AutoLock lock(mMutex);
     int32_t ret;
     do {

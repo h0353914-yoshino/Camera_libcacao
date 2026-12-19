@@ -104,7 +104,7 @@ constexpr uint32_t kCaptureIntentStill = 2;  // CaptureIntent == STILL_CAPTURE
 
 // 原廠 0x466a4（3472 位元組）。回傳 0 以上表示成功（原廠回傳最後一個 getter 的結果），
 // 負值表示失敗（-102 記憶體不足、-103 參數無效，或 getter 的原始負值）。
-int32_t ReqClient3::CapReq::init() {
+int32_t ReqClient3::CapReq::initStock() {
     int32_t status;  // 原廠 r11
     // StreamBuf::mStream->mType（兩層指標，各偏移 +4）
     auto streamTypeOf = [](const StreamBuf* sb) {

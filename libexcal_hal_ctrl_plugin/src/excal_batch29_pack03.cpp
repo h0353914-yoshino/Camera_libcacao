@@ -112,12 +112,10 @@ inline bool wantsPort(uint8_t* self, uint32_t index, int mode) {
         }
         case 0x1e:
         case 0x1f: {
+            // 【新功能，非原版】原版在串流模式（0）也會打開 RAW 埠；app 要 RAW10 時，
+            // 從拍照切回預覽會重新打開 RAW 埠。改成只在拍照模式（1）打開。
             void* port = reinterpret_cast<excalibur::CompBase*>(self)->getPort(index);
-            if (mode == 1 && excalibur_layout::asCompPortState(port)->opened != 0) {
-                return true;
-            }
-            port = reinterpret_cast<excalibur::CompBase*>(self)->getPort(index);
-            return mode == 0 && excalibur_layout::asCompPortState(port)->opened != 0;
+            return mode == 1 && excalibur_layout::asCompPortState(port)->opened != 0;
         }
         case 0x22: {
             void* const port = reinterpret_cast<excalibur::CompBase*>(self)->getPort(0x22);

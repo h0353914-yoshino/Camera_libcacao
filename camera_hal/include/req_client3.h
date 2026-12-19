@@ -103,7 +103,8 @@ public:
                CameraMetadata* metadata, excal_pal::PtrLockListDel<StreamBuf>* inputs,
                excal_pal::PtrLockListDel<StreamBuf>* outputs);
         ~CapReq();
-        int32_t init();  // lifted（0x466a4），尚未重建
+        int32_t init();       // 原廠 0x466a4（RAW10 的包裝在 raw10/raw_streams.cpp）
+        int32_t initStock();  // 原廠 init 本體（src/req_client3_capreq_init.cpp）
         uint32_t getFrameNum();
         uint8_t isSettingUpdated();
         CameraMetadata* getMetadata();

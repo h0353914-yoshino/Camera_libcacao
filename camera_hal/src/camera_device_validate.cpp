@@ -28,7 +28,7 @@ static_assert(offsetof(camera3_stream, data_space) == 0x1c, "camera3_stream::dat
 static_assert(offsetof(camera3_stream, rotation) == 0x20, "camera3_stream::rotation");
 
 // 原廠 0x20584（1224 位元組）：回傳 true 表示設定有效；任何一項不符合就記錄錯誤並回傳 false
-bool CameraDevice::validateStreamConfig(const camera3_stream_configuration* config) {
+bool CameraDevice::validateStreamConfigStock(const camera3_stream_configuration* config) {
     // 這兩塊在原廠都在堆疊上（sp+0x20 共 12 位元組、sp+0x2c 共 1028 位元組），皆為 POD
     RequestMaxNumOutputStreams maxStreams;
     ScalerAvailableStreamConfiguration scaler;

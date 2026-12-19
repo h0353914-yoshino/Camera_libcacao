@@ -474,7 +474,9 @@ __attribute__((visibility("default"), noinline)) int32_t excalibur::ReqCtrl::exe
     if (pending) return err;
     cap->completed = 1;
     cap->errCode = err;
-    if (err >= 0 && rcf(self)->rawEnabled && cap->output[3].buf) {
+    // 【新功能，非原版】RAW 旗標只會在 app 要 RAW10 時打開（見 startSnapshotInternal），
+    // RAW 已由 capture progress 回傳給 app，不交給除錯資料收集。
+    if (false && err >= 0 && rcf(self)->rawEnabled && cap->output[3].buf) {
         uint32_t type = rcf(self)->rawMode;
         if (type == 2 || type == 0)
             ReqCtrl_Debug_addRawData(rcf(self)->debugRaw, cap->output[3].buf, cap->mainRaw[0].buf);

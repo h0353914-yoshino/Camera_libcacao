@@ -4,6 +4,7 @@
 
 #include "camhal_log.h"
 #include "excal_iface.h"
+#include "raw10.h"
 #include "req_client3.h"
 
 extern "C" {
@@ -159,6 +160,8 @@ void ReqClient3::notifyResultEvt(CapReq* req, uint8_t flag) {
     if (req->mResultNotified != 0) {
         return;
     }
+    // 【新功能，非原版】RAW10：仍留在串列中的 RAW 標成錯誤（置於 mResultNotified 檢查之後，與原包裝一致）。
+    raw10::markUnfinishedRawAsError(req);
     alignas(8) uint8_t msgBuf[kMsgSize];
     rc3ResultMsgFlagC2(msgBuf, req, flag);
 
