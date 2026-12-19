@@ -94,6 +94,7 @@ public:
 
     class CapReq : public excalibur::ObjectBase {
     public:
+        ~CapReq();
         uint32_t getFrameNum();
         uint8_t isSettingUpdated();
         CameraMetadata* getMetadata();
@@ -178,6 +179,9 @@ public:
     int32_t flush();  // 尚未重建
     int32_t configureStreams(excal_pal::PtrLockListDel<Stream>* streams,
                              excalibur::OperationMode mode);  // 尚未重建
+    void notifyErrorEvt(ErrorMsg::ErrorType type, CapReq* req, Stream* stream);
+    void notifyShutterEvt(CapReq* req, long long timestamp);
+    uint32_t makeTemplateMetadata(TemplateType type, CameraMetadata* meta);
     uint32_t getRequestCount();
     uint32_t getRequestCountInternal();
     uint32_t getPendingQListSize();
