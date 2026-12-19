@@ -5,6 +5,10 @@
 #include "camera_metadata.h"
 #include "excal_decl.h"
 
+namespace excalibur {
+class ILogger;
+}  // namespace excalibur
+
 namespace camerahal {
 
 class ReqClient3 {
@@ -169,6 +173,8 @@ public:
         const char* convert(ControlCaptureIntent intent);
     };
 
+    explicit ReqClient3(excalibur::ILogger* logger);
+    ~ReqClient3();
     int32_t onInit();
     void onDeinit();
     int32_t onCreateConfigFuncTable(excalibur::CompBase::ConfigFuncItem** items, uint32_t* n,
@@ -176,12 +182,12 @@ public:
     int32_t onCreatePortFuncTable(excalibur::CompBase::PortFuncItem** items, uint32_t* n);
     int32_t onCreateMsgFuncTable(excalibur::CompBase::CmdFuncItem** items, uint32_t* n);
     int32_t dump(uint32_t flags);
-    int32_t flush();  // 尚未重建
-    int32_t configureStreams(excal_pal::PtrLockListDel<Stream>* streams,
-                             excalibur::OperationMode mode);  // 尚未重建
+    int32_t flush();  // 已於 src/req_client3_mid.cpp 重建
     void notifyErrorEvt(ErrorMsg::ErrorType type, CapReq* req, Stream* stream);
     void notifyShutterEvt(CapReq* req, long long timestamp);
     uint32_t makeTemplateMetadata(TemplateType type, CameraMetadata* meta);
+    int32_t configureStreams(excal_pal::PtrLockListDel<Stream>* streams,
+                             excalibur::OperationMode mode);  // 尚未重建
     uint32_t getRequestCount();
     uint32_t getRequestCountInternal();
     uint32_t getPendingQListSize();
