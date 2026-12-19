@@ -28,6 +28,8 @@ enum DataSpace : uint32_t {};
 enum Rotation : uint32_t {};
 class ImageBuf;
 class MsgBase;
+class ICBCompEventListener;
+enum OperationMode : uint32_t {};
 class AutoLockReq;
 class SnapshotReq;
 
@@ -50,6 +52,8 @@ public:
         ~DebugBase();
     };
     int32_t dump(uint32_t flags);
+    int32_t stop();
+    void removeEventListener(ICBCompEventListener* listener);
 };
 }  // namespace excalibur
 

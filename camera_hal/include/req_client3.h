@@ -176,6 +176,8 @@ public:
     int32_t onCreateMsgFuncTable(excalibur::CompBase::CmdFuncItem** items, uint32_t* n);
     int32_t dump(uint32_t flags);
     int32_t flush();  // 尚未重建
+    int32_t configureStreams(excal_pal::PtrLockListDel<Stream>* streams,
+                             excalibur::OperationMode mode);  // 尚未重建
     uint32_t getRequestCount();
     uint32_t getRequestCountInternal();
     uint32_t getPendingQListSize();

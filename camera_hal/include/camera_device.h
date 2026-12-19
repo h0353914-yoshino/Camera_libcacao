@@ -7,6 +7,7 @@
 #include <hardware/camera3.h>
 #include <system/camera_vendor_tags.h>
 
+#include "excal_decl.h"
 #include "req_client3.h"
 
 namespace camerahal {
@@ -42,6 +43,14 @@ public:
     static const uint32_t RESULT_MANDATORY_KEYS_FULL[65];
     static const uint32_t RESULT_MANDATORY_KEYS_VENDOR[29];
 
+    // 生命週期（定義於 camera_device_life.cpp）。虛擬函式表由 lifted_data.S 提供，
+    // 本類別不宣告 virtual，由建構子手動寫入 vptr；刪除式解構子 D0 以 extern "C" 定義。
+    explicit CameraDevice(uint32_t cameraId);
+    ~CameraDevice();
+    int32_t initialize(const camera3_callback_ops* callbacks);
+    void close();
+    bool validateCaptureReq(const camera3_capture_request* request);
+
     uint32_t getCameraId();
     static int32_t convert(PAL_Err_t err);
     static int getVendorTagCount(const vendor_tag_ops_t* ops);
@@ -56,19 +65,52 @@ public:
     void updateStreamParams(camera3_stream* stream);
     int32_t flushRequests();
 
+    // PtrLockListDel<ReqClient3::Stream>（大小 0x9c）：PtrLockList 的 vptr、Mutex、再接 PtrList。
+    // 解構與清空由原廠 lifted 函式（removeAll、PtrLockList 解構）負責，故不宣告 Mutex 成員。
+    struct StreamList {
+        const void* mVptr;            // +0x00：PtrLockListDel／PtrLockList 虛擬函式表
+        uint8_t mLock[0x88];          // +0x04：excal_pal::Mutex（建構時以 placement new）
+        const void* mListVptr;        // +0x8c：PtrList 虛擬函式表
+        uint32_t mHead;               // +0x90
+        uint32_t mCount;              // +0x94：元素個數（removeAll 以此為迴圈條件）
+        uint32_t mTail;               // +0x98
+    };
+
     // 以下為物件佈局（原廠成員均可直接存取，故公開）
-    uint8_t pad_0000[0x8c];         // 0x00 ~ 0x8b：尚未還原
-    uint32_t mState;                // 0x8c：裝置狀態；3 = 可送請求，4 = 錯誤
-    ReqClient3* mReqClient;         // 0x90：請求客戶端
-    uint32_t mCameraId;             // 0x94：相機 id（建構時傳入）
-    uint8_t pad_0098[0x140 - 0x98]; // 0x98 ~ 0x13f：尚未還原
-    uint32_t mMaxBufDepth;          // 0x140：串流最大 buffer 數減一（updateStreamParams 會 +1）
-    uint8_t pad_0144[0x158 - 0x144];  // 0x144 ~ 0x157：尚未還原
+    const void* mVptr;                // 0x00：虛擬函式表（取自 lifted_data.S 的 _ZTVN9camerahal12CameraDeviceE）
+    excal_pal::Mutex mMutex;          // 0x04：保護裝置狀態的鎖
+    uint32_t mState;                  // 0x8c：0 = 已關閉，1 = 已開啟，2 = 已初始化，3 = 可送請求，4 = 錯誤
+    ReqClient3* mReqClient;           // 0x90：請求客戶端
+    uint32_t mCameraId;               // 0x94：相機 id（建構時傳入）
+    StreamList mStreams;              // 0x98 ~ 0x133：PtrLockListDel<ReqClient3::Stream>
+    const camera3_callback_ops* mCallbacks;  // 0x134：framework 的 callback（initialize 設定）
+    void* mObj138;                    // 0x138：持有的物件，解構時以其虛擬函式槽位 0x4 釋放
+    void* mObj13c;                    // 0x13c：持有的物件，close 時以其虛擬函式槽位 0x4 釋放
+    uint32_t mMaxBufDepth;            // 0x140：串流最大 buffer 數減一（updateStreamParams 會 +1）
+    uint32_t mField144;               // 0x144：尚未還原
+    uint32_t mField148;               // 0x148：尚未還原
+    uint32_t mField14c;               // 0x14c：尚未還原
+    void* mSystemHandle;              // 0x150：excalibur::System::stop 的參數，close 時清零
+    uint8_t mFlag154;                 // 0x154：尚未還原，建構與 close 時清零
+    uint8_t pad_0155[0x158 - 0x155];  // 0x155 ~ 0x157：尚未還原
 };
 
+static_assert(sizeof(CameraDevice::StreamList) == 0x9c, "CameraDevice::StreamList 大小");
+static_assert(offsetof(CameraDevice::StreamList, mListVptr) == 0x8c, "StreamList::mListVptr");
+static_assert(offsetof(CameraDevice::StreamList, mCount) == 0x94, "StreamList::mCount");
+static_assert(offsetof(CameraDevice, mVptr) == 0x0, "CameraDevice::mVptr");
+static_assert(offsetof(CameraDevice, mMutex) == 0x4, "CameraDevice::mMutex");
+static_assert(sizeof(excal_pal::Mutex) == 0x88, "Mutex 大小");
 static_assert(offsetof(CameraDevice, mState) == 0x8c, "CameraDevice::mState");
 static_assert(offsetof(CameraDevice, mReqClient) == 0x90, "CameraDevice::mReqClient");
 static_assert(offsetof(CameraDevice, mCameraId) == 0x94, "CameraDevice::mCameraId");
+static_assert(offsetof(CameraDevice, mStreams) == 0x98, "CameraDevice::mStreams");
+static_assert(offsetof(CameraDevice, mCallbacks) == 0x134, "CameraDevice::mCallbacks");
+static_assert(offsetof(CameraDevice, mObj138) == 0x138, "CameraDevice::mObj138");
+static_assert(offsetof(CameraDevice, mObj13c) == 0x13c, "CameraDevice::mObj13c");
+static_assert(offsetof(CameraDevice, mField144) == 0x144, "CameraDevice::mField144");
+static_assert(offsetof(CameraDevice, mSystemHandle) == 0x150, "CameraDevice::mSystemHandle");
+static_assert(offsetof(CameraDevice, mFlag154) == 0x154, "CameraDevice::mFlag154");
 static_assert(offsetof(CameraDevice, mMaxBufDepth) == 0x140, "CameraDevice::mMaxBufDepth");
 static_assert(sizeof(CameraDevice) == 0x158, "CameraDevice 大小");
 
