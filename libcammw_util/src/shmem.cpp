@@ -12,20 +12,17 @@
 // alloc/free 都會用到的路徑），先留 TODO，之後裝置測試如果卡在
 // clean_buf 相關路徑再回來補。
 //
-// 這裡用的 cammw_util_image_buffer_t 是 bufmgr.cpp 定義的那個 24-byte
-// 描述子（不是 gralloc_alloc/ashmem_alloc/heap_alloc 用的 104-byte
-// cammw_buf_t——這兩套是分開的，shmem 系列全部操作 24-byte 版）。
-//
-// image_buffer_t 的欄位（從這些函式的存取反推）：
-//   [0] base/mapped_addr, [1] size, [2] fd, [3] fd_metadata/descriptor,
-//   [4] type(0=ashmem 1=gralloc 2=unsupported 3=heap),
-//   [5]byte cleanup_flag=1
-// attach_image_buf 額外用到 [0x10]/[0x18]（跟 image_buffer_t 不同的
-// 更大結構，attach 專用的輸出格式，這裡照原樣用 byte offset 處理）。
+// 這裡有兩種描述子（定義見 cammw_util_internal.h 與 cammw_buf.h）：
+//   - cammw_util_image_buffer_t（24 bytes）：import／free／detach／clean 使用。
+//   - cammw_buf_t（104 bytes）：alloc_image_buf／attach／make_image_buf_from_handle 的輸出。
+//     前 6 個 word 與上者相同，其餘欄位經由 cammw_buf_t::f 具名成員存取。
+// attach 的來源 src 與 src5 維持 int32 指標的簽章，內部以
+// cammw_util_image_buffer_t／cammw_plane_offsets_t 讀取。
 
 #define LOG_TAG "cammw_util"
 
 #include <gr_priv_handle.h>
+#include "cammw_buf.h"
 #include "cammw_util_internal.h"
 
 #include <cutils/ashmem.h>
@@ -99,8 +96,7 @@ extern "C" int cammw_util_shmem_alloc_buf(int type, uint32_t param2, int size, v
 extern "C" int cammw_util_shmem_import_buf(int type, uint32_t size, int src_fd,
                                            cammw_util_image_buffer_t *out_buf)
 {
-  int32_t *out = out_buf != nullptr ? out_buf->w : nullptr;
-  if (out == nullptr)
+  if (out_buf == nullptr)
   {
     return -0x67;
   }
@@ -122,12 +118,12 @@ extern "C" int cammw_util_shmem_import_buf(int type, uint32_t size, int src_fd,
       return -0x67;
     }
     int fd = dup(src_fd);
-    out[0] = 0;
-    out[1] = 0;
-    out[2] = -1;
-    out[3] = 0;
-    out[4] = 4;
-    reinterpret_cast<uint8_t *>(&out[5])[0] = 1;
+    out_buf->base = 0;
+    out_buf->size = 0;
+    out_buf->fd = -1;
+    out_buf->handle = 0;
+    out_buf->type = 4;
+    out_buf->cleanup_flag = 1;
     if (fd < 0)
     {
       return -0x67;
@@ -138,11 +134,11 @@ extern "C" int cammw_util_shmem_import_buf(int type, uint32_t size, int src_fd,
       close(fd);
       return -0x67;
     }
-    out[0] = reinterpret_cast<intptr_t>(mapped);
-    out[1] = static_cast<int32_t>(size);
-    out[2] = fd;
-    out[3] = 0;
-    out[4] = 1;
+    out_buf->base = reinterpret_cast<intptr_t>(mapped);
+    out_buf->size = static_cast<int32_t>(size);
+    out_buf->fd = fd;
+    out_buf->handle = 0;
+    out_buf->type = 1;
     return 0;
   }
 
@@ -155,12 +151,12 @@ extern "C" int cammw_util_shmem_import_buf(int type, uint32_t size, int src_fd,
     ALOGE("E: %s: Invalid argument, hmem=%d", __FUNCTION__, src_fd);
     return -0x67;
   }
-  out[0] = 0;
-  out[1] = 0;
-  out[2] = -1;
-  out[3] = 0;
-  out[4] = 4;
-  reinterpret_cast<uint8_t *>(&out[5])[0] = 1;
+  out_buf->base = 0;
+  out_buf->size = 0;
+  out_buf->fd = -1;
+  out_buf->handle = 0;
+  out_buf->type = 4;
+  out_buf->cleanup_flag = 1;
   int fd = dup(src_fd);
   if (fd < 0)
   {
@@ -181,18 +177,17 @@ extern "C" int cammw_util_shmem_import_buf(int type, uint32_t size, int src_fd,
     close(fd);
     return -0x67;
   }
-  out[0] = reinterpret_cast<intptr_t>(mapped);
-  out[1] = static_cast<int32_t>(region_size);
-  out[2] = fd;
-  out[3] = 0;
-  out[4] = 0;
+  out_buf->base = reinterpret_cast<intptr_t>(mapped);
+  out_buf->size = static_cast<int32_t>(region_size);
+  out_buf->fd = fd;
+  out_buf->handle = 0;
+  out_buf->type = 0;
   return 0;
 }
 
 extern "C" int cammw_util_shmem_free_buf(cammw_util_image_buffer_t *buf_desc)
 {
-  int32_t *buf = buf_desc != nullptr ? buf_desc->w : nullptr;
-  if (buf == nullptr)
+  if (buf_desc == nullptr)
   {
     return -0x67;
   }
@@ -202,23 +197,23 @@ extern "C" int cammw_util_shmem_free_buf(cammw_util_image_buffer_t *buf_desc)
     return rc;
   }
 
-  switch (buf[4])
+  switch (buf_desc->type)
   {
   case 0:
   {
-    if (buf[0] == 0)
+    if (buf_desc->base == 0)
     {
       ALOGE("E: %s: Invalid Arg", __FUNCTION__);
       return -0x67;
     }
-    cammw_util_munmap(reinterpret_cast<uint8_t *>(static_cast<intptr_t>(buf[0])),
-                      static_cast<uint32_t>(buf[1]));
-    close(buf[2]);
+    cammw_util_munmap(reinterpret_cast<uint8_t *>(static_cast<intptr_t>(buf_desc->base)),
+                      static_cast<uint32_t>(buf_desc->size));
+    close(buf_desc->fd);
     return 0;
   }
   case 1:
   {
-    if (buf[0] == 0)
+    if (buf_desc->base == 0)
     {
       ALOGE("E: %s: Invalid Arg", __FUNCTION__);
       return -0x67;
@@ -229,30 +224,30 @@ extern "C" int cammw_util_shmem_free_buf(cammw_util_image_buffer_t *buf_desc)
       ALOGE("E: %s: failed to get gralloc1 device", __FUNCTION__);
       return -0x6f;
     }
-    if (buf[3] == 0)
+    if (buf_desc->handle == 0)
     {
-      cammw_util_munmap(reinterpret_cast<uint8_t *>(static_cast<intptr_t>(buf[0])),
-                        static_cast<uint32_t>(buf[1]));
-      close(buf[2]);
-      buf[2] = -1;
+      cammw_util_munmap(reinterpret_cast<uint8_t *>(static_cast<intptr_t>(buf_desc->base)),
+                        static_cast<uint32_t>(buf_desc->size));
+      close(buf_desc->fd);
+      buf_desc->fd = -1;
     }
     else
     {
       unsigned long long descriptor = 0xffffffffffffffffULL;
-      int rc2 = cammw_util_gralloc1_del_descriptor_list(buf[2], &descriptor);
+      int rc2 = cammw_util_gralloc1_del_descriptor_list(buf_desc->fd, &descriptor);
       if (rc2 != 0)
       {
         return rc2;
       }
       int32_t release_fence = -1;
-      g_unlock_func(device, reinterpret_cast<buffer_handle_t>(static_cast<intptr_t>(buf[3])),
+      g_unlock_func(device, reinterpret_cast<buffer_handle_t>(static_cast<intptr_t>(buf_desc->handle)),
                     &release_fence);
       uint32_t destroy_rc = g_destroy_descriptor_func(device, descriptor);
       if (destroy_rc > 0x7fffffffu)
       {
         ALOGE("E: %s: descriptor destroy is failed", __FUNCTION__);
       }
-      uint32_t release_rc = g_release_func(device, reinterpret_cast<buffer_handle_t>(static_cast<intptr_t>(buf[3])));
+      uint32_t release_rc = g_release_func(device, reinterpret_cast<buffer_handle_t>(static_cast<intptr_t>(buf_desc->handle)));
       if (release_rc > 0x7fffffffu)
       {
         ALOGE("E: %s: Buffer free failed", __FUNCTION__);
@@ -264,12 +259,12 @@ extern "C" int cammw_util_shmem_free_buf(cammw_util_image_buffer_t *buf_desc)
   case 2:
     return 0;
   case 3:
-    if (buf[0] == 0)
+    if (buf_desc->base == 0)
     {
       ALOGE("E: %s: Invalid Arg", __FUNCTION__);
       return -0x67;
     }
-    free(reinterpret_cast<void *>(static_cast<intptr_t>(buf[0])));
+    free(reinterpret_cast<void *>(static_cast<intptr_t>(buf_desc->base)));
     return 0;
   default:
     return -0x67;
@@ -285,7 +280,7 @@ extern "C" int cammw_util_shmem_alloc_image_buf(int type, uint32_t param2, uint3
   {
     return -0x67;
   }
-  memset(out, 0, 0x68);
+  memset(out, 0, sizeof(cammw_buf_t));
   int rc = cammw_util_init();
   if (rc != 0)
   {
@@ -319,7 +314,7 @@ extern "C" int cammw_util_shmem_attach_image_buf(const int32_t *src, uint32_t pa
   {
     return -0x67;
   }
-  memset(out, 0, 0x68);
+  memset(out, 0, sizeof(cammw_buf_t));
 
   int rc = cammw_util_init();
   if (rc != 0)
@@ -327,7 +322,10 @@ extern "C" int cammw_util_shmem_attach_image_buf(const int32_t *src, uint32_t pa
     return rc;
   }
 
-  const int src_type = src[4];
+  const auto *s = reinterpret_cast<const cammw_util_image_buffer_t *>(src);
+  auto *o = reinterpret_cast<cammw_buf_t *>(out);
+  const auto *planes = reinterpret_cast<const cammw_plane_offsets_t *>(src5);
+  const int src_type = s->type;
   if (src_type - 2u < 2 || src_type == 0)
   {
     return -0x6a;
@@ -428,15 +426,14 @@ extern "C" int cammw_util_shmem_attach_image_buf(const int32_t *src, uint32_t pa
 build:
   {
     // 從來源的 image_buffer_t 拿 fd/fd_metadata dup 出來。
-    auto *src_priv = reinterpret_cast<private_handle_t *const *>(
-        reinterpret_cast<const uint8_t *>(src) + 0xc);
-    int fd = dup(src[2]);
+    auto *src_priv = reinterpret_cast<private_handle_t *>(static_cast<intptr_t>(s->handle));
+    int fd = dup(s->fd);
     if (fd < 0)
     {
       ALOGE("E: %s: dup fd is failed", __FUNCTION__);
       return -0x6f;
     }
-    int fd_metadata = dup((*src_priv)->fd_metadata);
+    int fd_metadata = dup(src_priv->fd_metadata);
     if (fd_metadata < 0)
     {
       ALOGE("E: %s: dup fd_metadata is failed", __FUNCTION__);
@@ -473,7 +470,7 @@ build:
         fd, fd_metadata, 0,
         plane_w, plane_h, plane_w, plane_h, gralloc_format,
         ((static_cast<uint32_t>(format) >> 26) & 1u) ? 0 : 1,
-        static_cast<unsigned int>(src[1]),
+        static_cast<unsigned int>(s->size),
         // commonsys-intf 的 private_handle_t 只有單一 usage 欄位，
         // 取原版 producer_usage=0x3b；consumer_usage=0 不另外保存。
         static_cast<uint64_t>(0x3b));
@@ -483,7 +480,7 @@ build:
     // （fmt=0x4000003 那組）。offset 是隨 handle 攜帶、由 consumer 自己加的
     // 資料起點，錯了之後 chroma plane 就落在沒被寫過的記憶體上，
     // 拍出來整張全綠（U=V=0、B 通道恆為 0）。
-    handle->offset = src5 != nullptr ? static_cast<uint32_t>(src5[0]) : 0u;
+    handle->offset = planes != nullptr ? static_cast<uint32_t>(planes->offset) : 0u;
 
     gralloc1_device_t *device = get_device_or_null();
     if (device == nullptr)
@@ -558,20 +555,20 @@ build:
     handle->offset = saved_offset;
     handle->offset_metadata = saved_offset_metadata;
 
-    out[2] = fd;
-    reinterpret_cast<private_handle_t **>(out)[3] = handle; // word index 3 = 0xc bytes
+    o->f.fd = fd;
+    o->f.handle = reinterpret_cast<intptr_t>(handle);
     out[4] = src_type;
-    reinterpret_cast<uint32_t *>(out)[6] = format;
+    o->f.pixel_format = static_cast<int32_t>(format);
     out[7] = static_cast<int32_t>(param2);
     out[8] = static_cast<int32_t>(param3);
-    out[1] = src[1];
-    out[9] = src5 != nullptr ? src5[0] : 0;
-    out[10] = src5 != nullptr ? src5[1] : 0;
-    out[0xb] = src5 != nullptr ? src5[2] : 0;
-    out[0xc] = width;
-    out[0xd] = height;
-    out[0x11] = static_cast<int32_t>(param2);
-    out[0x12] = static_cast<int32_t>(param3);
+    o->f.size = s->size;
+    o->f.offset = planes != nullptr ? planes->offset : 0;
+    o->f.plane_offset1 = planes != nullptr ? planes->plane_offset1 : 0;
+    o->f.plane_offset2 = planes != nullptr ? planes->plane_offset2 : 0;
+    o->f.stride = width;
+    o->f.v_stride = height;
+    o->f.width2 = static_cast<int32_t>(param2);
+    o->f.height2 = static_cast<int32_t>(param3);
     out[0xb + 8] = src[4]; // = out[0x13]，沿用原本 param_1+4（來源 type）—— 待裝置驗證
     return 0;
   }
@@ -592,7 +589,8 @@ extern "C" int cammw_util_shmem_detach_image_buf(int32_t *buf)
     return rc;
   }
 
-  const int type = buf[4];
+  auto *desc = reinterpret_cast<cammw_util_image_buffer_t *>(buf);
+  const int type = desc->type;
   if (type - 2u < 2 || type == 0)
   {
     return -0x6a;
@@ -603,8 +601,7 @@ extern "C" int cammw_util_shmem_detach_image_buf(int32_t *buf)
   }
 
   gralloc1_device_t *device = get_device_or_null();
-  auto *handle = reinterpret_cast<private_handle_t *>(
-      *reinterpret_cast<intptr_t *>(reinterpret_cast<uint8_t *>(buf) + 0xc));
+  auto *handle = reinterpret_cast<private_handle_t *>(static_cast<intptr_t>(desc->handle));
 
   // fd 的生命週期交給 gralloc——這也是原版的作法。
   //
@@ -643,14 +640,13 @@ extern "C" int cammw_util_shmem_detach_image_buf(int32_t *buf)
 //   mode 1 -> 只 unlock
 //   mode 2 -> 先 unlock 再 lock（刷新 CPU 端指標）
 //   mode >=3 -> Invalid Arg
-// 不管哪條路徑，只要最後動作成功，就把 buf[5] 的最低位元組清成 0
+// 不管哪條路徑，只要最後動作成功，就把 cleanup_flag（第 6 個 word 的低位元組）清成 0
 // （這個旗標比較像「待清理」，不是「目前是否鎖著」——lock 跟 unlock
 // 成功後都會清它）。
 // type 只有 1（gralloc）會真的做事；0/2/3 一律回 -0x6a（UNSUPPORTED）。
 extern "C" int cammw_util_shmem_clean_buf(cammw_util_image_buffer_t *buf_desc, uint32_t mode)
 {
-  int32_t *buf = buf_desc != nullptr ? buf_desc->w : nullptr;
-  if (buf == nullptr)
+  if (buf_desc == nullptr)
   {
     return -0x67;
   }
@@ -659,7 +655,7 @@ extern "C" int cammw_util_shmem_clean_buf(cammw_util_image_buffer_t *buf_desc, u
   {
     return rc;
   }
-  const int type = buf[4];
+  const int type = buf_desc->type;
   if (type - 2u < 2 || type == 0)
   {
     return -0x6a;
@@ -670,7 +666,7 @@ extern "C" int cammw_util_shmem_clean_buf(cammw_util_image_buffer_t *buf_desc, u
   {
     return -0x6a;
   }
-  if (buf[0] == 0)
+  if (buf_desc->base == 0)
   {
     ALOGE("E: %s: Invalid Arg", __FUNCTION__);
     return -0x67;
@@ -686,14 +682,14 @@ extern "C" int cammw_util_shmem_clean_buf(cammw_util_image_buffer_t *buf_desc, u
     ALOGE("E: %s: failed to get gralloc1 device", __FUNCTION__);
     return -0x6f;
   }
-  auto handle = reinterpret_cast<buffer_handle_t>(static_cast<intptr_t>(buf[3]));
+  auto handle = reinterpret_cast<buffer_handle_t>(static_cast<intptr_t>(buf_desc->handle));
   int32_t fence = -1;
 
   if (mode != 0)
   {
-    // mode 1 或 2：先 unlock。lock_flag(buf[5]) 已經是 0（沒鎖著）就跳過
+    // mode 1 或 2：先 unlock。cleanup_flag 已經是 0（沒鎖著）就跳過
     // unlock 直接當作成功。
-    const bool already_unlocked = (reinterpret_cast<uint8_t *>(&buf[5])[0]) == 0;
+    const bool already_unlocked = buf_desc->cleanup_flag == 0;
     uint32_t unlock_rc = 0;
     if (!already_unlocked)
     {
@@ -706,7 +702,7 @@ extern "C" int cammw_util_shmem_clean_buf(cammw_util_image_buffer_t *buf_desc, u
     }
     if (mode == 1)
     {
-      reinterpret_cast<uint8_t *>(&buf[5])[0] = 0;
+      buf_desc->cleanup_flag = 0;
       return 0;
     }
     // mode == 2：繼續往下走到 (re)lock。
@@ -725,7 +721,7 @@ extern "C" int cammw_util_shmem_clean_buf(cammw_util_image_buffer_t *buf_desc, u
       ALOGE("E: %s: gralloc1_lock_failed, err %u", __FUNCTION__, lock_rc);
       return -0x6f;
     }
-    reinterpret_cast<uint8_t *>(&buf[5])[0] = 0;
+    buf_desc->cleanup_flag = 0;
     return 0;
   }
 }
@@ -738,7 +734,7 @@ extern "C" int cammw_util_shmem_make_image_buf_from_handle(const void *handle, i
     ALOGE("E: %s: Invalid Arg", __FUNCTION__);
     return -0x67;
   }
-  memset(out, 0, 0x68);
+  memset(out, 0, sizeof(cammw_buf_t));
 
   int rc = cammw_util_init();
   if (rc != 0)

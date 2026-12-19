@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include <stddef.h>
 #include <stdint.h>
 
 constexpr int CAMMW_ERR_INVALID_ARG = -0x67;
@@ -23,12 +24,21 @@ extern "C" cammw_util_context_t *cammw_util_get_context(void);
 extern "C" int cammw_util_init(void);
 
 // bufmgr/import_buf/free_buf/alloc_buf 用的 24-byte「簡單」影像描述子。
-// 用 word 陣列表示（跟 cammw_buf_t 一樣的理由：這顆結構被好幾個檔案
-// 用不同角度存取，寧可 1:1 對應反編譯的 word-index 存取，不猜語意名字）。
-//   w[0]=base/mapped_addr, w[1]=size, w[2]=fd, w[3]=fd_metadata/descriptor,
-//   w[4]=type(0=ashmem 1=gralloc 2=unsupported 3=heap), w[5] 低位元組=cleanup_flag
+// 前 6 個 word 與 cammw_buf_t（cammw_buf.h）相同。
+//   base: 映射位址；size: 大小；fd: -1 表示無；
+//   handle: private_handle_t*（以 int32 存放，ashmem／heap 為 0）；
+//   type: 0=ashmem 1=gralloc 2=unsupported 3=heap；
+//   cleanup_flag: 第 6 個 word 的低位元組。
 struct cammw_util_image_buffer_t
 {
-  int32_t w[6];
+  int32_t base;
+  int32_t size;
+  int32_t fd;
+  int32_t handle;
+  int32_t type;
+  uint8_t cleanup_flag;
+  uint8_t reserved_5[3];
 };
 static_assert(sizeof(cammw_util_image_buffer_t) == 24, "bufmgr_open 每筆前進 6 個 word");
+static_assert(offsetof(cammw_util_image_buffer_t, handle) == 0x0c, "ckb 讀 +0xc");
+static_assert(offsetof(cammw_util_image_buffer_t, cleanup_flag) == 0x14, "ckb 讀 +0x14");
