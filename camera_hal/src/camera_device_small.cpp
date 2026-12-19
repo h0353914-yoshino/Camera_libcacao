@@ -7,19 +7,6 @@ namespace camerahal {
 #define CD_FILE "vendor/semc/system/caladbolg/hal/hal3/camera_device.cpp"
 #define E(line, fmt, ...) CAMHAL_LOGE(CD_FILE, line, fmt, ##__VA_ARGS__)
 
-// SonyTag 資料表（定義於 camera_device_data.S，以原廠符號名稱引用）
-struct SonyTagEntry {
-    const char* name;
-    int32_t type;
-};
-extern const uint32_t kSectionBounds[5][2] __asm__(
-        "_ZN9camerahal12CameraDevice11SonyTagInfo18TAG_SECTION_BOUNDSE");
-extern const char* kSectionNames[5] __asm__(
-        "_ZN9camerahal12CameraDevice11SonyTagInfo17TAG_SECTION_NAMESE");
-extern const SonyTagEntry* kSections[5] __asm__(
-        "_ZN9camerahal12CameraDevice11SonyTagInfo23TAG_SECTION_INFORMATIONE");
-extern const uint32_t kTagList[55] __asm__("_ZN9camerahal12CameraDevice11SonyTagInfo8TAG_LISTE");
-
 uint32_t CameraDevice::getCameraId() {
     return mCameraId;
 }
@@ -52,7 +39,7 @@ void CameraDevice::getVendorAllTags(const vendor_tag_ops_t* ops, uint32_t* tags)
         return;
     }
     if (ops->get_tag_count(ops) < 55) return;
-    __builtin_memcpy(tags, kTagList, sizeof(kTagList));
+    __builtin_memcpy(tags, SonyTagInfo::TAG_LIST, sizeof(SonyTagInfo::TAG_LIST));
 }
 
 const char* CameraDevice::getVendorSectionName(const vendor_tag_ops_t* ops, uint32_t tag) {
@@ -61,7 +48,10 @@ const char* CameraDevice::getVendorSectionName(const vendor_tag_ops_t* ops, uint
         return nullptr;
     }
     for (uint32_t i = 0; i < 5; i++) {
-        if (kSectionBounds[i][0] <= tag && kSectionBounds[i][1] > tag) return kSectionNames[i];
+        if (SonyTagInfo::TAG_SECTION_BOUNDS[i][0] <= tag &&
+            SonyTagInfo::TAG_SECTION_BOUNDS[i][1] > tag) {
+            return SonyTagInfo::TAG_SECTION_NAMES[i];
+        }
     }
     E(3492, "Tag is invalid argument:%d", tag);
     return nullptr;
@@ -73,11 +63,13 @@ const char* CameraDevice::getVendorTagName(const vendor_tag_ops_t* ops, uint32_t
         return nullptr;
     }
     for (uint32_t i = 0; i < 5; i++) {
-        uint32_t lo = kSectionBounds[i][0];
+        uint32_t lo = SonyTagInfo::TAG_SECTION_BOUNDS[i][0];
         if (lo > tag) continue;
-        uint32_t hi = kSectionBounds[i][1];
+        uint32_t hi = SonyTagInfo::TAG_SECTION_BOUNDS[i][1];
         if (hi <= tag) continue;
-        if (hi != lo && tag - lo < hi - lo) return kSections[i][tag - lo].name;
+        if (hi != lo && tag - lo < hi - lo) {
+            return SonyTagInfo::TAG_SECTION_INFORMATION[i][tag - lo].name;
+        }
         E(3535, "Tag name is not found.");
         return nullptr;
     }
@@ -91,11 +83,13 @@ int CameraDevice::getVendorTagType(const vendor_tag_ops_t* ops, uint32_t tag) {
         return -1;
     }
     for (uint32_t i = 0; i < 5; i++) {
-        uint32_t lo = kSectionBounds[i][0];
+        uint32_t lo = SonyTagInfo::TAG_SECTION_BOUNDS[i][0];
         if (lo > tag) continue;
-        uint32_t hi = kSectionBounds[i][1];
+        uint32_t hi = SonyTagInfo::TAG_SECTION_BOUNDS[i][1];
         if (hi <= tag) continue;
-        if (hi != lo && tag - lo < hi - lo) return kSections[i][tag - lo].type;
+        if (hi != lo && tag - lo < hi - lo) {
+            return SonyTagInfo::TAG_SECTION_INFORMATION[i][tag - lo].type;
+        }
         E(3579, "Tag type is not found.");
         return -1;
     }

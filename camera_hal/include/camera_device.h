@@ -13,8 +13,34 @@ namespace camerahal {
 
 class CameraDevice {
 public:
-    // SonyTag 與必要鍵值資料表定義於 camera_device_data.S
-    struct SonyTagInfo;
+    // SonyTag 與必要鍵值資料表定義於 camera_device_data.cpp，符號名稱與原廠相同。
+    struct SonyTagEntry {
+        const char* name;
+        int32_t type;
+    };
+
+    struct SonyTagInfo {
+        static const uint32_t TAG_SECTION_BOUNDS[5][2];
+        static const uint32_t TAG_LIST[55];
+        static const SonyTagEntry TAG_SECTION_STATISTICS[24];
+        static const SonyTagEntry TAG_SECTION_CONTROL[22];
+        static const SonyTagEntry TAG_SECTION_SENSOR[2];
+        static const SonyTagEntry TAG_SECTION_INFO[1];
+        static const SonyTagEntry TAG_SECTION_SCALER[6];
+        static const char* TAG_SECTION_NAMES[5];
+        static const SonyTagEntry* TAG_SECTION_INFORMATION[5];
+    };
+
+    // 必要鍵值資料表（CameraDevice 成員，同樣定義於 camera_device_data.cpp）
+    static const uint32_t STATIC_MANDATORY_KEYS_LIMITED[57];
+    static const uint32_t STATIC_MANDATORY_KEYS_FULL[67];
+    static const uint32_t STATIC_MANDATORY_KEYS_VENDOR[26];
+    static const uint32_t REQUEST_MANDATORY_KEYS_LIMITED[38];
+    static const uint32_t REQUEST_MANDATORY_KEYS_FULL[51];
+    static const uint32_t REQUEST_MANDATORY_KEYS_VENDOR[22];
+    static const uint32_t RESULT_MANDATORY_KEYS_LIMITED[49];
+    static const uint32_t RESULT_MANDATORY_KEYS_FULL[65];
+    static const uint32_t RESULT_MANDATORY_KEYS_VENDOR[29];
 
     uint32_t getCameraId();
     static int32_t convert(PAL_Err_t err);
