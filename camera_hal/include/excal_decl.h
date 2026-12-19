@@ -3,13 +3,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "excal_pal_mutex.h"
+
 enum PAL_Err_t : int32_t {};
 
 extern "C" void PAL_LogPrint(const char* file, int line, int level, int module, const char* fmt, ...);
 extern "C" void PAL_MemFreeEx(void* p, uint32_t flags);
 
 namespace excal_pal {
-class Mutex;
 class AutoLock {
 public:
     explicit AutoLock(Mutex& mutex);

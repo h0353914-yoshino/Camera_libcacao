@@ -118,14 +118,14 @@ ReqClient3::ResultMsg::ResultMsg(CapReq* req, excal_pal::PtrLockListDel<StreamBu
     mFlag = 0;
     mHasOnlyOutputBufs = 0;
     st<void*>(this, 0xc0, nullptr);
-    __builtin_memset(mTimestamp, 0, 8);
+    mTimestamp = 0;
     mMetadata = nullptr;
     mInputBufList = nullptr;
     *reinterpret_cast<const void**>(this) = kResultMsgVtbl + 8;
     if (req == nullptr) return;
     mFrameNum = req->mFrameNum;
     mHasOnlyOutputBufs = 1;
-    __builtin_memcpy(mTimestamp, &timestamp, sizeof(timestamp));
+    mTimestamp = timestamp;
     mInputBufList = req->mInputBufs;
     st<void*>(this, 0xc0, outputs);
 }
@@ -152,7 +152,7 @@ uint8_t ReqClient3::ResultMsg::isValid() {
 }
 uint32_t ReqClient3::ResultMsg::getFrameNum() { return mFrameNum; }
 CameraMetadata* ReqClient3::ResultMsg::getMetadata() { return mMetadata; }
-long long ReqClient3::ResultMsg::getTimestamp() { return ld<long long>(mTimestamp, 0); }
+long long ReqClient3::ResultMsg::getTimestamp() { return mTimestamp; }
 void* ReqClient3::ResultMsg::getInputBufList() { return mInputBufList; }
 void* ReqClient3::ResultMsg::getOutputBufList() { return ld<void*>(this, 0xc0); }
 uint8_t ReqClient3::ResultMsg::hasOnlyOutputBufs() { return mHasOnlyOutputBufs; }
@@ -208,7 +208,7 @@ int32_t ReqClient3::dump(uint32_t flags) {
     return reinterpret_cast<excalibur::CompBase*>(this)->dump(flags);
 }
 uint32_t ReqClient3::getRequestCount() {
-    excal_pal::AutoLock lock(*reinterpret_cast<excal_pal::Mutex*>(mRequestMutexStorage));
+    excal_pal::AutoLock lock(mRequestMutex);
     return mPendingQSize + mProgressQSize;
 }
 uint32_t ReqClient3::getRequestCountInternal() {

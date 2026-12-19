@@ -9,6 +9,8 @@
 void* operator new(size_t size);
 void* operator new(size_t size, void* place) noexcept;
 
+#include "excal_pal_mutex.h"
+
 #include <hardware/camera3.h>
 #include <hardware/camera_common.h>
 #include <system/camera_vendor_tags.h>
@@ -30,16 +32,7 @@ char* __strrchr_chk(const char* s, int c, size_t s_len);
 
 namespace excal_pal {
 
-// excal_pal::Mutex 在本庫內的佔用大小為 0x88（由 CameraModule 中 RscMgr 位於 +0x8c 推得）
-class Mutex {
-public:
-    Mutex();
-    ~Mutex();
-
-private:
-    uint8_t opaque_[0x88];
-};
-
+// Mutex 的佈局定義在 include/excal_pal_mutex.h（與 excal_decl.h 共用）
 class AutoLock {
 public:
     explicit AutoLock(Mutex& m);

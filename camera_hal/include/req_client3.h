@@ -147,13 +147,12 @@ public:
         void* getInputBufList();
         void* getOutputBufList();
         uint8_t hasOnlyOutputBufs();
-        // 欄位（偏移與基準一致）；timestamp 以 8 bytes 陣列表示，避免 long long 的 8 對齊假設。
-        // class 以 packed 維持 1 位元組對齊（memset 與成員存取的對齊與基準相同）。
+        // 欄位（偏移與基準一致）。class 為 packed（1 位元組對齊），long long 的 mTimestamp 仍落在 0xb0。
         uint32_t mFrameNum;               // 0xa4
         uint8_t mFlag;                    // 0xa8
         uint8_t mHasOnlyOutputBufs;       // 0xa9
         uint8_t pad_aa[6];                // 0xaa
-        uint8_t mTimestamp[8];            // 0xb0
+        long long mTimestamp;             // 0xb0
         CameraMetadata* mMetadata;        // 0xb8
         void* mInputBufList;              // 0xbc
         // 0xc0 的 outputBufList 以位移存取：宣告成員會使類別大小變為 0xc4，改變 isValid 的最佳化結果（基準為 0xc0）。
@@ -194,7 +193,7 @@ public:
     uint8_t pad_0000[0x764];
     uint32_t* unk_0764;                       // 0x764：指向 uint32，onInit 會讀取其值存入 unk_7c60
     uint8_t pad_0768[0x810 - 0x768];          // 0x768 ~ 0x80f：尚未還原
-    uint8_t mRequestMutexStorage[0x88];       // 0x810：excal_pal::Mutex（getRequestCount 以其上鎖）
+    excal_pal::Mutex mRequestMutex;           // 0x810：getRequestCount 以其上鎖
     uint8_t pad_0898[0xacc - 0x898];          // 0x898 ~ 0xacb：尚未還原
     uint32_t mPendingQSize;                   // 0xacc：待處理請求佇列大小
     uint8_t pad_0ad0[0xb68 - 0xad0];          // 0xad0 ~ 0xb67：尚未還原
@@ -216,7 +215,8 @@ static_assert(offsetof(ReqClient3::CapReq, mResultNotified) == 0x1f5, "CapReq::m
 static_assert(offsetof(ReqClient3::CapReq, mFinalAeMode) == 0x1f8, "CapReq::mFinalAeMode");
 static_assert(offsetof(ReqClient3::CapReq, mStaticMetadata) == 0x20c, "CapReq::mStaticMetadata");
 static_assert(offsetof(ReqClient3, unk_0764) == 0x764, "ReqClient3::unk_0764");
-static_assert(offsetof(ReqClient3, mRequestMutexStorage) == 0x810, "ReqClient3::mRequestMutexStorage");
+static_assert(sizeof(excal_pal::Mutex) == 0x88, "excal_pal::Mutex 大小須為 0x88");
+static_assert(offsetof(ReqClient3, mRequestMutex) == 0x810, "ReqClient3::mRequestMutex");
 static_assert(offsetof(ReqClient3, mPendingQSize) == 0xacc, "ReqClient3::mPendingQSize");
 static_assert(offsetof(ReqClient3, mProgressQSize) == 0xb68, "ReqClient3::mProgressQSize");
 static_assert(offsetof(ReqClient3, mCleanupObjs) == 0x7c48, "ReqClient3::mCleanupObjs");

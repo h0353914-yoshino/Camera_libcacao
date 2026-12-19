@@ -128,10 +128,10 @@ uint8_t CameraDevice::adjustRectIncludedInArea(Rectangle rect, ImageSize area, f
     const int32_t minW = static_cast<int32_t>(static_cast<float>(area.w[0]) / maxZoom);
     if (h > areaH || (x | y) < 0 || w > areaW) {
         E(6130, "Invalid Rect Request (x,y)=(%d, %d) (w,h)=(%d, %d)", x, y, w, h);
-        st<uint32_t>(out, 0, 0);
-        st<uint32_t>(out, 4, 0);
-        st<int32_t>(out, 8, areaW);
-        st<int32_t>(out, 12, areaH);
+        out->w[0] = 0;
+        out->w[1] = 0;
+        out->w[2] = static_cast<uint32_t>(areaW);
+        out->w[3] = static_cast<uint32_t>(areaH);
         return 1;  // 原廠：修正過的矩形同樣回傳 1
     }
     const uint32_t centerY = static_cast<uint32_t>(areaH - minH) >> 1;
@@ -142,22 +142,24 @@ uint8_t CameraDevice::adjustRectIncludedInArea(Rectangle rect, ImageSize area, f
         return 1;
     }
     E(6137, "Invalid Rect Request (x,y)=(%d, %d) (w,h)=(%d, %d)", x, y, w, h);
-    st<uint32_t>(out, 0, centerX);
-    st<uint32_t>(out, 4, centerY);
-    st<int32_t>(out, 8, minW);
-    st<int32_t>(out, 12, minH);
+    out->w[0] = centerX;
+    out->w[1] = centerY;
+    out->w[2] = static_cast<uint32_t>(minW);
+    out->w[3] = static_cast<uint32_t>(minH);
     return 1;
 }
 
 void CameraDevice::addJpegFooter(excalibur::ImageBuf* buf) {
-    // camera3_jpeg_blob：blob id 0x00ff 與大小
-    uint16_t blob[4] = {};
-    blob[0] = 0xff;
-    reinterpret_cast<uint32_t*>(blob)[1] = buf->getDataSize();
+    // camera3_jpeg_blob_t：jpeg_blob_id（0x00ff）與 jpeg_size，寫在緩衝區尾端（大小 8，jpeg_size 位於 4）
+    static_assert(sizeof(camera3_jpeg_blob_t) == 8, "camera3_jpeg_blob_t 大小須為 8");
+    static_assert(offsetof(camera3_jpeg_blob_t, jpeg_size) == 4, "jpeg_size 偏移須為 4");
+    camera3_jpeg_blob_t blob = {};
+    blob.jpeg_blob_id = CAMERA3_JPEG_BLOB_ID;
+    blob.jpeg_size = buf->getDataSize();
     uint8_t* base = static_cast<uint8_t*>(buf->getBufAddress());
     // getAlignedImageSize 以隱藏回傳指標傳回兩個字
     const excalibur::ImageSize size = buf->getAlignedImageSize();
-    __builtin_memcpy(base + size.w - 8, blob, 8);
+    __builtin_memcpy(base + size.w - sizeof(blob), &blob, sizeof(blob));
 }
 
 void CameraDevice::updateStreamParams(camera3_stream* stream) {

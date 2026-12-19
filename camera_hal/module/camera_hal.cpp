@@ -6,8 +6,14 @@
 #include "camera_device_decl.h"
 #include "camera_module.h"
 
-// 原廠以 AEABI 呼叫 __aeabi_memcpy4 複製 0x44 bytes 的裝置範本
+// 原廠以 AEABI 呼叫 __aeabi_memcpy4 複製 priv 之前的裝置範本
 extern "C" void* __aeabi_memcpy4(void* dst, const void* src, size_t n);
+
+// 原廠為 32 位元：camera3_device_t 大小 0x48，priv 位於 0x44（64 位元的 hw_device_t 較大，不適用）
+#if __SIZEOF_POINTER__ == 4
+static_assert(sizeof(camera3_device_t) == 0x48, "camera3_device_t 大小須為 0x48");
+static_assert(offsetof(camera3_device_t, priv) == 0x44, "camera3_device_t::priv 偏移須為 0x44");
+#endif
 
 namespace {
 
@@ -137,7 +143,7 @@ int module_api_open_device_3(const hw_module_t* module, const char* id, hw_devic
         const int camId = atoi(id);
         ret = camerahal::CameraModule::getModule()->registerCamera(camId);
         if (ret >= 0) {
-            camera3_device_t* dev = static_cast<camera3_device_t*>(calloc(1, 0x48));
+            camera3_device_t* dev = static_cast<camera3_device_t*>(calloc(1, sizeof(camera3_device_t)));
             if (dev == nullptr) {
                 CAM_HAL_LOG(6, CAM_HAL_FILE, CAM_HAL_FILE_BOS, 216, "module_api_open_device_3", "No memory.");
                 camerahal::CameraModule::getModule()->unregisterCamera(camId);
@@ -151,7 +157,8 @@ int module_api_open_device_3(const hw_module_t* module, const char* id, hw_devic
                     free(dev);
                     ret = -19;  // ~0x12
                 } else {
-                    __aeabi_memcpy4(dev, &camerahal::CameraModule::DEVICE_3_DEF, 0x44);
+                    __aeabi_memcpy4(dev, &camerahal::CameraModule::DEVICE_3_DEF,
+                                    offsetof(camera3_device_t, priv));  // 複製 priv 之前的範本
                     dev->priv = cd;                                       // 偏移 0x44
                     dev->common.module = const_cast<hw_module_t*>(module);  // 偏移 0x08
                     *device = reinterpret_cast<hw_device_t*>(dev);
