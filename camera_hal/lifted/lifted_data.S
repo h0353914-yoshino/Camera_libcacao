@@ -2366,15 +2366,6 @@ rc_sec_data_rel_ro:
 .long 0x1
 .long rc_sec_rodata + 2829
 .long 0x2
-.globl _ZTVN9camerahal12CameraDeviceE
-.type _ZTVN9camerahal12CameraDeviceE, %object
-.size _ZTVN9camerahal12CameraDeviceE, 20
-_ZTVN9camerahal12CameraDeviceE:
-.long 0x0
-.long 0x0
-.long _ZN9camerahal12CameraDevice11handleEventEPN9excalibur11CompEvtBaseE
-.long _ZN9camerahal12CameraDeviceD2Ev
-.long _ZN9camerahal12CameraDeviceD0Ev
 .globl _ZTVN9excal_pal14PtrLockListDelIN9camerahal10ReqClient36StreamEEE
 .type _ZTVN9excal_pal14PtrLockListDelIN9camerahal10ReqClient36StreamEEE, %object
 .size _ZTVN9excal_pal14PtrLockListDelIN9camerahal10ReqClient36StreamEEE, 20

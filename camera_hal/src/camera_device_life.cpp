@@ -4,9 +4,9 @@
 #include "camera_device.h"
 #include "excal_iface.h"
 
-// 虛擬函式表與 PtrLockListDel<Stream> 的相關資料表由 lifted_data.S 提供（符號名稱與原廠相同）
+// PtrLockListDel<Stream> 的相關資料表由 lifted_data.S 提供（符號名稱與原廠相同）；
+// CameraDevice 本身的虛擬函式表由編譯器產生。
 extern "C" {
-extern const uint8_t kCameraDeviceVtbl[] __asm__("_ZTVN9camerahal12CameraDeviceE");
 extern const uint8_t kStreamListVtbl[] __asm__(
         "_ZTVN9excal_pal11PtrLockListIN9camerahal10ReqClient36StreamEEE");
 extern const uint8_t kStreamListDelVtbl[] __asm__(
@@ -17,9 +17,6 @@ extern const uint8_t kPtrListVtbl[] __asm__(
 // 原廠 PtrLockList<Stream>::removeAll（0x1fd78）與 ~PtrLockList<Stream>（0x2d1c0），目前仍由 lifted 提供
 void removeAllStreams(void* list) __asm__("rc_1fd78") __attribute__((visibility("hidden")));
 void destroyStreamList(void* list) __asm__("rc_2d1c0") __attribute__((visibility("hidden")));
-
-// 刪除式解構子 D0：vtable 槽位 0x8 引用此符號（本類別未宣告 virtual，故不會自動產生）
-void deleteCameraDevice(camerahal::CameraDevice* self) __asm__("_ZN9camerahal12CameraDeviceD0Ev");
 }
 
 namespace excalibur {
@@ -41,7 +38,7 @@ namespace camerahal {
 #define E(line, fmt, ...) CAMHAL_LOGE(CD_FILE, line, fmt, ##__VA_ARGS__)
 
 CameraDevice::CameraDevice(uint32_t cameraId)
-    : mVptr(kCameraDeviceVtbl + 8), mState(0), mReqClient(nullptr), mCameraId(cameraId) {
+    : mState(0), mReqClient(nullptr), mCameraId(cameraId) {
     // PtrLockListDel<Stream>：先寫 PtrLockList 的 vptr，建構 Mutex 與 PtrList，最後改成 Del 的 vptr
     mStreams.mVptr = kStreamListVtbl + 8;
     new (mStreams.mLock) excal_pal::Mutex();
@@ -62,22 +59,12 @@ CameraDevice::CameraDevice(uint32_t cameraId)
 }
 
 CameraDevice::~CameraDevice() {
-    mVptr = kCameraDeviceVtbl + 8;
     if (mObj138 != nullptr) vcall<void>(mObj138, 0x4);
     mStreams.mVptr = kStreamListDelVtbl + 8;
     removeAllStreams(&mStreams);
     destroyStreamList(&mStreams);
     // mMutex 的解構由編譯器於此後自動執行
 }
-
-}  // namespace camerahal
-
-extern "C" void deleteCameraDevice(camerahal::CameraDevice* self) {
-    self->~CameraDevice();
-    ::operator delete(self);
-}
-
-namespace camerahal {
 
 int32_t CameraDevice::initialize(const camera3_callback_ops* callbacks) {
     excal_pal::AutoLock lock(mMutex);

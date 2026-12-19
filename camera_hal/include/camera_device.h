@@ -10,9 +10,20 @@
 #include "excal_decl.h"
 #include "req_client3.h"
 
+namespace excalibur {
+class CompEvtBase;
+
+// 元件事件監聽介面（原廠 libexcal 的 ICBCompEventListener）：只有 handleEvent 一個純虛擬函式，
+// 不宣告虛擬解構子，讓 CameraDevice 的 vtable 為 [0, 0, handleEvent, D1, D0]（無 RTTI，與原廠相同）。
+class ICBCompEventListener {
+public:
+    virtual void handleEvent(CompEvtBase* evt) = 0;
+};
+}  // namespace excalibur
+
 namespace camerahal {
 
-class CameraDevice {
+class CameraDevice : public excalibur::ICBCompEventListener {
 public:
     // SonyTag 與必要鍵值資料表定義於 camera_device_data.cpp，符號名稱與原廠相同。
     struct SonyTagEntry {
@@ -43,10 +54,10 @@ public:
     static const uint32_t RESULT_MANDATORY_KEYS_FULL[65];
     static const uint32_t RESULT_MANDATORY_KEYS_VENDOR[29];
 
-    // 生命週期（定義於 camera_device_life.cpp）。虛擬函式表由 lifted_data.S 提供，
-    // 本類別不宣告 virtual，由建構子手動寫入 vptr；刪除式解構子 D0 以 extern "C" 定義。
+    // 生命週期（定義於 camera_device_life.cpp）。虛擬函式表 _ZTVN9camerahal12CameraDeviceE 由編譯器產生
+    // （20 位元組：offset-to-top、typeinfo 皆為 0，槽位依序為 handleEvent、D1(=D2)、D0）。
     explicit CameraDevice(uint32_t cameraId);
-    ~CameraDevice();
+    virtual ~CameraDevice();
     int32_t initialize(const camera3_callback_ops* callbacks);
     void close();
     bool validateCaptureReq(const camera3_capture_request* request);
@@ -58,6 +69,10 @@ public:
     bool validateSonyTagWithStreamConfig();
     static int32_t createStreamBuf(const camera3_stream_buffer* buf,
                                    excal_pal::PtrLockListDel<ReqClient3::StreamBuf>* list);
+
+    // 事件處理（定義於 camera_device_event.cpp）：vtable 第一個槽（+8），
+    // 把 Shutter／Error／Result 轉成回呼。它是類別的 key function，vtable 由該檔產生。
+    void handleEvent(excalibur::CompEvtBase* evt) override;
 
     uint32_t getCameraId();
     static int32_t convert(PAL_Err_t err);
@@ -85,7 +100,7 @@ public:
     };
 
     // 以下為物件佈局（原廠成員均可直接存取，故公開）
-    const void* mVptr;                // 0x00：虛擬函式表（取自 lifted_data.S 的 _ZTVN9camerahal12CameraDeviceE）
+    // 0x00：虛擬函式表指標，由編譯器放置（不再有明確欄位）
     excal_pal::Mutex mMutex;          // 0x04：保護裝置狀態的鎖
     uint32_t mState;                  // 0x8c：0 = 已關閉，1 = 已開啟，2 = 已初始化，3 = 可送請求，4 = 錯誤
     ReqClient3* mReqClient;           // 0x90：請求客戶端
@@ -106,7 +121,6 @@ public:
 static_assert(sizeof(CameraDevice::StreamList) == 0x9c, "CameraDevice::StreamList 大小");
 static_assert(offsetof(CameraDevice::StreamList, mListVptr) == 0x8c, "StreamList::mListVptr");
 static_assert(offsetof(CameraDevice::StreamList, mCount) == 0x94, "StreamList::mCount");
-static_assert(offsetof(CameraDevice, mVptr) == 0x0, "CameraDevice::mVptr");
 static_assert(offsetof(CameraDevice, mMutex) == 0x4, "CameraDevice::mMutex");
 static_assert(sizeof(excal_pal::Mutex) == 0x88, "Mutex 大小");
 static_assert(offsetof(CameraDevice, mState) == 0x8c, "CameraDevice::mState");
