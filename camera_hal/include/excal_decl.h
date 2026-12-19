@@ -50,6 +50,7 @@ public:
     public:
         explicit DebugBase(CompBase* comp);
         ~DebugBase();
+        uint8_t isDebugEnabled();  // 原廠非虛擬成員（實作在原廠 libexcal），由 req_client3_dump.cpp 使用
     };
     int32_t dump(uint32_t flags);
     int32_t stop();

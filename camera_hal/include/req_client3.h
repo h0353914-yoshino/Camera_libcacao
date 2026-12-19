@@ -171,6 +171,11 @@ public:
         uint8_t isEnabled();
         const char* convert(TemplateType type);
         const char* convert(ControlCaptureIntent intent);
+        // 以下 dump 系列在 src/req_client3_dump.cpp 重建。
+        int32_t dumpStaticMetadata(CameraMetadata* meta, uint32_t id);
+        int32_t dumpTemplateMetadata(CameraMetadata* meta, uint32_t id, TemplateType type);
+        int32_t dumpFrameMetadata(CameraMetadata* meta, uint32_t deviceId, uint32_t frameNumber,
+                                  uint8_t isRequest);
     };
 
     explicit ReqClient3(excalibur::ILogger* logger);
