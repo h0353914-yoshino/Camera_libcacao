@@ -87,6 +87,10 @@ public:
     static void addJpegFooter(excalibur::ImageBuf* buf);
     void updateStreamParams(camera3_stream* stream);
     int32_t flushRequests();
+    // 設定串流（定義於 camera_device_config.cpp）
+    int32_t configureStreams(camera3_stream_configuration* config);
+    // 驗證串流設定（尚未重建，仍由 lifted 提供；回傳非 0 表示有效）
+    int32_t validateStreamConfig(const camera3_stream_configuration* config);
 
     // PtrLockListDel<ReqClient3::Stream>（大小 0x9c）：PtrLockList 的 vptr、Mutex、再接 PtrList。
     // 解構與清空由原廠 lifted 函式（removeAll、PtrLockList 解構）負責，故不宣告 Mutex 成員。
@@ -114,7 +118,7 @@ public:
     uint32_t mField148;               // 0x148：尚未還原
     uint32_t mField14c;               // 0x14c：尚未還原
     void* mSystemHandle;              // 0x150：excalibur::System::stop 的參數，close 時清零
-    uint8_t mFlag154;                 // 0x154：尚未還原，建構與 close 時清零
+    uint8_t mFlag154;                 // 0x154：configureStreams 設為 (mode == 3)；建構、失敗、close 時清零
     uint8_t pad_0155[0x158 - 0x155];  // 0x155 ~ 0x157：尚未還原
 };
 
