@@ -133,7 +133,13 @@ const camera3_device_ops_t kDeviceOps3 = {
     .flush = device_api_3_flush,
 };
 
-// 原廠 0x1e9d0：開啟裝置（hw_module_methods_t::open）
+}  // namespace
+
+// 原廠 0x1e9d0：開啟裝置（hw_module_methods_t::open）。
+// 以隱藏符號 rc_1e9d0 匯出，lifted_data.S 的 rc_sec_data 表（0x74004）以位址引用此函式。
+int module_api_open_device_3(const hw_module_t* module, const char* id, hw_device_t** device)
+    __asm__("rc_1e9d0") __attribute__((visibility("hidden")));
+
 int module_api_open_device_3(const hw_module_t* module, const char* id, hw_device_t** device) {
     int ret;
     if (module == nullptr || id == nullptr || device == nullptr) {
@@ -169,8 +175,6 @@ int module_api_open_device_3(const hw_module_t* module, const char* id, hw_devic
     CAM_HAL_LOG(4, CAM_HAL_FILE, CAM_HAL_FILE_BOS, 225, "module_api_open_device_3", "ret %d", ret);
     return ret;
 }
-
-}  // namespace
 
 namespace camerahal {
 

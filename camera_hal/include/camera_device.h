@@ -70,6 +70,11 @@ public:
     static int32_t createStreamBuf(const camera3_stream_buffer* buf,
                                    excal_pal::PtrLockListDel<ReqClient3::StreamBuf>* list);
 
+    // 請求處理（定義於 camera_device_request.cpp）：驗證請求、建立 CapReq 並交給 ReqClient3
+    int32_t processRequest(const camera3_capture_request* request);
+    // 尚未重建：驗證 settings 的大型函式（lifted/lifted_big_26110.cpp，符號與原廠相同）
+    bool validateCaptureSettings(CameraMetadata* meta);
+
     // 事件處理（定義於 camera_device_event.cpp）：vtable 第一個槽（+8），
     // 把 Shutter／Error／Result 轉成回呼。它是類別的 key function，vtable 由該檔產生。
     void handleEvent(excalibur::CompEvtBase* evt) override;
