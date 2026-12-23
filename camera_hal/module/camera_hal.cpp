@@ -20,18 +20,12 @@ namespace {
 
 int module_api_get_camera_info(int id, camera_info* info);
 
-// 【新功能，非原版】主相機裝置補 RAW 請求的每幀 metadata。
+// 【新功能，非原版】主相機裝置包裝 RAW 處理。
 void wrapRaw10Device(camera3_device_t* dev) {
     camera_info info{};
-    camera_metadata_ro_entry_t entry;
-    unsigned partialCount = 1;
-    if (module_api_get_camera_info(0, &info) == 0 && info.static_camera_characteristics != nullptr &&
-        find_camera_metadata_ro_entry(info.static_camera_characteristics, ANDROID_REQUEST_PARTIAL_RESULT_COUNT,
-                                      &entry) == 0 &&
-        entry.count == 1 && entry.data.i32[0] > 0) {
-        partialCount = entry.data.i32[0];
+    if (module_api_get_camera_info(0, &info) == 0 && info.static_camera_characteristics != nullptr) {
+        raw10::wrapRawDevice(dev, info.static_camera_characteristics);
     }
-    raw10::wrapRawDevice(dev, partialCount);
 }
 
 // 原廠 0x1e7b0：return 之前記錄 "num %d"
@@ -44,7 +38,7 @@ int module_api_get_number_of_cameras(void) {
 // 原廠 0x1e80c
 int module_api_get_camera_info(int id, camera_info* info) {
     const int ret = camerahal::CameraModule::getModule()->getCameraInfo(id, info);
-    // 【新功能，非原版】主相機補 RAW10 的靜態 metadata。
+    // 【新功能，非原版】主相機補 RAW 的靜態 metadata。
     if (ret == 0 && id == 0 && info->facing == CAMERA_FACING_BACK && info->static_camera_characteristics != nullptr) {
         info->static_camera_characteristics = raw10::rawCharacteristics(info->static_camera_characteristics);
     }

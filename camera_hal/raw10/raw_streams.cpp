@@ -56,8 +56,13 @@ struct RawConfiguration {
 thread_local RawConfiguration* activeRawConfiguration;
 
 bool matchingJpeg(unsigned rawWidth, unsigned rawHeight, unsigned jpegWidth, unsigned jpegHeight) {
-    return (rawWidth == 5056 && rawHeight == 3792 && jpegWidth == 5056 && jpegHeight == 3792) ||
-           (rawWidth == 5504 && rawHeight == 3104 && jpegWidth == 5504 && jpegHeight == 3096);
+    for (const auto& mode : raw10::kRawModes) {
+        if (rawWidth == mode.width && rawHeight == mode.height && jpegWidth == mode.width &&
+            jpegHeight == mode.jpegHeight) {
+            return true;
+        }
+    }
+    return false;
 }
 
 // 32 位元 HAL 的 PtrList<StreamBuf>。CapReq 的輸出串列位於 +0x1d8。

@@ -1,14 +1,11 @@
-// 【新功能，非原版】RAW10 的 Camera2 靜態與每幀 metadata。
+// 【新功能，非原版】RAW 的 Camera2 靜態與每幀 metadata。
 #include "raw10.h"
 
 #include <algorithm>
-#include <array>
+#include <iterator>
 #include <cmath>
 #include <cstddef>
 #include <memory>
-#include <mutex>
-#include <new>
-#include <unordered_set>
 #include <vector>
 
 namespace raw10 {
@@ -32,19 +29,12 @@ bool put(camera_metadata_t* metadata, uint32_t tag, const void* values, size_t c
   return add_camera_metadata_entry(metadata, tag, values, count) == 0;
 }
 
-struct RawMode {
-  int32_t width;
-  int32_t height;
-  int32_t jpegHeight;
-};
-
-constexpr RawMode kRawModes[] = {{5056, 3792, 3792}, {5504, 3104, 3096}};
-
 // 框架把最短幀間隔大於 1/20 秒的尺寸歸到 getHighResolutionOutputSizes（BURST_CAPTURE 時）。
 // 只查 getOutputSizes 的 app（Lilac、Photon）會因此看不到 RAW10，所以 RAW10 的最短幀間隔上限取 50 ms。
 // RAW 只會和全尺寸 JPEG 同一筆 STILL_CAPTURE 請求輸出，實際間隔仍由 JPEG 的最短幀間隔決定。
 constexpr int64_t kRawMaxMinFrameDuration = 50000000;
 
+// 依同尺寸拍照模式的全尺寸 JPEG，加上 RAW10（兩種模式）與 RAW16（4:3）。
 template <typename T>
 bool addRawOutput(camera_metadata_t* metadata, uint32_t tag, const T* entries, T maxValue = 0) {
   camera_metadata_ro_entry_t old;
@@ -52,17 +42,35 @@ bool addRawOutput(camera_metadata_t* metadata, uint32_t tag, const T* entries, T
   std::vector<T> values(entries, entries + old.count);
   for (const auto& mode : kRawModes) {
     for (size_t i = 0; i + 3 < old.count; i += 4) {
-      if (entries[i] == HAL_PIXEL_FORMAT_BLOB && entries[i + 1] == mode.width &&
-          entries[i + 2] == mode.jpegHeight) {
+      if (entries[i] == HAL_PIXEL_FORMAT_BLOB && entries[i + 1] == static_cast<T>(mode.width) &&
+          entries[i + 2] == static_cast<T>(mode.jpegHeight)) {
         // RAW 與同一次拍照的全尺寸 JPEG 共用感光元件模式。
+        // 串流設定表的第 4 欄是方向（OUTPUT），時間表的第 4 欄是奈秒。
         T value = entries[i + 3];
         if (maxValue > 0 && value > maxValue) value = maxValue;
-        values.insert(values.end(), {HAL_PIXEL_FORMAT_RAW10, mode.width, mode.height, value});
+        values.insert(values.end(), {static_cast<T>(HAL_PIXEL_FORMAT_RAW10),
+                                     static_cast<T>(mode.width), static_cast<T>(mode.height), value});
+        if (mode.width == kRaw16Mode.width && mode.height == kRaw16Mode.height) {
+          values.insert(values.end(), {static_cast<T>(HAL_PIXEL_FORMAT_RAW16),
+                                       static_cast<T>(mode.width), static_cast<T>(mode.height),
+                                       value});
+        }
         break;
       }
     }
   }
   return values.size() > old.count && put(metadata, tag, values.data(), values.size());
+}
+
+// 在位元組清單中加入一個值（能力、模式清單用）。
+bool addByte(camera_metadata_t* metadata, uint32_t tag, uint8_t added) {
+  camera_metadata_ro_entry_t entry;
+  std::vector<uint8_t> values;
+  if (find_camera_metadata_ro_entry(metadata, tag, &entry) == 0) {
+    values.assign(entry.data.u8, entry.data.u8 + entry.count);
+  }
+  if (std::find(values.begin(), values.end(), added) == values.end()) values.push_back(added);
+  return put(metadata, tag, values.data(), values.size());
 }
 
 bool addKeys(camera_metadata_t* metadata, uint32_t tag, const int32_t* added, size_t count) {
@@ -76,7 +84,7 @@ bool addKeys(camera_metadata_t* metadata, uint32_t tag, const int32_t* added, si
 }
 
 Metadata makeCharacteristics(const camera_metadata_t* original) {
-  auto metadata = copyMetadata(original, 16, 1024);
+  auto metadata = copyMetadata(original, 24, 1536);
   if (!metadata) return metadata;
   auto* out = metadata.get();
 
@@ -124,19 +132,51 @@ Metadata makeCharacteristics(const camera_metadata_t* original) {
       {0, 1}, {1, 1}, {0, 1},
       {0, 1}, {0, 1}, {1, 1},
   };
+  // RAW16 只提供 5056x3792：讓 pre-correction 有效區域等於 RAW16 尺寸（DngCreator 的要求），
+  // 取有效區域的正中央（偏移維持偶數，CFA 相位不變）。有效區域本身維持原廠值。
+  camera_metadata_ro_entry_t active;
+  if (find_camera_metadata_ro_entry(original, ANDROID_SENSOR_INFO_ACTIVE_ARRAY_SIZE, &active) != 0 ||
+      active.count != 4 || active.data.i32[2] < static_cast<int32_t>(kRaw16Mode.width) ||
+      active.data.i32[3] < static_cast<int32_t>(kRaw16Mode.height)) {
+    metadata.reset();
+    return metadata;
+  }
+  const int32_t preCorrection[] = {
+      active.data.i32[0] + ((active.data.i32[2] - static_cast<int32_t>(kRaw16Mode.width)) / 2 & ~1),
+      active.data.i32[1] + ((active.data.i32[3] - static_cast<int32_t>(kRaw16Mode.height)) / 2 & ~1),
+      static_cast<int32_t>(kRaw16Mode.width), static_cast<int32_t>(kRaw16Mode.height)};
+  constexpr int32_t shadingMapSize[] = {kShadingColumns, kShadingRows};
+  constexpr uint8_t shadingApplied = ANDROID_SENSOR_INFO_LENS_SHADING_APPLIED_FALSE;
+  constexpr int32_t boostRange[] = {100, 100};
+
   constexpr int32_t characteristicKeys[] = {
+      ANDROID_SENSOR_INFO_PRE_CORRECTION_ACTIVE_ARRAY_SIZE, ANDROID_SENSOR_INFO_LENS_SHADING_APPLIED,
+      ANDROID_LENS_INFO_SHADING_MAP_SIZE, ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE,
       ANDROID_SENSOR_INFO_COLOR_FILTER_ARRANGEMENT, ANDROID_SENSOR_INFO_WHITE_LEVEL,
       ANDROID_SENSOR_BLACK_LEVEL_PATTERN, ANDROID_SENSOR_REFERENCE_ILLUMINANT1,
       ANDROID_SENSOR_COLOR_TRANSFORM1, ANDROID_SENSOR_FORWARD_MATRIX1, ANDROID_SENSOR_CALIBRATION_TRANSFORM1,
       ANDROID_SENSOR_REFERENCE_ILLUMINANT2, ANDROID_SENSOR_COLOR_TRANSFORM2, ANDROID_SENSOR_FORWARD_MATRIX2,
       ANDROID_SENSOR_CALIBRATION_TRANSFORM2,
   };
-  constexpr int32_t resultKeys[] = {ANDROID_SENSOR_NEUTRAL_COLOR_POINT, ANDROID_SENSOR_NOISE_PROFILE};
+  constexpr int32_t resultKeys[] = {
+      ANDROID_SENSOR_NEUTRAL_COLOR_POINT, ANDROID_SENSOR_NOISE_PROFILE,
+      ANDROID_SENSOR_GREEN_SPLIT, ANDROID_SENSOR_DYNAMIC_BLACK_LEVEL,
+      ANDROID_SENSOR_DYNAMIC_WHITE_LEVEL, ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST,
+      ANDROID_STATISTICS_LENS_SHADING_MAP,
+  };
 
   if (!addRawOutput(out, ANDROID_SCALER_AVAILABLE_STREAM_CONFIGURATIONS, configs.data.i32) ||
       !addRawOutput(out, ANDROID_SCALER_AVAILABLE_MIN_FRAME_DURATIONS, minimum.data.i64, kRawMaxMinFrameDuration) ||
       !addRawOutput(out, ANDROID_SCALER_AVAILABLE_STALL_DURATIONS, stalls.data.i64) ||
       !put(out, ANDROID_REQUEST_MAX_NUM_OUTPUT_STREAMS, outputLimits, std::size(outputLimits)) ||
+      !addByte(out, ANDROID_REQUEST_AVAILABLE_CAPABILITIES, ANDROID_REQUEST_AVAILABLE_CAPABILITIES_RAW) ||
+      !addByte(out, ANDROID_STATISTICS_INFO_AVAILABLE_LENS_SHADING_MAP_MODES,
+               ANDROID_STATISTICS_LENS_SHADING_MAP_MODE_ON) ||
+      !put(out, ANDROID_SENSOR_INFO_PRE_CORRECTION_ACTIVE_ARRAY_SIZE, preCorrection,
+           std::size(preCorrection)) ||
+      !put(out, ANDROID_LENS_INFO_SHADING_MAP_SIZE, shadingMapSize, std::size(shadingMapSize)) ||
+      !put(out, ANDROID_SENSOR_INFO_LENS_SHADING_APPLIED, &shadingApplied, 1) ||
+      !put(out, ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST_RANGE, boostRange, std::size(boostRange)) ||
       !put(out, ANDROID_SENSOR_BLACK_LEVEL_PATTERN, blackLevel, std::size(blackLevel)) ||
       !put(out, ANDROID_SENSOR_INFO_WHITE_LEVEL, &whiteLevel, 1) ||
       !put(out, ANDROID_SENSOR_INFO_COLOR_FILTER_ARRANGEMENT, &cfa, 1) ||
@@ -186,9 +226,17 @@ void noiseForIso(int32_t iso, double* s, double* o) {
   }
 }
 
-Metadata makeRawResult(const camera_metadata_t* original) {
-  auto metadata = copyMetadata(original, 2, 96);
-  if (!metadata) return metadata;
+}  // namespace
+
+camera_metadata_t* makeRawResult(const camera_metadata_t* original, bool addRawFields,
+                                 const float* shadingMap) {
+  auto metadata = copyMetadata(original, 8, 256 + kShadingValues * sizeof(float));
+  if (!metadata) return nullptr;
+  if (shadingMap != nullptr &&
+      !put(metadata.get(), ANDROID_STATISTICS_LENS_SHADING_MAP, shadingMap, kShadingValues)) {
+    return nullptr;
+  }
+  if (!addRawFields) return metadata.release();
   camera_metadata_rational_t neutral[] = {{5614, 10000}, {1, 1}, {4885, 10000}};
   camera_metadata_ro_entry_t gains;
   if (find_camera_metadata_ro_entry(original, ANDROID_COLOR_CORRECTION_GAINS, &gains) == 0 &&
@@ -209,146 +257,25 @@ Metadata makeRawResult(const camera_metadata_t* original) {
                   : 100,
               &s, &o);
   const double noise[] = {s, o, s, o, s, o, s, o};
+  // 黑白階與 RAW 靜態值相同；green split 未量測，回報 0。
+  const float greenSplit = 0.0f;
+  const float blackLevel[] = {64.0f, 64.0f, 64.0f, 64.0f};
+  const int32_t whiteLevel = 1023;
+  const int32_t boost = 100;
   if (!put(metadata.get(), ANDROID_SENSOR_NEUTRAL_COLOR_POINT, neutral, std::size(neutral)) ||
-      !put(metadata.get(), ANDROID_SENSOR_NOISE_PROFILE, noise, std::size(noise))) {
-    metadata.reset();
+      !put(metadata.get(), ANDROID_SENSOR_NOISE_PROFILE, noise, std::size(noise)) ||
+      !put(metadata.get(), ANDROID_SENSOR_GREEN_SPLIT, &greenSplit, 1) ||
+      !put(metadata.get(), ANDROID_SENSOR_DYNAMIC_BLACK_LEVEL, blackLevel, std::size(blackLevel)) ||
+      !put(metadata.get(), ANDROID_SENSOR_DYNAMIC_WHITE_LEVEL, &whiteLevel, 1) ||
+      !put(metadata.get(), ANDROID_CONTROL_POST_RAW_SENSITIVITY_BOOST, &boost, 1)) {
+    return nullptr;
   }
-  return metadata;
+  return metadata.release();
 }
-
-struct RawDevice;
-
-struct DeviceOps {
-  camera3_device_ops_t ops;
-  RawDevice* owner;
-};
-
-struct CallbackOps {
-  camera3_callback_ops_t ops;
-  RawDevice* owner;
-};
-
-struct RawDevice {
-  DeviceOps device;
-  CallbackOps callbacks;
-  camera3_device_ops_t* originalOps;
-  decltype(hw_device_t::close) originalClose;
-  const camera3_callback_ops_t* downstream = nullptr;
-  unsigned partialResultCount;
-  std::mutex mutex;
-  std::unordered_set<uint32_t> rawFrames;
-};
-
-RawDevice& fromDevice(const camera3_device_t* device) {
-  return *reinterpret_cast<const DeviceOps*>(device->ops)->owner;
-}
-
-RawDevice& fromCallbacks(const camera3_callback_ops_t* callbacks) {
-  return *reinterpret_cast<const CallbackOps*>(callbacks)->owner;
-}
-
-void rawResult(const camera3_callback_ops_t* callbacks, const camera3_capture_result_t* result) {
-  auto& state = fromCallbacks(callbacks);
-  bool finalRawMetadata = false;
-  if (result->result != nullptr && result->partial_result >= state.partialResultCount) {
-    std::lock_guard<std::mutex> lock(state.mutex);
-    finalRawMetadata = state.rawFrames.erase(result->frame_number) != 0;
-  }
-  if (finalRawMetadata) {
-    auto metadata = makeRawResult(result->result);
-    if (metadata) {
-      // 原廠這條路徑為 camera3.4，僅透過該版已定義的欄位回報。
-      camera3_capture_result_t augmented{};
-      augmented.frame_number = result->frame_number;
-      augmented.result = metadata.get();
-      augmented.num_output_buffers = result->num_output_buffers;
-      augmented.output_buffers = result->output_buffers;
-      augmented.input_buffer = result->input_buffer;
-      augmented.partial_result = result->partial_result;
-      state.downstream->process_capture_result(state.downstream, &augmented);
-      return;
-    }
-  }
-  state.downstream->process_capture_result(state.downstream, result);
-}
-
-void rawNotify(const camera3_callback_ops_t* callbacks, const camera3_notify_msg_t* message) {
-  auto& state = fromCallbacks(callbacks);
-  if (message->type == CAMERA3_MSG_ERROR) {
-    const auto& error = message->message.error;
-    std::lock_guard<std::mutex> lock(state.mutex);
-    if (error.error_code == CAMERA3_MSG_ERROR_DEVICE) {
-      state.rawFrames.clear();
-    } else if (error.error_code == CAMERA3_MSG_ERROR_REQUEST || error.error_code == CAMERA3_MSG_ERROR_RESULT) {
-      state.rawFrames.erase(error.frame_number);
-    }
-  }
-  state.downstream->notify(state.downstream, message);
-}
-
-int rawInitialize(const camera3_device_t* device, const camera3_callback_ops_t* callbacks) {
-  auto& state = fromDevice(device);
-  if (callbacks == nullptr) return state.originalOps->initialize(device, callbacks);
-  state.downstream = callbacks;
-  return state.originalOps->initialize(device, &state.callbacks.ops);
-}
-
-int rawProcessRequest(const camera3_device_t* device, camera3_capture_request_t* request) {
-  auto& state = fromDevice(device);
-  if (request == nullptr || request->output_buffers == nullptr) {
-    return state.originalOps->process_capture_request(device, request);
-  }
-  const auto* begin = request->output_buffers;
-  const bool hasRaw = std::any_of(begin, begin + request->num_output_buffers, [](const auto& output) {
-    return output.stream != nullptr && output.stream->format == HAL_PIXEL_FORMAT_RAW10;
-  });
-  const uint32_t frame = request->frame_number;
-  if (hasRaw) {
-    std::lock_guard<std::mutex> lock(state.mutex);
-    state.rawFrames.insert(frame);
-  }
-  const int result = state.originalOps->process_capture_request(device, request);
-  if (hasRaw && result != 0) {
-    std::lock_guard<std::mutex> lock(state.mutex);
-    state.rawFrames.erase(frame);
-  }
-  return result;
-}
-
-int rawClose(hw_device_t* device) {
-  auto* camera = reinterpret_cast<camera3_device_t*>(device);
-  std::unique_ptr<RawDevice> state(&fromDevice(camera));
-  camera->ops = state->originalOps;
-  device->close = state->originalClose;
-  return state->originalClose(device);
-}
-
-}  // namespace
 
 const camera_metadata_t* rawCharacteristics(const camera_metadata_t* original) {
   static const auto metadata = makeCharacteristics(original);
   return metadata ? metadata.get() : original;
-}
-
-void wrapRawDevice(camera3_device_t* device, unsigned partialResultCount) {
-  if (device->common.version < CAMERA_DEVICE_API_VERSION_3_2 ||
-      device->common.version > CAMERA_DEVICE_API_VERSION_3_4) {
-    return;
-  }
-  auto state = std::unique_ptr<RawDevice>(new (std::nothrow) RawDevice{});
-  if (!state) return;
-  state->originalOps = device->ops;
-  state->originalClose = device->common.close;
-  state->partialResultCount = partialResultCount;
-  state->device = {*device->ops, state.get()};
-  state->device.ops.initialize = rawInitialize;
-  state->device.ops.process_capture_request = rawProcessRequest;
-  state->callbacks.owner = state.get();
-  state->callbacks.ops.process_capture_result = rawResult;
-  state->callbacks.ops.notify = rawNotify;
-  device->ops = &state->device.ops;
-  device->common.close = rawClose;
-  state.release();
 }
 
 }  // namespace raw10

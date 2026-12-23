@@ -175,6 +175,8 @@ void* lscSuppressTable2(void*, void*)
 void lscClipGain(void*, void*) __asm__("_ZN9excalibur24CammwCameraBayerPlatform16clipLscTableGainEP37cammw_camera_vfe_mesh_rolloff_array_t");
 }
 
+extern "C" void cacaoHalCtrlPublishLsc(const void* mesh);  // 【新功能，非原版】cacao_lsc_export.cpp
+
 extern "C" int32_t halCtrlB14UpdateLensShadingCorrection(void* self, uint32_t a1, uint32_t a2, uint32_t a3,
                                                          uint32_t s0, uint32_t s1)
     __asm__("_ZN9excalibur24CammwCameraBayerPlatform27updateLensShadingCorrectionENS_20CammwCameraBayerBase11IqOperationES2_P42cammw_camera_vfe_lens_shading_correction_t");
@@ -204,6 +206,11 @@ extern "C" int32_t halCtrlB14UpdateLensShadingCorrection(void* self, uint32_t a1
     reinterpret_cast<excalibur::CammwCameraBayerPlatform*>(self)->applyIirFilter(static_cast<excalibur::HalCtrl_PlatformIirType>(2), reinterpret_cast<cammw_camera_vfe_mesh_rolloff_array_t*>(fb4));
     void* ret = lscSuppressTable2(self, fb4);
     static_cast<excalibur::CammwCameraBayerPlatform*>(ret)->clipLscTableGain(reinterpret_cast<cammw_camera_vfe_mesh_rolloff_array_t*>(fb4));
+
+    // 【新功能，非原版】拍照（useCase 3／6）用的網格給 RAW 的暗角校正表。
+    // 取在下面可能把硬體用的表改成 1.0 之前。
+    const auto useCase = F(self)->iqCondition.useCase;
+    if (useCase == 3 || useCase == 6) cacaoHalCtrlPublishLsc(fb4);
 
     if (F(self)->f_b38 == 0 && at<uint32_t>(fb, 4) != 0) {
         uint32_t count = at<uint32_t>(fb, 4);
