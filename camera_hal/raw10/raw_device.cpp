@@ -6,12 +6,15 @@
 //     結果中拿掉。
 //   - 帶 RAW 的請求一律以 STILL_CAPTURE 送給原廠（原廠只在此 intent 拍照），回報時改回 app 的值。
 //   - 回報結果補 RAW 每幀欄位與暗角校正表。
+//   - 請求的相容處理（request_compat.cpp），以 persist.vendor.camera.cacao.compat=0 關閉。
 //
 // 內部 buffer 只在串流重新設定與關閉裝置時釋放：原廠可能在回呼返回後才解除 buffer 對應。
 #define LOG_TAG "cacao-raw"
 
 #include "raw10.h"
+#include "request_compat.h"
 
+#include <cutils/properties.h>
 #include <dlfcn.h>
 #include <hardware/gralloc.h>
 #include <log/log.h>
@@ -56,6 +59,7 @@ struct Frame {
     bool metadataDone = false;
     bool restoreIntent = false;
     uint8_t appIntent = 0;
+    AfRestore af;
 };
 
 struct RawDevice;
@@ -90,7 +94,11 @@ struct RawDevice {
 
     // app 最後一次送出的 settings（只在 process_capture_request 使用）
     Metadata appSettings{nullptr, free_camera_metadata};
-    bool stockSettingsOverridden = false;
+    Metadata stockSettings{nullptr, free_camera_metadata};  // 原廠最後收到的 settings
+
+    bool compatEnabled = false;
+    CompatLimits limits;
+    AfCompatState af;  // 由 mutex 保護
 
     ShadingSnapshot shadingSnapshot = nullptr;
     uint32_t shadingSequenceAtOpen = 0;
@@ -256,12 +264,43 @@ int rawConfigureStreams(const camera3_device_t* device, camera3_stream_configura
 
 // ---- 送出請求 ----
 
-bool putIntent(camera_metadata_t* settings, uint8_t intent) {
-    camera_metadata_entry_t entry;
-    if (find_camera_metadata_entry(settings, ANDROID_CONTROL_CAPTURE_INTENT, &entry) == 0) {
-        return update_camera_metadata_entry(settings, entry.index, &intent, 1, nullptr) == 0;
+// 依 app 目前的 settings 產生要送給原廠的版本。
+Metadata makeForwardedSettings(RawDevice& state, const camera3_capture_request_t& request,
+                               bool wantsRaw, Frame& frame) {
+    const camera_metadata_t* app = state.appSettings.get();
+    Metadata settings(
+        allocate_camera_metadata(get_camera_metadata_entry_count(app) + 8,
+                                 get_camera_metadata_data_count(app) + 64),
+        free_camera_metadata);
+    if (!settings || append_camera_metadata(settings.get(), app) != 0) {
+        settings.reset();
+        return settings;
     }
-    return add_camera_metadata_entry(settings, ANDROID_CONTROL_CAPTURE_INTENT, &intent, 1) == 0;
+    // settings 為空代表沿用上一次：觸發只做一次，不重送。
+    if (request.settings == nullptr) {
+        camera_metadata_entry_t entry;
+        for (uint32_t tag : {ANDROID_CONTROL_AF_TRIGGER, ANDROID_CONTROL_AE_PRECAPTURE_TRIGGER}) {
+            if (find_camera_metadata_entry(settings.get(), tag, &entry) == 0) {
+                putByte(settings.get(), tag, 0);  // IDLE
+            }
+        }
+    }
+    if (state.compatEnabled) {
+        std::lock_guard<std::mutex> lock(state.mutex);
+        frame.af = applyRequestCompat(settings.get(), state.limits, state.af, request.frame_number);
+    }
+    camera_metadata_ro_entry_t intent;
+    if (wantsRaw &&
+        find_camera_metadata_ro_entry(app, ANDROID_CONTROL_CAPTURE_INTENT, &intent) == 0 &&
+        intent.count == 1 && intent.data.u8[0] != ANDROID_CONTROL_CAPTURE_INTENT_STILL_CAPTURE) {
+        frame.restoreIntent = true;
+        frame.appIntent = intent.data.u8[0];
+        if (!putByte(settings.get(), ANDROID_CONTROL_CAPTURE_INTENT,
+                     ANDROID_CONTROL_CAPTURE_INTENT_STILL_CAPTURE)) {
+            settings.reset();
+        }
+    }
+    return settings;
 }
 
 int rawProcessRequest(const camera3_device_t* device, camera3_capture_request_t* request) {
@@ -274,13 +313,8 @@ int rawProcessRequest(const camera3_device_t* device, camera3_capture_request_t*
         state.appSettings.reset(clone_camera_metadata(request->settings));
     }
     Frame frame;
-    uint8_t intent = ANDROID_CONTROL_CAPTURE_INTENT_CUSTOM;
     camera_metadata_ro_entry_t entry;
     if (state.appSettings != nullptr) {
-        if (find_camera_metadata_ro_entry(state.appSettings.get(), ANDROID_CONTROL_CAPTURE_INTENT,
-                                          &entry) == 0 && entry.count == 1) {
-            intent = entry.data.u8[0];
-        }
         frame.shadingRequested =
             find_camera_metadata_ro_entry(state.appSettings.get(),
                                           ANDROID_STATISTICS_LENS_SHADING_MAP_MODE, &entry) == 0 &&
@@ -301,7 +335,6 @@ int rawProcessRequest(const camera3_device_t* device, camera3_capture_request_t*
     }
 
     camera3_capture_request_t forwarded = *request;
-    Metadata overridden(nullptr, free_camera_metadata);
     if (rawOutput != nullptr) {
         frame.rawFields = true;
         {
@@ -329,23 +362,15 @@ int rawProcessRequest(const camera3_device_t* device, camera3_capture_request_t*
         if (frame.jpeg) {
             outputs.push_back({state.jpegStream, &frame.jpeg->handle, CAMERA3_BUFFER_STATUS_OK, -1, -1});
         }
-        if (state.appSettings != nullptr && intent != ANDROID_CONTROL_CAPTURE_INTENT_STILL_CAPTURE) {
-            overridden.reset(allocate_camera_metadata(
-                get_camera_metadata_entry_count(state.appSettings.get()) + 1,
-                get_camera_metadata_data_count(state.appSettings.get()) + 16));
-            if (!overridden ||
-                append_camera_metadata(overridden.get(), state.appSettings.get()) != 0 ||
-                !putIntent(overridden.get(), ANDROID_CONTROL_CAPTURE_INTENT_STILL_CAPTURE)) {
-                return -ENODEV;
-            }
-            forwarded.settings = overridden.get();
-            frame.restoreIntent = true;
-            frame.appIntent = intent;
-        }
     }
-    // 原廠沿用上一次的 settings；上一次被改寫過時，要明確送回 app 的值。
-    if (!overridden && forwarded.settings == nullptr && state.stockSettingsOverridden) {
-        forwarded.settings = state.appSettings.get();
+    Metadata settings(nullptr, free_camera_metadata);
+    if (state.appSettings != nullptr) {
+        settings = makeForwardedSettings(state, *request, rawOutput != nullptr, frame);
+        if (!settings) return -ENODEV;
+        // 沿用上一次且內容沒變時維持空的，原廠不必當成新設定處理。
+        const bool unchanged = request->settings == nullptr &&
+                               sameMetadata(settings.get(), state.stockSettings.get());
+        forwarded.settings = unchanged ? nullptr : settings.get();
     }
     forwarded.num_output_buffers = outputs.size();
     forwarded.output_buffers = outputs.data();
@@ -366,7 +391,7 @@ int rawProcessRequest(const camera3_device_t* device, camera3_capture_request_t*
             state.frames.erase(found);
         }
     } else if (forwarded.settings != nullptr) {
-        state.stockSettingsOverridden = overridden != nullptr;
+        state.stockSettings = std::move(settings);
     }
     return result;
 }
@@ -425,6 +450,7 @@ void rawResult(const camera3_callback_ops_t* callbacks, const camera3_capture_re
     bool writeShading = false;
     bool restoreIntent = false;
     uint8_t appIntent = 0;
+    AfRestore af;
     // 不持鎖呼叫框架：框架可能同時在別的執行緒送出請求。
     std::unique_lock<std::mutex> lock(state.mutex);
     auto found = state.frames.find(number);
@@ -450,6 +476,13 @@ void rawResult(const camera3_callback_ops_t* callbacks, const camera3_capture_re
             }
         }
         if (result->result != nullptr) {
+            camera_metadata_ro_entry_t afState;
+            if (find_camera_metadata_ro_entry(result->result, ANDROID_CONTROL_AF_STATE, &afState) == 0 &&
+                afState.count == 1) {
+                updateAfCompat(state.af, number, afState.data.u8[0]);
+            }
+            // AF 欄位在哪個 partial 不一定，每個 partial 都改回。
+            af = frame.af;
             const bool final = result->partial_result >= state.partialResultCount;
             camera_metadata_ro_entry_t entry;
             const bool stockMap = find_camera_metadata_ro_entry(
@@ -500,12 +533,24 @@ void rawResult(const camera3_callback_ops_t* callbacks, const camera3_capture_re
     forwarded.output_buffers = outputs.empty() ? nullptr : outputs.data();
 
     Metadata metadata(nullptr, free_camera_metadata);
-    if (result->result != nullptr && (addRawFields || writeShading || restoreIntent)) {
+    if (result->result != nullptr && (addRawFields || writeShading || restoreIntent || af.active)) {
         std::array<float, kShadingValues> map;
         if (writeShading) fillShadingMap(state, map);
         metadata.reset(makeRawResult(result->result, addRawFields, writeShading ? map.data() : nullptr));
         if (metadata) {
-            if (restoreIntent) putIntent(metadata.get(), appIntent);
+            if (restoreIntent) {
+                putByte(metadata.get(), ANDROID_CONTROL_CAPTURE_INTENT, appIntent);
+            }
+            // 只改本次結果已有的欄位。
+            camera_metadata_ro_entry_t existing;
+            if (af.active && find_camera_metadata_ro_entry(metadata.get(), ANDROID_CONTROL_AF_MODE,
+                                                           &existing) == 0) {
+                putByte(metadata.get(), ANDROID_CONTROL_AF_MODE, af.mode);
+            }
+            if (af.active && find_camera_metadata_ro_entry(metadata.get(), ANDROID_CONTROL_AF_TRIGGER,
+                                                           &existing) == 0) {
+                putByte(metadata.get(), ANDROID_CONTROL_AF_TRIGGER, af.trigger);
+            }
             forwarded.result = metadata.get();
         }
     }
@@ -586,6 +631,8 @@ void wrapRawDevice(camera3_device_t* device, const camera_metadata_t* characteri
         entry.count == 1 && entry.data.i32[0] > 0) {
         state->jpegMaxSize = entry.data.i32[0];
     }
+    state->compatEnabled = property_get_bool("persist.vendor.camera.cacao.compat", 1);
+    state->limits = readCompatLimits(characteristics);
     state->shadingSnapshot = loadShadingSnapshot();
     if (state->shadingSnapshot != nullptr) {
         std::array<float, kShadingValues> unused;
