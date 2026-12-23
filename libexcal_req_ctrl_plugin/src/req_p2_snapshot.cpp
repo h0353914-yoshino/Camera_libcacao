@@ -378,6 +378,13 @@ __attribute__((visibility("default"), noinline)) void excalibur::ReqCtrl::stopSn
     void* self = this;
     RLOG(self, 0x1106, 1, 0x40, "[Snapshot] stop");
     static_cast<excalibur::ReqCtrl*>(self)->stopSnapshotForHalCtrl();
+    // 【新功能，非原版】app 的 RAW buffer 只登記這一張。下一張已排隊時下面不會停掉 SnapshotCtrl，
+    // 不在這裡解除登記的話，下一張的 registerBuffers 會失敗而拿不到 RAW。
+    // rawEnabled 在量產版只由 app 的 RAW 打開（見 startSnapshotInternal）。
+    if (rcf(self)->rawEnabled && rcf(self)->rawMode == 0 && rcf(self)->snapFlow != 1) {
+        freeBuffers(self, 0x11);
+        rcf(self)->rawEnabled = 0;
+    }
     ReqCtrl_cancelSync(self, 3, 2, 1);
     int32_t type = 1;
     if (!lockGet(rcf(self)->reqPtrList, 0, ReqCtrl_matchReqType, &type)) static_cast<excalibur::ReqCtrl*>(self)->stopSnapshotForSnapshotCtrl();
