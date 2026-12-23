@@ -89,7 +89,7 @@ void initStreamBufList(void* list) {
 
 // 原廠 0x49404（712 位元組）：把請求放入待處理列表、送出 ProcessRequestCmd，
 // 必要時等待條件變數直到處理中的請求數不超過 unk_7c60。
-// 回傳值：pushLast 的結果（成功時）；失敗時為 pushLast 的結果或 -103／-111。
+// 回傳值：pushLast 的結果；只有 req 沒進列表時為負值（或參數錯誤）。
 int32_t ReqClient3::processRequest(CapReq* req) {
     excal_pal::AutoLock outerLock(*reinterpret_cast<excal_pal::Mutex*>(mProcMutex));
     if (req == nullptr) {
@@ -116,18 +116,20 @@ int32_t ReqClient3::processRequest(CapReq* req) {
         rcdMsgBaseD2(cmd);
     }
 
-    int32_t ret = pushed;
+    // 【與原版不同】req 進了列表後所有權已轉移，之後的結果（含錯誤）一律走非同步通知。
+    // 原廠在此回傳等待逾時或 mReady==0 的錯誤，呼叫端會刪掉 req 仍持有的 settings，
+    // 之後 CapReq 解構時重複釋放，provider 行程 SIGABRT。
     if (getRequestCount() > unk_7c60) {
         do {
             excal_pal::AutoLock condLock(*reinterpret_cast<excal_pal::Mutex*>(mCondMutex));
-            ret = rcdCondTimedWait(mCond, 5, 0);
+            rcdCondTimedWait(mCond, 5, 0);
             if (mReady == 0) {
                 RCD_LOG(this, 1225, "Error, General.");
-                return CAMHAL_ERR_FAILED;  // ~0x6e
+                break;
             }
         } while (getRequestCount() > unk_7c60);
     }
-    return ret;
+    return pushed;
 }
 
 // 原廠 0x4642c（556 位元組）：CapReq 建構子（C2；C1 為同一實作）。
